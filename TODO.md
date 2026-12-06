@@ -21,6 +21,18 @@ Open work on the provider. Implemented types and their ownership boundaries are 
 - **`redshift_external_models`:** `SHOW MODEL ALL`, `SVV_ML_MODEL_INFO`, and `STV_ML_MODEL_INFO` report no model type,
   so only one `SHOW MODEL` per model tells external from trained models. Until a catalog reports the type,
   `redshift_models` lists all models as the listing of `redshift_external_model`.
+- **`redshift_external_schema` Kinesis `ALTER`:** patch 199 allows changing `IAM_ROLE` and `REGION` of a Kinesis schema,
+  but the `ALTER EXTERNAL SCHEMA` reference documents only Data Catalog, Kafka, and MSK and has no `REGION` option.
+  Verify the form on a live warehouse, then make both arguments in-place updates.
+- **Datashare stored procedures:** `GRANT EXECUTE ON PROCEDURE name(args) TO DATASHARE name` works, but
+  `SVV_DATASHARE_OBJECTS` lists every overload as the same `schema.name` row, so overloads are indistinguishable, as for
+  `redshift_datashare_function`. Add a resource once a catalog reports the signature.
+- **`SHOW` readers:** `SHOW COLUMNS` splits the type from its length and precision (`character varying` plus
+  `character_maximum_length`) where `svv_redshift_columns` returns `character varying(10)`, so it is no drop-in for
+  `redshift_columns`. Check the `SHOW CONSTRAINTS`, `SHOW PROCEDURES`, and `SHOW FUNCTIONS` syntax and output against the
+  current `pg_constraint` and `svv_redshift_functions` readers before switching.
+- **Multidimensional data layout and Iceberg:** patch 193's sort layout has no documented `CREATE TABLE` syntax, and
+  Iceberg tables and materialized views (`USING ICEBERG`) are unsupported. Decide ownership before adding either.
 
 ### Not planned
 
@@ -64,3 +76,8 @@ Open work on the provider. Implemented types and their ownership boundaries are 
 - **`redshift_user_lockouts`:** Redshift 1.0.485645 rejects `SHOW USER LOCKOUT` ("account lockout security is not
   supported") on Serverless and provisioned; the complete example gates the listing behind `user_lockouts`. Recheck
   when it rolls out.
+
+### Dependencies
+
+- **`go.yaml.in/yaml/v4` held at v4.0.0-rc.3:** v4.0.0 removes the error types `actionlint` v1.7.12 (the latest
+  release) uses, so `go tool actionlint` fails to build. Upgrade once a newer `actionlint` supports yaml v4.0.0.

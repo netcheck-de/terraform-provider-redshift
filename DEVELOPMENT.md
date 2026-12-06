@@ -117,6 +117,8 @@ open work.
 5. Extend `examples/complete/<block>.tf`, `outputs_<block>.tf`, and `tests/<block>.tftest.hcl`, using shared mocks.
    Update the type tables and ownership matrix in `templates/index.md.tmpl`, then run `task check` and
    `task terraform-check`.
+6. Update the resource and data source counts in `README.md` and `templates/index.md.tmpl`. Verify them against the
+   files in `docs/resources` and `docs/data-sources` after `task docs`; also update them when removing a type.
 
 ### Schema conventions
 
@@ -158,6 +160,21 @@ When SQL output intentionally changes:
 Regeneration accepts the current output; it does not prove the SQL is correct or validate it against a live Redshift
 warehouse. The task needs no warehouse connection. It also removes stale files within each group, so each group must
 have exactly one owning renderer or transcript test.
+
+### Redshift release sync
+
+The provider's Redshift baseline is recorded in `templates/index.md.tmpl` ("Redshift compatibility") and `README.md`:
+the latest reviewed patch of the
+[cluster version release notes](https://docs.aws.amazon.com/redshift/latest/mgmt/cluster-versions.html), the review
+date, and the last build verified on a live warehouse. Review the notes regularly and before each minor release:
+
+1. Read every patch newer than the recorded one, plus the
+   [behavior changes](https://docs.aws.amazon.com/redshift/latest/mgmt/behavior-changes.html).
+2. Classify each SQL-visible item (new or changed DDL options, `SHOW` commands, catalog or system views, permissions,
+   deprecations): implement it, already covered, blocked (record the blocker in `TODO.md`), or out of scope.
+3. Implement the covered items, then re-check `TODO.md` entries that depend on a Redshift release.
+4. Update the patch, date, and live build in the template, `README.md`, and any resource notes that quote a build; run
+   `task docs`.
 
 ## Terraform example tests
 
@@ -302,8 +319,8 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) for c
 changes). Subjects become release notes, so describe user-visible effects. `.goreleaser.yml` defines release assets and
 note grouping; `task snapshot` builds unsigned archives without publishing.
 
-1. Confirm `main` CI and post-merge acceptance tests are green. The release workflow requires full acceptance coverage
-   and the complete example's apply and no-change plan before publishing.
+1. Run the Redshift release sync above. Confirm `main` CI and post-merge acceptance tests are green. The release
+   workflow requires full acceptance coverage and the complete example's apply and no-change plan before publishing.
 2. For a new series, update constraints in `README.md`, `examples/provider/provider.tf`, and
    `examples/complete/versions.tf`; regenerate docs and run project and Terraform checks.
 3. Only when authorized, create and push an annotated `vX.Y.Z` tag on the intended `main` commit.
