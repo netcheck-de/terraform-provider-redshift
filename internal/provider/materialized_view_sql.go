@@ -1,7 +1,9 @@
 package provider
 
 import (
+	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -147,7 +149,7 @@ func createMaterializedViewStatements(data materializedViewModel) ([]string, err
 	create := sqlclient.Stmt("CREATE MATERIALIZED VIEW").Append(relation).
 		OptToggle(knownBool(data.Backup), "BACKUP YES", "BACKUP NO").
 		Append(attributes).
-		Toggle(data.AutoRefresh.ValueBool(), "AUTO REFRESH YES", "AUTO REFRESH NO").
+		Append(autoRefreshClause(data)).
 		Kw("AS").Verbatim(query)
 
 	statements := []string{create.String()}
@@ -156,6 +158,56 @@ func createMaterializedViewStatements(data materializedViewModel) ([]string, err
 	}
 
 	return statements, create.Err()
+}
+
+// Bounds of AUTO REFRESH YES INTERVAL in seconds.
+// https://docs.aws.amazon.com/redshift/latest/dg/materialized-view-create-sql-command.html
+const (
+	materializedViewMinInterval = 60
+	materializedViewMaxInterval = 86400
+)
+
+// autoRefreshClause renders AUTO REFRESH YES [INTERVAL seconds] or AUTO REFRESH NO. It is always spelled out so
+// neither creation nor an update depends on the server default.
+func autoRefreshClause(data materializedViewModel) sqlclient.Statement {
+	if !data.AutoRefresh.ValueBool() {
+		return sqlclient.Fragment().Kw("AUTO REFRESH NO")
+	}
+
+	return sqlclient.Fragment().Kw("AUTO REFRESH YES").OptInt("INTERVAL", knownInt64(data.AutoRefreshInterval))
+}
+
+// validateMaterializedViewInterval rejects an interval next to AUTO REFRESH NO, which Redshift refuses.
+func validateMaterializedViewInterval(data materializedViewModel) error {
+	if data.AutoRefreshInterval.IsNull() || data.AutoRefreshInterval.IsUnknown() || data.AutoRefresh.IsUnknown() {
+		return nil
+	}
+
+	if !data.AutoRefresh.ValueBool() {
+		return errors.New("auto_refresh_interval requires auto_refresh = true")
+	}
+
+	return nil
+}
+
+// materializedViewInterval reads the explicit interval from an SVV_MV_INFO row: null while auto refresh is off,
+// the row has no interval, or the cluster default applies.
+func materializedViewInterval(row map[string]string, autoRefresh bool) (types.Int64, error) {
+	text := strings.TrimSpace(row["autorefresh_interval"])
+	if !autoRefresh || text == "" {
+		return types.Int64Null(), nil
+	}
+
+	if isDefault, err := materializedViewFlag(row["has_default_autorefresh_interval"]); err == nil && isDefault {
+		return types.Int64Null(), nil
+	}
+
+	seconds, err := strconv.ParseInt(text, 10, 64)
+	if err != nil {
+		return types.Int64Null(), fmt.Errorf("unexpected SVV_MV_INFO autorefresh_interval %q", text)
+	}
+
+	return types.Int64Value(seconds), nil
 }
 
 // materializedViewDistributionValue is the distribution an update compares: the key column, the style, or null
@@ -221,13 +273,28 @@ var materializedViewAlterSteps = []alterStep[materializedViewModel]{
 		},
 	},
 	{
+		// Redshift alters the flag and the interval in one clause, so this step renders both.
 		attribute: "auto_refresh",
 		value:     func(data materializedViewModel) attr.Value { return data.AutoRefresh },
 		render: func(_, plan materializedViewModel) []string {
 			relation, _ := materializedViewRelation(plan) // alterMaterializedViewStatements validated it first.
 
-			return []string{sqlclient.Stmt("ALTER MATERIALIZED VIEW").Append(relation).
-				Toggle(plan.AutoRefresh.ValueBool(), "AUTO REFRESH YES", "AUTO REFRESH NO").String()}
+			return []string{sqlclient.Stmt("ALTER MATERIALIZED VIEW").Append(relation).Append(autoRefreshClause(plan)).String()}
+		},
+	},
+	{
+		// A changed interval next to an unchanged flag; removing it runs AUTO REFRESH YES, which returns the view to the
+		// cluster default. A changed flag already rendered the interval in the step above.
+		attribute: "auto_refresh_interval",
+		value:     func(data materializedViewModel) attr.Value { return data.AutoRefreshInterval },
+		render: func(prev, plan materializedViewModel) []string {
+			if !prev.AutoRefresh.Equal(plan.AutoRefresh) {
+				return nil
+			}
+
+			relation, _ := materializedViewRelation(plan) // alterMaterializedViewStatements validated it first.
+
+			return []string{sqlclient.Stmt("ALTER MATERIALIZED VIEW").Append(relation).Append(autoRefreshClause(plan)).String()}
 		},
 	},
 	{
@@ -283,7 +350,7 @@ func readMaterializedViewQuery(data materializedViewModel) sqlclient.Query {
 // columns are CHAR(128), so they are trimmed before comparison.
 // https://docs.aws.amazon.com/redshift/latest/dg/r_SVV_MV_INFO.html
 func materializedViewRefreshSource(database string) sqlclient.Query {
-	return sqlclient.Select("RTRIM(schema_name) AS schema_name", "RTRIM(name) AS name", "autorefresh").From("svv_mv_info").
+	return sqlclient.Select("RTRIM(schema_name) AS schema_name", "RTRIM(name) AS name", "autorefresh", "autorefresh_interval", "has_default_autorefresh_interval").From("svv_mv_info").
 		Where("RTRIM(database_name) = :database", sqlclient.Bind("database", database))
 }
 

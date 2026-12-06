@@ -21,12 +21,13 @@ For SQL syntax, see AWS
 
 ```terraform
 resource "redshift_materialized_view" "revenue_by_region" {
-  database     = redshift_schema.reporting.database
-  schema       = redshift_schema.reporting.name
-  name         = "revenue_by_region"
-  backup       = false
-  auto_refresh = true
-  query        = <<-SQL
+  database              = redshift_schema.reporting.database
+  schema                = redshift_schema.reporting.name
+  name                  = "revenue_by_region"
+  backup                = false
+  auto_refresh          = true
+  auto_refresh_interval = 600
+  query                 = <<-SQL
     SELECT region, SUM(amount) AS revenue
     FROM reporting.sales
     GROUP BY region
@@ -57,6 +58,7 @@ resource "redshift_materialized_view" "revenue_by_region" {
 ### Optional
 
 - `auto_refresh` (Boolean) Refresh automatically when base tables change (`AUTO REFRESH YES`). Changed in place with `ALTER MATERIALIZED VIEW`. Redshift rejects it for queries with mutable functions, external tables, or other materialized views. Defaults to `false`.
+- `auto_refresh_interval` (Number) Seconds between automatic refreshes (`AUTO REFRESH YES INTERVAL`), from 60 to 86400. Requires `auto_refresh = true`; unset uses the cluster default (`default_mv_auto_refresh_interval`, 300 seconds unless changed). Changed in place with `ALTER MATERIALIZED VIEW`; removing it returns the view to the default. Read from `SVV_MV_INFO`, which reports `null` while the default applies.
 - `backup` (Boolean) Include the materialized view in snapshots (`BACKUP YES`) or not (`BACKUP NO`); unset uses the server default, `YES`. Not reported by a documented catalog view, so it is not read back. An import leaves it unset; the first apply after an import records the configured value without replacing the view and warns with the catalog definition, which it cannot compare.
 - `distribution` (Block, Optional) Distribution of the rows across the compute nodes; omitted uses the server default, `EVEN`. Changed in place with `ALTER MATERIALIZED VIEW ... ALTER DISTSTYLE`; removing the block returns the view to `EVEN`. Not read back, so changes made outside Terraform are not detected. (see [below for nested schema](#nestedblock--distribution))
 - `owner` (String) SQL user owning the materialized view. When set, it is applied with `ALTER TABLE ... OWNER TO`; when unset, the creating user owns the materialized view and the attribute reports the catalog owner. `SVV_MV_INFO` shows a regular user only the materialized views it owns, so after a provider identity that is not a superuser transfers ownership away, `auto_refresh` is no longer read back, and changing or dropping the view needs privileges that the new owner grants.
@@ -155,7 +157,8 @@ state. Refreshes are bounded only by `query_timeout`. A change to the values alo
 
 ## Reconciliation
 
-Refresh reads the owner and definition from `pg_views` and `auto_refresh` from `SVV_MV_INFO`; an update checks that the
+Refresh reads the owner and definition from `pg_views` and `auto_refresh` and `auto_refresh_interval` from
+`SVV_MV_INFO`; an update checks that the
 view still exists, runs `ALTER MATERIALIZED VIEW` or `ALTER TABLE ... OWNER TO` for each changed in-place setting, and
 re-reads the catalog to verify the result; every other change replaces the view, which recomputes its data and removes
 its grants.
@@ -172,6 +175,7 @@ its grants.
 | `sort_key.columns` set or changed, including their order                 | `ALTER MATERIALIZED VIEW ... ALTER COMPOUND SORTKEY`                                                                                                |
 | `sort_key` block removed                                                 | `ALTER MATERIALIZED VIEW ... ALTER SORTKEY NONE`                                                                                                    |
 | `auto_refresh`                                                           | `ALTER MATERIALIZED VIEW ... AUTO REFRESH YES` or `AUTO REFRESH NO`; removing the argument means `false`                                            |
+| `auto_refresh_interval` set or changed                                   | `ALTER MATERIALIZED VIEW ... AUTO REFRESH YES INTERVAL`; removing it runs `AUTO REFRESH YES`, the cluster default                                   |
 | `owner` set or changed                                                   | `ALTER TABLE ... OWNER TO`, the last statement of the update                                                                                        |
 | `owner` removed                                                          | no SQL; the current owner stays and is still reported                                                                                               |
 | `timeouts.create`, `timeouts.update`, or `timeouts.delete`               | no SQL besides the catalog reads: an in-place update that checks and verifies the view                                                              |

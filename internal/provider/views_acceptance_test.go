@@ -75,6 +75,7 @@ resource "redshift_materialized_view" "counts" {
   name = "label_counts"
   %[3]s
   auto_refresh = %[2]t
+  %[4]s
   query = "SELECT label, COUNT(*) AS events FROM serving.events GROUP BY label"
 }
 data "redshift_view" "late" {
@@ -87,7 +88,7 @@ data "redshift_materialized_view" "counts" {
   schema = redshift_materialized_view.counts.schema
   name = redshift_materialized_view.counts.name
 }
-`, label, autoRefresh, storage)
+`, label, autoRefresh, storage, map[bool]string{true: "auto_refresh_interval = 600", false: ""}[autoRefresh])
 	}
 	ctx := context.Background()
 	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(region))
@@ -121,6 +122,8 @@ data "redshift_materialized_view" "counts" {
 					resource.TestCheckResourceAttrSet("redshift_view.ordinary", "definition_fingerprint"),
 					resource.TestCheckResourceAttr("data.redshift_view.late", "late_binding", "true"),
 					resource.TestCheckResourceAttr("data.redshift_materialized_view.counts", "auto_refresh", "true"),
+					resource.TestCheckResourceAttr("redshift_materialized_view.counts", "auto_refresh_interval", "600"),
+					resource.TestCheckResourceAttr("data.redshift_materialized_view.counts", "auto_refresh_interval", "600"),
 					resource.TestCheckResourceAttrPair("data.redshift_materialized_view.counts", "owner", "redshift_materialized_view.counts", "owner"),
 				),
 			},
@@ -134,7 +137,10 @@ data "redshift_materialized_view" "counts" {
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectResourceAction("redshift_materialized_view.counts", plancheck.ResourceActionUpdate),
 				}},
-				Check: resource.TestCheckResourceAttr("redshift_materialized_view.counts", "auto_refresh", "false"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("redshift_materialized_view.counts", "auto_refresh", "false"),
+					resource.TestCheckNoResourceAttr("redshift_materialized_view.counts", "auto_refresh_interval"),
+				),
 			},
 			{
 				Config: configuration("UPPER(label)", false, true), PlanOnly: true, ExpectNonEmptyPlan: true,

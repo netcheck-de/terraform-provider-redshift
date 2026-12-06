@@ -17,7 +17,7 @@ const materializedViewLookupStorageDescription = "Always `null`: no catalog view
 // newMaterializedViewDataSource reads a materialized view's definition, refresh setting, and owner without
 // managing it. Storage options have no catalog source every user can read, so they stay null.
 func newMaterializedViewDataSource() datasource.DataSource {
-	return lookupDescriptions(newCatalogDataSource(catalogSpec{name: "materialized_view", factory: newMaterializedViewResource, computed: []string{"query", "backup"}, identityFields: []string{"schema", "name"}, identityDatabase: "database", lookup: func(ctx context.Context, client *resourceClient, data *types.Object) (bool, error) {
+	return lookupDescriptions(newCatalogDataSource(catalogSpec{name: "materialized_view", factory: newMaterializedViewResource, computed: []string{"query", "backup", "auto_refresh_interval"}, identityFields: []string{"schema", "name"}, identityDatabase: "database", lookup: func(ctx context.Context, client *resourceClient, data *types.Object) (bool, error) {
 		attributes := data.Attributes()
 		model := materializedViewModel{ID: types.StringNull(), Database: attributes["database"].(types.String), Schema: attributes["schema"].(types.String), Name: attributes["name"].(types.String)}
 
@@ -27,6 +27,7 @@ func newMaterializedViewDataSource() datasource.DataSource {
 
 			if !observed.refreshHidden {
 				lookupValue(data, "auto_refresh", types.BoolValue(observed.autoRefresh))
+				lookupValue(data, "auto_refresh_interval", observed.autoRefreshInterval)
 			}
 
 			lookupValue(data, "owner", types.StringValue(observed.view.owner))
@@ -48,6 +49,7 @@ var materializedViewOutputDescriptions = map[string]string{
 	"sort_key":               materializedViewLookupStorageDescription,
 	"sort_key.columns":       "Compound sort key columns in order.",
 	"auto_refresh":           "Whether the materialized view refreshes automatically, from `SVV_MV_INFO`. `null` when `SVV_MV_INFO` hides the view from a provider identity that neither owns it nor is a superuser.",
+	"auto_refresh_interval":  "Seconds between automatic refreshes from `SVV_MV_INFO`. `null` while auto refresh is off, the cluster default applies, or `SVV_MV_INFO` hides the view.",
 	"owner":                  "SQL user owning the materialized view.",
 	"definition_fingerprint": viewLookupFingerprintDescription,
 }

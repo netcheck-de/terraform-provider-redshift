@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -45,6 +46,8 @@ type materializedViewModel struct {
 	SortKey types.Object `tfsdk:"sort_key"`
 	// AutoRefresh selects AUTO REFRESH YES or NO.
 	AutoRefresh types.Bool `tfsdk:"auto_refresh"`
+	// AutoRefreshInterval is the AUTO REFRESH YES INTERVAL in seconds; null uses the cluster default.
+	AutoRefreshInterval types.Int64 `tfsdk:"auto_refresh_interval"`
 	// Owner is the materialized view's SQL owner.
 	Owner types.String `tfsdk:"owner"`
 	// DefinitionFingerprint detects definition changes made outside Terraform.
@@ -132,6 +135,14 @@ func (r *materializedViewResource) Schema(ctx context.Context, _ resource.Schema
 				MarkdownDescription: "Refresh automatically when base tables change (`AUTO REFRESH YES`). Changed in place with `ALTER MATERIALIZED VIEW`. " +
 					"Redshift rejects it for queries with mutable functions, external tables, or other materialized views. Defaults to `false`.",
 			},
+			"auto_refresh_interval": schema.Int64Attribute{
+				Optional: true,
+				MarkdownDescription: fmt.Sprintf("Seconds between automatic refreshes (`AUTO REFRESH YES INTERVAL`), from %d to %d. Requires "+
+					"`auto_refresh = true`; unset uses the cluster default (`default_mv_auto_refresh_interval`, 300 seconds unless changed). "+
+					"Changed in place with `ALTER MATERIALIZED VIEW`; removing it returns the view to the default. Read from "+
+					"`SVV_MV_INFO`, which reports `null` while the default applies.", materializedViewMinInterval, materializedViewMaxInterval),
+				Validators: []validator.Int64{int64validator.Between(materializedViewMinInterval, materializedViewMaxInterval)},
+			},
 			"owner":                  materializedViewOwnerAttribute(),
 			"definition_fingerprint": definitionFingerprintAttribute(),
 		},
@@ -188,6 +199,9 @@ type materializedViewCatalog struct {
 	view viewCatalogEntry
 	// autoRefresh is the SVV_MV_INFO setting; meaningless while refreshHidden is set.
 	autoRefresh bool
+	// autoRefreshInterval is the explicit refresh interval in seconds; null while the cluster default applies or
+	// auto refresh is off.
+	autoRefreshInterval types.Int64
 	// refreshHidden reports that SVV_MV_INFO has no row for a view pg_views lists, which the reference documents
 	// for a regular user that does not own the view.
 	refreshHidden bool
@@ -236,7 +250,12 @@ func (r *materializedViewResource) read(ctx context.Context, data materializedVi
 		return materializedViewCatalog{}, false, err
 	}
 
-	return materializedViewCatalog{view: entry, autoRefresh: autoRefresh}, true, nil
+	interval, err := materializedViewInterval(rows[0], autoRefresh)
+	if err != nil {
+		return materializedViewCatalog{}, false, err
+	}
+
+	return materializedViewCatalog{view: entry, autoRefresh: autoRefresh, autoRefreshInterval: interval}, true, nil
 }
 
 // observe copies the catalog owner and, when visible, the refresh setting into data.
@@ -244,6 +263,7 @@ func (data *materializedViewModel) observe(observed materializedViewCatalog) {
 	data.Owner = types.StringValue(observed.view.owner)
 	if !observed.refreshHidden {
 		data.AutoRefresh = types.BoolValue(observed.autoRefresh)
+		data.AutoRefreshInterval = observed.autoRefreshInterval
 	}
 }
 
@@ -259,6 +279,9 @@ func (r *materializedViewResource) converge(ctx context.Context, data *materiali
 		return errors.New("the materialized view is absent after apply")
 	case !observed.refreshHidden && observed.autoRefresh != planned.AutoRefresh.ValueBool():
 		return fmt.Errorf("the materialized view's auto refresh is %t after apply, expected %t", observed.autoRefresh, planned.AutoRefresh.ValueBool())
+	case !observed.refreshHidden && !planned.AutoRefreshInterval.IsNull() && !planned.AutoRefreshInterval.IsUnknown() &&
+		!observed.autoRefreshInterval.Equal(planned.AutoRefreshInterval):
+		return fmt.Errorf("the materialized view's auto refresh interval is %s after apply, expected %d", observed.autoRefreshInterval, planned.AutoRefreshInterval.ValueInt64())
 	case knownString(planned.Owner) != "" && observed.view.owner != planned.Owner.ValueString():
 		return fmt.Errorf("the materialized view is owned by %q after apply, expected %q", observed.view.owner, planned.Owner.ValueString())
 	}
@@ -329,6 +352,11 @@ func (r *materializedViewResource) ValidateConfig(ctx context.Context, req resou
 
 	data := config.materializedViewModel
 	if _, err := materializedViewAttributes(data); err != nil {
+		resp.Diagnostics.AddError("Invalid materialized view", err.Error())
+		return
+	}
+
+	if err := validateMaterializedViewInterval(data); err != nil {
 		resp.Diagnostics.AddError("Invalid materialized view", err.Error())
 		return
 	}

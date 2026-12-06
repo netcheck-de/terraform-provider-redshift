@@ -43,6 +43,7 @@ output "manually_refreshed_views" {
 Read-Only:
 
 - `auto_refresh` (Boolean) Whether the materialized view refreshes automatically, from `SVV_MV_INFO`. `null` when `SVV_MV_INFO` hides the view from a provider identity that neither owns it nor is a superuser.
+- `auto_refresh_interval` (Number) Seconds between automatic refreshes from `SVV_MV_INFO`. `null` while auto refresh is off, the cluster default applies, or `SVV_MV_INFO` hides the view.
 - `database` (String) Local database containing the materialized view.
 - `definition_fingerprint` (String) SHA-256 of the catalog definition with whitespace collapsed; equals the paired resource's `definition_fingerprint` for the same definition.
 - `name` (String) Materialized view name.

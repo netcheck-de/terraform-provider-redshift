@@ -22,15 +22,16 @@ var _ = registerLifecycleCase(lifecycleCase{
 })
 
 var _ = registerReplacementPolicy("redshift_materialized_view", map[string]replaceRule{
-	"database":     replaceAlways,
-	"schema":       replaceAlways,
-	"name":         replaceAlways,
-	"query":        replaceAlways,
-	"backup":       replaceAlways,
-	"distribution": replaceNever,
-	"sort_key":     replaceNever,
-	"auto_refresh": replaceNever,
-	"owner":        replaceNever,
+	"database":              replaceAlways,
+	"schema":                replaceAlways,
+	"name":                  replaceAlways,
+	"query":                 replaceAlways,
+	"backup":                replaceAlways,
+	"distribution":          replaceNever,
+	"sort_key":              replaceNever,
+	"auto_refresh":          replaceNever,
+	"auto_refresh_interval": replaceNever,
+	"owner":                 replaceNever,
 })
 
 var _ = registerValidateConfigCase("materialized view", validateConfigCase{
@@ -320,4 +321,28 @@ func TestMaterializedViewTranscripts(t *testing.T) {
 			data.Distribution, data.SortKey, data.Owner = materializedViewDistributionBlock("", "label"), materializedViewSortKeyBlock("label", "sales"), types.StringValue("reporter")
 		})},
 	})
+}
+
+// TestMaterializedViewRefreshInterval keeps an explicit interval in sync, reads the default as null, and refuses an
+// interval without automatic refresh.
+func TestMaterializedViewRefreshInterval(t *testing.T) {
+	c, views := viewFake()
+	r := newMaterializedViewResource()
+	configureTestResource(t, r, c)
+
+	planned := testMaterializedViewModel()
+	planned.AutoRefreshInterval = types.Int64Value(600)
+	created, diagnostics := applyOperation(t, r, "update", testMaterializedViewModel(), planned, nil)
+	require.False(t, diagnostics.HasError(), "%v", diagnostics)
+	assert.Equal(t, int64(600), views.get(fakeMaterializedViewName).autoRefreshInterval)
+	assert.Equal(t, types.Int64Value(600), decodeMaterializedViewState(t, created).AutoRefreshInterval)
+
+	views.get(fakeMaterializedViewName).autoRefreshInterval = 0
+	refreshed, diagnostics := applyOperation(t, r, "read", decodeMaterializedViewState(t, created), materializedViewModel{}, nil)
+	require.False(t, diagnostics.HasError(), "%v", diagnostics)
+	assert.True(t, decodeMaterializedViewState(t, refreshed).AutoRefreshInterval.IsNull(), "the cluster default reads as null")
+
+	require.Error(t, validateMaterializedViewInterval(materializedViewModel{AutoRefresh: types.BoolValue(false), AutoRefreshInterval: types.Int64Value(60)}))
+	require.NoError(t, validateMaterializedViewInterval(materializedViewModel{AutoRefresh: types.BoolValue(true), AutoRefreshInterval: types.Int64Value(60)}))
+	require.NoError(t, validateMaterializedViewInterval(materializedViewModel{AutoRefresh: types.BoolUnknown(), AutoRefreshInterval: types.Int64Value(60)}))
 }

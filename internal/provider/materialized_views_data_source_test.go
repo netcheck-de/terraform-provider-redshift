@@ -40,7 +40,7 @@ func TestMaterializedViewsListingTranscript(t *testing.T) {
 	definition := views.get(fakeMaterializedViewName).definition()
 	assert.Equal(t, map[string]attr.Value{
 		"database": types.StringValue("admin"), "schema": types.StringValue(fakeViewSchema), "name": types.StringValue(fakeMaterializedViewName),
-		"query": types.StringValue(definition), "auto_refresh": types.BoolValue(true), "owner": types.StringValue(fakeViewOwner),
+		"query": types.StringValue(definition), "auto_refresh": types.BoolValue(true), "auto_refresh_interval": types.Int64Null(), "owner": types.StringValue(fakeViewOwner),
 		"definition_fingerprint": types.StringValue(definitionFingerprint(definition)),
 	}, items[0])
 	assert.Equal(t, types.BoolValue(false), items[1]["auto_refresh"])

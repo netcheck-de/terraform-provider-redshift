@@ -6,6 +6,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/netcheck-de/terraform-provider-redshift/internal/sqlclient"
@@ -27,6 +28,8 @@ type fakeViewRelation struct {
 	materialized bool
 	// autoRefresh is the SVV_MV_INFO setting of a materialized view.
 	autoRefresh bool
+	// autoRefreshInterval is the explicit AUTO REFRESH interval in seconds; zero means the cluster default.
+	autoRefreshInterval int64
 	// storage lists the ALTER DISTSTYLE and ALTER SORTKEY clauses applied to a materialized view, in order.
 	storage []string
 }
@@ -132,12 +135,24 @@ func (f *viewFamily) query(_ *catalog, _ sqlclient.Connection, sql string, param
 		}
 
 		return rows, true, nil
-	case strings.HasPrefix(sql, "SELECT RTRIM(schema_name) AS schema_name, RTRIM(name) AS name, autorefresh FROM svv_mv_info"):
+	case strings.HasPrefix(sql, "SELECT RTRIM(schema_name) AS schema_name, RTRIM(name) AS name, autorefresh, autorefresh_interval, has_default_autorefresh_interval FROM svv_mv_info"):
 		var rows []sqlclient.Row
 
 		for _, relation := range f.matching(parameters) {
 			if relation.materialized {
-				rows = append(rows, sqlclient.Row{"schema_name": relation.schema, "name": relation.name, "autorefresh": map[bool]string{true: "t", false: "f"}[relation.autoRefresh]})
+				interval, isDefault := "300", "t"
+
+				switch {
+				case !relation.autoRefresh:
+					interval, isDefault = "", "f"
+				case relation.autoRefreshInterval != 0:
+					interval, isDefault = strconv.FormatInt(relation.autoRefreshInterval, 10), "f"
+				}
+
+				rows = append(rows, sqlclient.Row{
+					"schema_name": relation.schema, "name": relation.name, "autorefresh": map[bool]string{true: "t", false: "f"}[relation.autoRefresh],
+					"autorefresh_interval": interval, "has_default_autorefresh_interval": isDefault,
+				})
 			}
 		}
 
@@ -184,7 +199,7 @@ func (f *viewFamily) query(_ *catalog, _ sqlclient.Connection, sql string, param
 			return nil, true, fmt.Errorf("fake view catalog expected AS in %q", sql)
 		}
 
-		f.relations[fakeViewKey(schema, name)] = &fakeViewRelation{schema: schema, name: name, query: body, owner: "admin", materialized: true, autoRefresh: strings.Contains(options, "AUTO REFRESH YES")}
+		f.relations[fakeViewKey(schema, name)] = &fakeViewRelation{schema: schema, name: name, query: body, owner: "admin", materialized: true, autoRefresh: strings.Contains(options, "AUTO REFRESH YES"), autoRefreshInterval: fakeRefreshInterval(options)}
 
 		return nil, true, nil
 	case strings.HasPrefix(sql, "ALTER TABLE "):
@@ -220,8 +235,8 @@ func (f *viewFamily) query(_ *catalog, _ sqlclient.Connection, sql string, param
 		}
 
 		switch {
-		case tail == "AUTO REFRESH YES", tail == "AUTO REFRESH NO":
-			relation.autoRefresh = tail == "AUTO REFRESH YES"
+		case strings.HasPrefix(tail, "AUTO REFRESH YES"), tail == "AUTO REFRESH NO":
+			relation.autoRefresh, relation.autoRefreshInterval = strings.HasPrefix(tail, "AUTO REFRESH YES"), fakeRefreshInterval(tail)
 		case fakeMaterializedViewStoragePattern.MatchString(tail):
 			relation.storage = append(relation.storage, tail)
 		default:
@@ -248,4 +263,17 @@ func (f *viewFamily) query(_ *catalog, _ sqlclient.Connection, sql string, param
 	}
 
 	return nil, false, nil
+}
+
+// fakeRefreshInterval extracts the seconds of AUTO REFRESH YES INTERVAL n; zero means no explicit interval.
+func fakeRefreshInterval(clause string) int64 {
+	_, seconds, found := strings.Cut(clause, "INTERVAL ")
+	if !found {
+		return 0
+	}
+
+	number, _, _ := strings.Cut(seconds, " ")
+	value, _ := strconv.ParseInt(number, 10, 64)
+
+	return value
 }

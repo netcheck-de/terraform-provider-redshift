@@ -95,6 +95,11 @@ func TestMaterializedViewSQL(t *testing.T) {
 		{"create_semicolon", create(with(func(data *materializedViewModel) { data.Query = types.StringValue("SELECT 1; SELECT 2") }))},
 		{"create_empty_name", create(with(func(data *materializedViewModel) { data.Name = types.StringValue("") }))},
 		{"alter_unchanged", alter(testMaterializedViewModel(), testMaterializedViewModel())},
+		{"create_auto_refresh_interval", create(with(func(data *materializedViewModel) { data.AutoRefreshInterval = types.Int64Value(600) }))},
+		{"alter_auto_refresh_interval_set", alter(testMaterializedViewModel(), with(func(data *materializedViewModel) { data.AutoRefreshInterval = types.Int64Value(120) }))},
+		{"alter_auto_refresh_interval_removed", alter(with(func(data *materializedViewModel) { data.AutoRefreshInterval = types.Int64Value(120) }), testMaterializedViewModel())},
+		{"alter_auto_refresh_interval_unchanged", alter(with(func(data *materializedViewModel) { data.AutoRefreshInterval = types.Int64Value(120) }), with(func(data *materializedViewModel) { data.AutoRefreshInterval = types.Int64Value(120) }))},
+		{"alter_auto_refresh_off_drops_interval", alter(with(func(data *materializedViewModel) { data.AutoRefreshInterval = types.Int64Value(120) }), with(func(data *materializedViewModel) { data.AutoRefresh = types.BoolValue(false) }))},
 		{"alter_auto_refresh_off", alter(testMaterializedViewModel(), with(func(data *materializedViewModel) { data.AutoRefresh = types.BoolValue(false) }))},
 		{"alter_quoted_all_in_place_options", alter(with(func(data *materializedViewModel) {
 			data.Schema, data.Name, data.AutoRefresh = quoted.Schema, quoted.Name, types.BoolValue(false)
