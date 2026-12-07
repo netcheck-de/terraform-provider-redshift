@@ -85,7 +85,8 @@ state. Refreshes are bounded only by `query_timeout`. A change to the values alo
 
 ## Reconciliation
 
-Refresh reads the owner and definition from `pg_views` and `auto_refresh` from `SVV_MV_INFO`; an update checks that the
+Refresh reads the owner and definition from `pg_views` and `auto_refresh` and `auto_refresh_interval` from
+`SVV_MV_INFO`; an update checks that the
 view still exists, runs `ALTER MATERIALIZED VIEW` or `ALTER TABLE ... OWNER TO` for each changed in-place setting, and
 re-reads the catalog to verify the result; every other change replaces the view, which recomputes its data and removes
 its grants.
@@ -102,6 +103,7 @@ its grants.
 | `sort_key.columns` set or changed, including their order                 | `ALTER MATERIALIZED VIEW ... ALTER COMPOUND SORTKEY`                                                                                                |
 | `sort_key` block removed                                                 | `ALTER MATERIALIZED VIEW ... ALTER SORTKEY NONE`                                                                                                    |
 | `auto_refresh`                                                           | `ALTER MATERIALIZED VIEW ... AUTO REFRESH YES` or `AUTO REFRESH NO`; removing the argument means `false`                                            |
+| `auto_refresh_interval` set or changed                                   | `ALTER MATERIALIZED VIEW ... AUTO REFRESH YES INTERVAL`; removing it runs `AUTO REFRESH YES`, the cluster default                                   |
 | `owner` set or changed                                                   | `ALTER TABLE ... OWNER TO`, the last statement of the update                                                                                        |
 | `owner` removed                                                          | no SQL; the current owner stays and is still reported                                                                                               |
 | `timeouts.create`, `timeouts.update`, or `timeouts.delete`               | no SQL besides the catalog reads: an in-place update that checks and verifies the view                                                              |

@@ -26,10 +26,11 @@ func newMaterializedViewsDataSource() datasource.DataSource {
 			"schema":   discoveryFilter("Only materialized views in this schema."),
 		},
 		element: describedOutputs(
-			collectionElement(newMaterializedViewResource, "database", "schema", "name", "query", "auto_refresh", "owner", "definition_fingerprint"),
+			collectionElement(newMaterializedViewResource, "database", "schema", "name", "query", "auto_refresh", "auto_refresh_interval", "owner", "definition_fingerprint"),
 			map[string]string{
 				"query":                  materializedViewOutputDescriptions["query"],
 				"auto_refresh":           materializedViewOutputDescriptions["auto_refresh"],
+				"auto_refresh_interval":  materializedViewOutputDescriptions["auto_refresh_interval"],
 				"owner":                  materializedViewOutputDescriptions["owner"],
 				"definition_fingerprint": materializedViewOutputDescriptions["definition_fingerprint"],
 			},
@@ -67,6 +68,7 @@ func materializedViewsList(ctx context.Context, client *resourceClient, filters 
 	}
 
 	refresh := map[[2]string]bool{}
+	intervals := map[[2]string]types.Int64{}
 
 	for _, row := range rows {
 		key := [2]string{row["schema_name"], row["name"]}
@@ -77,18 +79,22 @@ func materializedViewsList(ctx context.Context, client *resourceClient, filters 
 		if refresh[key], err = materializedViewFlag(row["autorefresh"]); err != nil {
 			return nil, err
 		}
+
+		if intervals[key], err = materializedViewInterval(row, refresh[key]); err != nil {
+			return nil, err
+		}
 	}
 
 	for _, view := range materialized {
 		// pg_views decides existence; SVV_MV_INFO hides materialized views of other owners from regular users.
-		autoRefresh := types.BoolNull()
+		autoRefresh, interval := types.BoolNull(), types.Int64Null()
 		if value, ok := refresh[[2]string{view.schema, view.name}]; ok {
-			autoRefresh = types.BoolValue(value)
+			autoRefresh, interval = types.BoolValue(value), intervals[[2]string{view.schema, view.name}]
 		}
 
 		items = append(items, map[string]attr.Value{
 			"database": types.StringValue(database), "schema": types.StringValue(view.schema), "name": types.StringValue(view.name),
-			"query": types.StringValue(view.definition), "auto_refresh": autoRefresh,
+			"query": types.StringValue(view.definition), "auto_refresh": autoRefresh, "auto_refresh_interval": interval,
 			"owner": types.StringValue(view.owner), "definition_fingerprint": types.StringValue(definitionFingerprint(view.definition)),
 		})
 	}

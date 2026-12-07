@@ -14,7 +14,7 @@ terraform {
     }
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.73"
+      version = "~> 6.75"
     }
     random = {
       source  = "hashicorp/random"
@@ -22,7 +22,7 @@ terraform {
     }
     redshift = {
       source  = "netcheck-de/redshift"
-      version = "= 0.5.0"
+      version = "= 0.5.3"
     }
   }
 }

@@ -5,7 +5,7 @@ Available on the [Terraform Registry](https://registry.terraform.io/providers/ne
 This Terraform provider manages Redshift Serverless and provisioned SQL objects through the Data API or direct TLS
 connections.
 Use the AWS provider for workgroups, namespaces, IAM, Identity Center applications, and datashare
-association/authorization. Its 41 resources and 58 data sources cover:
+association/authorization. Its 41 resources and 85 data sources cover:
 
 - databases, including zero-ETL integration destinations, local and external schemas, tables, views, materialized
   views, and Spectrum external tables and partitions;
@@ -20,6 +20,11 @@ association/authorization. Its 41 resources and 58 data sources cover:
 
 The [resource index](docs/index.md#ownership-boundaries) shows which resource owns which part of a table or datashare.
 
+Redshift compatibility: reviewed against the
+[Amazon Redshift release notes](https://docs.aws.amazon.com/redshift/latest/mgmt/cluster-versions.html) through patch
+207 (checked 2026-12-06) and last verified live on build `1.0.485645` (patch 206); see
+[Redshift compatibility](docs/index.md#redshift-compatibility).
+
 Terraform 1.16 or later is supported. Versions 1.11–1.15 are untested; versions before 1.11 reject configurations using
 write-only arguments such as `password_wo` and `client_secret_wo`.
 
@@ -30,7 +35,7 @@ terraform {
   required_providers {
     redshift = {
       source  = "netcheck-de/redshift"
-      version = "~> 0.5"
+      version = "~> 0.6"
     }
   }
 }

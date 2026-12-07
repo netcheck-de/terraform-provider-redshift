@@ -19,6 +19,7 @@ func TestMaterializedViewLookup(t *testing.T) {
 	exerciseCatalogLookup(t, newMaterializedViewDataSource, map[string]string{"database": "admin", "schema": fakeViewSchema, "name": fakeMaterializedViewName}, map[string]attr.Value{
 		"query":                  types.StringValue(definition),
 		"auto_refresh":           types.BoolValue(true),
+		"auto_refresh_interval":  types.Int64Null(),
 		"owner":                  types.StringValue(fakeViewOwner),
 		"definition_fingerprint": types.StringValue(definitionFingerprint(definition)),
 		"backup":                 types.BoolNull(),
@@ -36,6 +37,7 @@ func TestMaterializedViewLookupHiddenRefreshSetting(t *testing.T) {
 	exerciseCatalogLookup(t, newMaterializedViewDataSource, map[string]string{"database": "admin", "schema": fakeViewSchema, "name": fakeMaterializedViewName}, map[string]attr.Value{
 		"query":                  types.StringValue(definition),
 		"auto_refresh":           types.BoolNull(),
+		"auto_refresh_interval":  types.Int64Null(),
 		"owner":                  types.StringValue(fakeViewOwner),
 		"definition_fingerprint": types.StringValue(definitionFingerprint(definition)),
 		"backup":                 types.BoolNull(),
