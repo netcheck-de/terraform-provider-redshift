@@ -49,6 +49,31 @@ func TestDefinitionFingerprintKeepsQuotedText(t *testing.T) {
 	}
 }
 
+// TestDefinitionFingerprintKeepsNestedComments prevents quotes inside nested comments from hiding literal changes.
+func TestDefinitionFingerprintKeepsNestedComments(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"SELECT /* outer /* inner */ ' */ 'a b'", "SELECT /* outer /* inner */ ' */ 'a  b'"},
+		{"SELECT /* outer /* inner */ a b */ 1", "SELECT /* outer /* inner */ a  b */ 1"},
+		{"SELECT /* outer /* inner */ a b", "SELECT /* outer /* inner */ a  b"},
+	} {
+		assert.NotEqual(t, definitionFingerprint(pair[0]), definitionFingerprint(pair[1]), "%q vs %q", pair[0], pair[1])
+	}
+
+	assert.Equal(t,
+		definitionFingerprint("SELECT /* outer /* inner /* deepest */ */ ' */ 'a  b'"),
+		definitionFingerprint(" SELECT\n/* outer /* inner /* deepest */ */ ' */\t'a  b'\n"),
+		"layout outside nested comments and literals remains ignored")
+
+	configured := types.StringValue("SELECT /* outer /* inner */ ' */ 'a b'")
+	_, stored := recordDefinition(configured, configured.ValueString())
+	changed := "SELECT /* outer /* inner */ ' */ 'a  b'"
+	observed, fingerprint := reconcileDefinition(configured, stored, changed)
+	assert.Equal(t, types.StringValue(changed), observed)
+
+	stable, _ := reconcileDefinition(observed, fingerprint, changed)
+	assert.Equal(t, observed, stable)
+}
+
 // TestReconcileDefinitionSurfacesQuotedWhitespaceChanges reports an outside change of whitespace inside a literal,
 // which Redshift keeps as written, and keeps the surfaced text on the next refresh.
 func TestReconcileDefinitionSurfacesQuotedWhitespaceChanges(t *testing.T) {

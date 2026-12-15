@@ -188,8 +188,9 @@ that is not a superuser can no longer alter the view once it does not own it. Th
 when one fails, the earlier ones stay applied and the next plan shows what is left.
 
 **Drift.** The provider compares definitions by `definition_fingerprint`, a hash of the `pg_views` text with whitespace
-collapsed. State keeps the configured `query` while the fingerprint matches; when the view is recreated outside
-Terraform with a different query, refresh replaces `query` with the catalog text and the next plan replaces the view.
+collapsed outside literals, quoted identifiers, and comments. State keeps the configured `query` while the fingerprint
+matches; when the view is recreated outside Terraform with a different query, refresh replaces `query` with the catalog
+text and the next plan replaces the view.
 A configured `owner`, or an `auto_refresh` that `SVV_MV_INFO` shows, changed outside Terraform is set back with the
 statements above; an omitted `owner` follows the catalog and never plans a change. `backup`, `distribution`, and
 `sort_key` are never read back, so the provider cannot detect their drift: no catalog view reports `BACKUP`, and

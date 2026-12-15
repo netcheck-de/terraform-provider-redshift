@@ -170,6 +170,9 @@ data "redshift_routine_parameters" "functions" {
 	recordedID := func(address string) resource.ImportStateIdFunc {
 		return func(*terraform.State) (string, error) { return ids[address], nil }
 	}
+
+	nestedCommentBody := "SELECT /* outer /* inner */ ' */ 'a b'"
+
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProviderFactories("redshift", "redshiftroutines"),
 		Steps: []resource.TestStep{
@@ -240,6 +243,25 @@ data "redshift_routine_parameters" "functions" {
 				require.NoError(t, err)
 			}},
 			{Config: configuration("SELECT $1::varchar || ':' || $2", "STABLE", "DEFINER")},
+			{Config: configuration(nestedCommentBody, "STABLE", "DEFINER")},
+			{
+				Config: configuration(nestedCommentBody, "STABLE", "DEFINER"), PlanOnly: true, ExpectNonEmptyPlan: true,
+				PreConfig: func() {
+					_, err := client.Query(ctx, target, `CREATE OR REPLACE FUNCTION serving.f_acc_label(integer, varchar) RETURNS varchar STABLE AS $$ SELECT /* outer /* inner */ ' */ 'a  b' $$ LANGUAGE sql`, nil)
+					require.NoError(t, err)
+				},
+				// PlanOnly steps skip the pre-apply plan, so the check runs on the post-refresh plan.
+				ConfigPlanChecks: resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction("redshift_function.label", plancheck.ResourceActionUpdate),
+				}},
+			},
+			{Config: configuration(nestedCommentBody, "STABLE", "DEFINER"), Check: func(*terraform.State) error {
+				rows, err := client.Query(ctx, target, `SELECT serving.f_acc_label(1, 'input') AS label`, nil)
+				require.NoError(t, err)
+				require.Equal(t, []sqlclient.Row{{"label": "a b"}}, rows)
+
+				return nil
+			}},
 		},
 	})
 }

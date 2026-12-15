@@ -139,8 +139,9 @@ credentials are cached only in process memory and refreshed before expiration. T
 without a provider shutdown hook. Parameter binding uses uncached PostgreSQL wire-protocol execution compatible with
 Redshift, preserving quotes, comments, dollar-quoted bodies, and casts. Ambiguous network failures do not trigger
 mutation retries. `direct_connection.connect_timeout` (default `30s`) bounds opening each connection, while
-`query_timeout` bounds the whole statement, including IAM credential lookups; see "Timeouts and retries" on the
-provider page.
+`query_timeout` bounds the whole statement, including IAM credential lookups. For mutations, it starts after any wait
+for another mutation to finish and excludes queue waiting. An earlier deadline or cancellation of the Terraform
+operation still applies while waiting and executing; see "Timeouts and retries" on the provider page.
 
 ## Imports and transport switching
 
