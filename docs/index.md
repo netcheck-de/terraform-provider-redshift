@@ -192,8 +192,8 @@ external SQL clients are not coordinated by this gate.
 
 The provider follows the Amazon Redshift
 [cluster version release notes](https://docs.aws.amazon.com/redshift/latest/mgmt/cluster-versions.html). It is reviewed
-against them through **patch 207** (builds up to `1.0.567997`, released 2026-11-17), checked on 2026-12-06. Behavior
-was last verified on a live warehouse running build `1.0.485645` (patch 206). Features introduced by later patches may
+against them through **patch 208** (build `1.0.613398`, released 2026-12-14), checked on 2026-12-18. Behavior was
+last verified on a live warehouse running build `1.0.613398` (patch 208). Features introduced by later patches may
 work through other resources, such as `redshift_comment`, but are supported only once a resource covers them.
 
 ## Timeouts and retries

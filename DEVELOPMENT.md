@@ -163,8 +163,8 @@ have exactly one owning renderer or transcript test.
 
 ### Redshift release sync
 
-The provider's Redshift baseline is recorded in `templates/index.md.tmpl` ("Redshift compatibility") and `README.md`:
-the latest reviewed patch of the
+The provider's Redshift baseline is recorded in `templates/index.md.tmpl` ("Redshift compatibility"): the latest
+reviewed patch of the
 [cluster version release notes](https://docs.aws.amazon.com/redshift/latest/mgmt/cluster-versions.html), the review
 date, and the last build verified on a live warehouse. Review the notes regularly and before each minor release:
 
@@ -173,7 +173,7 @@ date, and the last build verified on a live warehouse. Review the notes regularl
 2. Classify each SQL-visible item (new or changed DDL options, `SHOW` commands, catalog or system views, permissions,
    deprecations): implement it, already covered, blocked (record the blocker in `TODO.md`), or out of scope.
 3. Implement the covered items, then re-check `TODO.md` entries that depend on a Redshift release.
-4. Update the patch, date, and live build in the template, `README.md`, and any resource notes that quote a build; run
+4. Update the patch, date, and live build in the template and any resource notes that quote a build; run
    `task docs`.
 
 ## Terraform example tests
