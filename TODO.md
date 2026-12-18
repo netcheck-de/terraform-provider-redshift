@@ -73,9 +73,9 @@ Open work on the provider. Implemented types and their ownership boundaries are 
 
 ### Features
 
-- **`redshift_user_lockouts`:** Redshift 1.0.485645 rejects `SHOW USER LOCKOUT` ("account lockout security is not
-  supported") on Serverless and provisioned; the complete example gates the listing behind `user_lockouts`. Recheck
-  when it rolls out.
+- **`redshift_user_lockouts`:** Redshift 1.0.613398 (patch 208) still rejects `SHOW USER LOCKOUT` ("account lockout
+  security is not supported") on Serverless; 1.0.485645 also rejected it on provisioned. The complete example gates
+  the listing behind `user_lockouts`. Recheck when it rolls out.
 
 ### Dependencies
 

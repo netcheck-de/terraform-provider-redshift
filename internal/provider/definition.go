@@ -85,8 +85,23 @@ func definitionSpanEnd(text string, start int) int {
 			return start + newline
 		}
 	case strings.HasPrefix(rest, "/*"):
-		if end := strings.Index(rest[2:], "*/"); end >= 0 {
-			return start + 2 + end + 2
+		depth := 1
+
+		for i := 2; i < len(rest); {
+			switch {
+			case strings.HasPrefix(rest[i:], "/*"):
+				depth++
+				i += 2
+			case strings.HasPrefix(rest[i:], "*/"):
+				depth--
+				i += 2
+
+				if depth == 0 {
+					return start + i
+				}
+			default:
+				i++
+			}
 		}
 	case rest[0] == '$':
 		tag := definitionDollarTag(rest)

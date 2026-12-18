@@ -139,7 +139,7 @@ provider "redshift" {
 - `direct_connection` (Block, Optional) Direct TLS SQL connection. Use username/password or an IAM warehouse selector, never both. (see [below for nested schema](#nestedblock--direct_connection))
 - `max_retries` (Number) Maximum number of times an AWS API call is retried when AWS throttles requests or you experience transient failures, so a call makes at most `max_retries + 1` attempts. Applies to Data API, endpoint discovery, and IAM credential calls, not to SQL sent over `direct_connection`. If omitted, the AWS SDK configuration applies: the `AWS_MAX_ATTEMPTS` environment variable or the shared configuration parameter `max_attempts` (both count attempts, not retries), otherwise 3 attempts. At most `100`.
 - `profile` (String) AWS shared configuration profile; defaults to the `AWS_PROFILE` environment variable or the AWS SDK default credential chain.
-- `query_timeout` (String) Maximum time for one SQL statement, including IAM credential lookup, connection, execution, and result retrieval, as a duration such as `90s` or `1h`. Defaults to the `REDSHIFT_QUERY_TIMEOUT` environment variable, then `5m`. An earlier deadline of the running Terraform operation still applies.
+- `query_timeout` (String) Maximum time for one SQL statement, including IAM credential lookup, connection, execution, and result retrieval, as a duration such as `90s` or `1h`. Defaults to the `REDSHIFT_QUERY_TIMEOUT` environment variable, then `5m`. For mutations, the timeout starts after any wait for another mutation to finish; queue waiting is excluded. An earlier deadline or cancellation of the running Terraform operation still applies while waiting and executing.
 - `region` (String) AWS Region; defaults to the AWS SDK configuration, such as the `AWS_REGION` environment variable.
 - `retry_mode` (String) Specifies how AWS API retries are attempted. Valid values are `standard` and `adaptive`. If omitted, the `AWS_RETRY_MODE` environment variable or the shared configuration parameter `retry_mode` applies, otherwise `standard`.
 - `secret_arn` (String) Data API Secrets Manager credentials; conflicts with `db_user` and `direct_connection`.
@@ -192,17 +192,19 @@ external SQL clients are not coordinated by this gate.
 
 The provider follows the Amazon Redshift
 [cluster version release notes](https://docs.aws.amazon.com/redshift/latest/mgmt/cluster-versions.html). It is reviewed
-against them through **patch 207** (builds up to `1.0.567997`, released 2026-11-17), checked on 2026-12-06. Behavior
-was last verified on a live warehouse running build `1.0.485645` (patch 206). Features introduced by later patches may
+against them through **patch 208** (build `1.0.613398`, released 2026-12-14), checked on 2026-12-18. Behavior was
+last verified on a live warehouse running build `1.0.613398` (patch 208). Features introduced by later patches may
 work through other resources, such as `redshift_comment`, but are supported only once a resource covers them.
 
 ## Timeouts and retries
 
 - `query_timeout` (default `5m`, or the `REDSHIFT_QUERY_TIMEOUT` environment variable) bounds each SQL statement on
-  both transports, including IAM credential lookup, connecting, and reading results. An earlier deadline of the running
-  Terraform operation wins. When either expires or Terraform is interrupted, a running statement is cancelled: through
-  the Data API, or with a cancel request on a direct connection, which is closed if the statement has not stopped five
-  seconds later. A cancelled Data API statement is awaited for up to 30 seconds until Redshift reports it stopped.
+  both transports, including IAM credential lookup, connecting, and reading results. For mutations, the timeout starts
+  after any wait for another mutation to finish; queue waiting is excluded. An earlier deadline or cancellation of the
+  running Terraform operation still applies while waiting and executing. When either deadline expires or Terraform is
+  interrupted, a running statement is cancelled through the Data API, or with a cancel request on a direct connection,
+  which is closed if the statement has not stopped five seconds later. A cancelled Data API statement is awaited for
+  up to 30 seconds until Redshift reports it stopped.
   When a statement's outcome cannot be confirmed, for example because it did not stop or the connection was lost after
   sending it, that provider instance sends no further changes, and the affected operations fail until the next run.
 - `direct_connection.connect_timeout` (default `30s`) bounds opening one direct connection: TCP connect, TLS
@@ -621,6 +623,67 @@ command. The provider configuration selects the warehouse; IDs contain only the 
 independent of connection method. Configure the provider and matching resource before importing, selecting its provider
 alias if needed. Import reads the existing object without creation SQL; read-only data sources do not need imports.
 See each resource page for catalog limitations and first-apply adoption behavior.
+
+These examples import an existing role named `readers`. Only the provider selects Serverless or provisioned; the
+role's JSON identity is the same on both warehouses.
+
+**Serverless:**
+
+```terraform
+provider "redshift" {
+  alias          = "analytics"
+  region         = "eu-central-1"
+  workgroup_name = "analytics"
+  database       = "admin"
+}
+
+resource "redshift_role" "readers" {
+  provider = redshift.analytics
+  name     = "readers"
+}
+
+import {
+  to = redshift_role.readers
+  id = jsonencode({ name = "readers" })
+}
+```
+
+**Provisioned cluster:**
+
+```terraform
+provider "redshift" {
+  alias              = "provisioned"
+  region             = "eu-central-1"
+  cluster_identifier = "analytics-cluster"
+  database           = "admin"
+  db_user            = "terraform_admin"
+}
+
+resource "redshift_role" "cluster_readers" {
+  provider = redshift.provisioned
+  name     = "readers"
+}
+
+import {
+  to = redshift_role.cluster_readers
+  id = jsonencode({ name = "readers" })
+}
+```
+
+Run `terraform plan` to review the import and any configuration changes, then `terraform apply`. After importing,
+the block may remain as a record or be removed. Alternatively, omit the `import` block and use the CLI:
+
+```sh
+# Serverless
+terraform import redshift_role.readers '{"name":"readers"}'
+
+# Provisioned cluster
+terraform import redshift_role.cluster_readers '{"name":"readers"}'
+```
+
+The CLI writes imported state immediately and does not generate resource configuration. These commands use POSIX shell
+quoting. The resource's `provider` argument selects its alias for either import method. Review `terraform plan`
+afterwards before applying changes.
 
 Object names and immutable object scope require replacement. Provider configuration selects the warehouse; changing it
 does not move SQL objects. Reads refresh

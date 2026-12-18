@@ -103,7 +103,8 @@ func (p *redshiftProvider) Schema(_ context.Context, _ provider.SchemaRequest, r
 				Optional: true,
 				MarkdownDescription: "Maximum time for one SQL statement, including IAM credential lookup, connection, execution, and result " +
 					"retrieval, as a duration such as `90s` or `1h`. Defaults to the `" + queryTimeoutEnv + "` environment variable, " +
-					"then `" + defaultQueryTimeout + "`. An earlier deadline of the running Terraform operation still applies.",
+					"then `" + defaultQueryTimeout + "`. For mutations, the timeout starts after any wait for another mutation to finish; " +
+					"queue waiting is excluded. An earlier deadline or cancellation of the running Terraform operation still applies while waiting and executing.",
 				Validators: []validator.String{durationValidator{}},
 			},
 			"max_retries": schema.Int64Attribute{

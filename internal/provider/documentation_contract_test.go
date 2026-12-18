@@ -179,7 +179,10 @@ func terraformSnippets(t *testing.T) map[string][]string {
 	templates, err := filepath.Glob(filepath.Join(root, "templates", "*", "*.md.tmpl"))
 	require.NoError(t, err)
 
-	for _, file := range templates {
+	rootTemplates, err := filepath.Glob(filepath.Join(root, "templates", "*.md.tmpl"))
+	require.NoError(t, err)
+
+	for _, file := range append(templates, rootTemplates...) {
 		content, err := os.ReadFile(file)
 		require.NoError(t, err)
 

@@ -20,11 +20,6 @@ association/authorization. Its 41 resources and 85 data sources cover:
 
 The [resource index](docs/index.md#ownership-boundaries) shows which resource owns which part of a table or datashare.
 
-Redshift compatibility: reviewed against the
-[Amazon Redshift release notes](https://docs.aws.amazon.com/redshift/latest/mgmt/cluster-versions.html) through patch
-207 (checked 2026-12-06) and last verified live on build `1.0.485645` (patch 206); see
-[Redshift compatibility](docs/index.md#redshift-compatibility).
-
 Terraform 1.16 or later is supported. Versions 1.11–1.15 are untested; versions before 1.11 reject configurations using
 write-only arguments such as `password_wo` and `client_secret_wo`.
 
