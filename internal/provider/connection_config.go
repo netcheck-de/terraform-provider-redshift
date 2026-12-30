@@ -54,7 +54,7 @@ func connectionSchema() schema.SingleNestedBlock {
 	return schema.SingleNestedBlock{
 		MarkdownDescription: "Direct TLS SQL connection. Use username/password or an IAM warehouse selector, never both.",
 		Attributes: map[string]schema.Attribute{
-			"host":         schema.StringAttribute{Optional: true, MarkdownDescription: "Endpoint hostname; required for password authentication, optional override for IAM."},
+			"host":         schema.StringAttribute{Optional: true, MarkdownDescription: "Endpoint hostname without a port, such as `aws_redshift_cluster.example.dns_name`; required for password authentication, optional override for IAM."},
 			"port":         schema.Int64Attribute{Optional: true, MarkdownDescription: "Port from `1` to `65535`; defaults to `5439` or the IAM-discovered endpoint port."},
 			"username":     schema.StringAttribute{Optional: true, MarkdownDescription: "Existing SQL user for password authentication."},
 			"password":     schema.StringAttribute{Optional: true, Sensitive: true, MarkdownDescription: "SQL password; supports ephemeral input and is never part of resource state."},
@@ -297,6 +297,10 @@ func (data providerModel) validate(allowUnknown bool) error {
 		return fmt.Errorf("direct_connection.ca_cert_file has no effect with sslmode %q", mode)
 	}
 
+	if port, ok := hostnamePort(connection.Host); ok {
+		return fmt.Errorf("direct_connection.host must be a hostname without a port; set direct_connection.port = %s instead. For aws_redshift_cluster, use dns_name, not endpoint", port)
+	}
+
 	if connection.IAM == nil {
 		for name, value := range map[string]types.String{"host": connection.Host, "username": connection.Username, "password": connection.Password} {
 			if value.IsNull() || (!value.IsUnknown() && value.ValueString() == "") {
@@ -335,6 +339,14 @@ func (data providerModel) validate(allowUnknown bool) error {
 	}
 
 	return nil
+}
+
+// hostnamePort returns the port of a known host:port address, such as the endpoint of aws_db_instance, where only a
+// hostname belongs. An IPv6 address without brackets has no port.
+func hostnamePort(address types.String) (string, bool) {
+	_, port, err := net.SplitHostPort(address.ValueString())
+
+	return port, err == nil
 }
 
 // deferred reports whether credentials or routing are unknown, so no SQL may run until apply reconfigures the provider.

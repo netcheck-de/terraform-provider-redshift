@@ -80,6 +80,10 @@ func (r *externalSchemaResource) Metadata(_ context.Context, req resource.Metada
 // source type. A source type that cannot be read is treated as replacing so a replacement is never skipped.
 func externalSchemaInPlace(attribute string) stringplanmodifier.RequiresReplaceIfFunc {
 	return func(ctx context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+		if attribute == "iam_role_arn" && !req.PlanValue.IsUnknown() && externalSchemaRole(req.StateValue).Equal(externalSchemaRole(req.PlanValue)) {
+			return // Only the case of DEFAULT differs.
+		}
+
 		var sourceType types.String
 		if diagnostics := req.Plan.GetAttribute(ctx, path.Root("source_type"), &sourceType); diagnostics.HasError() || sourceType.IsUnknown() {
 			resp.RequiresReplace = true
@@ -126,7 +130,7 @@ func (r *externalSchemaResource) Schema(_ context.Context, _ resource.SchemaRequ
 				Optional: true,
 				PlanModifiers: []planmodifier.String{externalSchemaReplaceUnlessAltered("iam_role_arn",
 					"Updated in place with ALTER EXTERNAL SCHEMA for DATA_CATALOG and MSK schemas; replaces the others.")},
-				MarkdownDescription: "IAM role attached to the namespace, or a comma-separated role chain, used to reach the source. Required by every form except `REDSHIFT`, which rejects it, and `MSK`, where it is optional unless `authentication` is `IAM`. Updated in place with `ALTER EXTERNAL SCHEMA ... IAM_ROLE` for `DATA_CATALOG` and `MSK`.",
+				MarkdownDescription: "ARN of an IAM role attached to the namespace, a comma-separated role chain, or `DEFAULT`, in any case, for the namespace default IAM role, used to reach the source. Required by every form except `REDSHIFT`, which rejects it, and `MSK`, where it is optional unless `authentication` is `IAM`. Updated in place with `ALTER EXTERNAL SCHEMA ... IAM_ROLE` for `DATA_CATALOG` and `MSK`.",
 			},
 			"region": schema.StringAttribute{
 				// UseStateForUnknown keeps the computed region known during an in-place ALTER, where the framework
@@ -138,7 +142,7 @@ func (r *externalSchemaResource) Schema(_ context.Context, _ resource.SchemaRequ
 				Optional: true,
 				PlanModifiers: []planmodifier.String{externalSchemaReplaceUnlessAltered("uri",
 					"Updated in place with ALTER EXTERNAL SCHEMA for MSK schemas; replaces the others.")},
-				MarkdownDescription: "Hive metastore URI or federated database hostname, without a protocol, or the Kafka bootstrap broker URI of an `MSK` schema. Required by `HIVE_METASTORE`, `POSTGRES`, `MYSQL`, and `MSK`. Updated in place with `ALTER EXTERNAL SCHEMA ... URI` for `MSK`.",
+				MarkdownDescription: "Hive metastore or federated database hostname, without a protocol or port, such as `aws_db_instance.example.address`, or the Kafka bootstrap broker URI of an `MSK` schema. Required by `HIVE_METASTORE`, `POSTGRES`, `MYSQL`, and `MSK`. Updated in place with `ALTER EXTERNAL SCHEMA ... URI` for `MSK`.",
 			},
 			"port": schema.Int64Attribute{
 				Optional: true, Computed: true,
@@ -307,7 +311,7 @@ func externalSchemaFromRow(prior externalSchemaModel, row sqlclient.Row) (extern
 		}
 	}
 
-	observed.IAMRoleARN = externalSchemaObserved(options, "IAM_ROLE", prior.IAMRoleARN)
+	observed.IAMRoleARN = externalSchemaObservedRole(options, prior.IAMRoleARN)
 	// An omitted REGION means the warehouse region, which the catalog leaves unrecorded, so an unknown region
 	// becomes null while a configured one the catalog does not echo is kept.
 	observed.Region = externalSchemaObserved(options, "REGION", prior.Region)

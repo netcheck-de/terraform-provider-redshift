@@ -154,7 +154,7 @@ Optional:
 
 - `ca_cert_file` (String) PEM CA bundle added to system trust for `verify-full` and `verify-ca`.
 - `connect_timeout` (String) Maximum time to open one connection, covering TCP connect, TLS handshake, and authentication, as a duration such as `10s`; defaults to `30s`. IAM credential lookups are bounded by `query_timeout` instead. `PGCONNECT_TIMEOUT` and other `PG*` environment variables do not override it.
-- `host` (String) Endpoint hostname; required for password authentication, optional override for IAM.
+- `host` (String) Endpoint hostname without a port, such as `aws_redshift_cluster.example.dns_name`; required for password authentication, optional override for IAM.
 - `iam` (Block, Optional) Obtain temporary SQL credentials for one Serverless workgroup or provisioned cluster. (see [below for nested schema](#nestedblock--direct_connection--iam))
 - `password` (String, Sensitive) SQL password; supports ephemeral input and is never part of resource state.
 - `port` (Number) Port from `1` to `65535`; defaults to `5439` or the IAM-discovered endpoint port.

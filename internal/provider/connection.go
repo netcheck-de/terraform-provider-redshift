@@ -127,6 +127,25 @@ func newRetryer(mode aws.RetryMode, attempts int) aws.Retryer {
 	return retry.NewStandard(standard)
 }
 
+// warehouseRegion returns the configured region, or the one the AWS SDK resolves. A password connection may reach a
+// warehouse in any region, so only an explicit region counts for it.
+func (data providerModel) warehouseRegion(ctx context.Context) string {
+	if region := knownString(data.Region); region != "" {
+		return region
+	}
+
+	if data.Connection != nil && data.Connection.IAM == nil {
+		return ""
+	}
+
+	cfg, err := data.awsConfig(ctx)
+	if err != nil {
+		return ""
+	}
+
+	return cfg.Region
+}
+
 // datashareARN lazily loads AWS credentials only when a shared-database lookup needs producer metadata.
 func (data providerModel) datashareARN(ctx context.Context, source shareSource) (string, error) {
 	cfg, err := data.awsConfig(ctx)

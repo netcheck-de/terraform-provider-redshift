@@ -23,6 +23,7 @@ func TestColumnsDataSource(t *testing.T) {
 	assert.Equal(t, types.BoolValue(false), id["nullable"])
 	assert.True(t, id["default"].IsNull())
 	assert.Equal(t, types.StringValue("Order key."), id["comment"])
+	assert.Equal(t, types.StringValue("CHARACTER VARYING(64)"), label["type"])
 	assert.Equal(t, types.Int64Value(64), label["character_maximum_length"])
 	assert.Equal(t, types.BoolValue(true), label["nullable"])
 	assert.Equal(t, types.StringValue("'none'::character varying"), label["default"])

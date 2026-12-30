@@ -30,9 +30,10 @@ SELECT ... FROM pg_proc_info WHERE prokind = 'p' AND nspname = '...' AND proname
 
 ## Read Behavior
 
-The listing reads the catalog of the selected database, ordered by schema, name, and signature. `signature` holds the
-input (`IN` and `INOUT`) types that identify each overload; `redshift_routine_parameters` reports every argument with
-its name and mode, and `redshift_procedure` the body. An empty `procedures` list means that nothing matches; a catalog
-failure is an error. `id` contains the database and configured filters.
+The listing reads the catalog of the selected database, ordered by schema, name, and signature. `arguments` and
+`signature` hold the input (`IN` and `INOUT`) types that identify each overload, as a list and as one string;
+`redshift_routine_parameters` reports every argument with its name and mode, and `redshift_procedure` the body. An empty
+`procedures` list means that nothing matches; a catalog failure is an error. `id` contains the database and configured
+filters.
 
 A database that does not exist or is not local, such as a datashare consumer database, lists nothing.

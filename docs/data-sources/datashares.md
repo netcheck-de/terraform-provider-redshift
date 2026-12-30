@@ -42,13 +42,14 @@ output "outbound_datashare_databases" {
 
 Read-Only:
 
+- `arn` (String) ARN of the datashare, as `redshift_database.datashare_arn` and the AWS provider's datashare authorization and association expect it. Built from the provider's region; `null` for a password connection without a configured `region`.
 - `created_at` (String) Creation timestamp reported by `SVV_DATASHARES`, as text without a time zone.
 - `database` (String) Producer database owning the datashare.
 - `datashare_id` (Number) Numeric datashare ID reported by `SVV_DATASHARES`.
 - `name` (String) Datashare name, unique within the producer namespace.
 - `owner` (String) Database user owning the datashare.
 - `producer_account` (String) AWS account ID of the producer namespace.
-- `producer_namespace` (String) Producer namespace UUID; with `producer_account` and `name` it identifies the datashare ARN.
+- `producer_namespace` (String) Producer namespace UUID.
 - `publicly_accessible` (Boolean) Whether public workgroups may consume the share.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 

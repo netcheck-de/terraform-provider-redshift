@@ -38,7 +38,7 @@ data "redshift_datashare_grant" "namespace" {
 ### Optional
 
 - `consumer_account` (String) 12-digit consumer AWS account ID. Specify exactly one of `consumer_account` and `consumer_namespace`.
-- `consumer_namespace` (String) Consumer Redshift namespace UUID, not an ARN. Specify exactly one of `consumer_account` and `consumer_namespace`.
+- `consumer_namespace` (String) Consumer Redshift namespace UUID or ARN, such as `aws_redshift_cluster.example.cluster_namespace_arn`. Specify exactly one of `consumer_account` and `consumer_namespace`.
 - `via_data_catalog` (Boolean) Grants usage `VIA DATA CATALOG`, to a Lake Formation account instead of an account that owns a cluster; requires `consumer_account`. Defaults to `false`, the plain account form. `SVV_DATASHARE_CONSUMERS` reports both forms alike, so refresh cannot detect a grant re-created in the other form.
 
 ### Read-Only

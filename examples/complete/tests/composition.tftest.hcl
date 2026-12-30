@@ -162,8 +162,8 @@ run "private_same_account_defaults" {
       redshift_datashare_grant.consumer.consumer_namespace == aws_redshiftserverless_namespace.consumer.namespace_id &&
       redshift_datashare_grant.consumer.consumer_account == null &&
       length(aws_redshift_data_share_authorization.consumer) == 0 && length(aws_redshift_data_share_consumer_association.this) == 0 &&
-      local.datashare_arn == "arn:aws:redshift:eu-central-1:111111111111:datashare:11111111-2222-3333-4444-555555555555/example_share" &&
-      redshift_database.shared.datashare_arn == local.datashare_arn && redshift_database.shared.with_permissions &&
+      redshift_datashare.producer.arn == "arn:aws:redshift:eu-central-1:111111111111:datashare:11111111-2222-3333-4444-555555555555/example_share" &&
+      redshift_database.shared.datashare_arn == redshift_datashare.producer.arn && redshift_database.shared.with_permissions &&
       redshift_database.shared.timeouts.create == "15m" &&
       !redshift_datashare.producer.publicly_accessible && redshift_datashare_schema.source.include_new &&
       redshift_datashare_table.source.schema == "public" && redshift_datashare_table.source.table == "fixture"
@@ -280,7 +280,7 @@ run "private_same_account_defaults" {
   assert {
     condition = (
       output.shared_database_metadata == {
-        id               = "database-lookup-identity", name = redshift_database.shared.name, datashare_arn = local.datashare_arn,
+        id               = "database-lookup-identity", name = redshift_database.shared.name, datashare_arn = redshift_datashare.producer.arn,
         database_type    = "SHARED", with_permissions = true, datashare = "example_share",
         producer_account = "111111111111", producer_namespace = "11111111-2222-3333-4444-555555555555"
       } &&
@@ -618,10 +618,10 @@ run "cross_account_sharing" {
       redshift_datashare_grant.consumer.consumer_account == "222222222222" && redshift_datashare_grant.consumer.consumer_namespace == null &&
       length(aws_redshift_data_share_authorization.consumer) == 1 && length(aws_redshift_data_share_consumer_association.this) == 1 &&
       aws_redshift_data_share_authorization.consumer[0].consumer_identifier == "222222222222" &&
-      aws_redshift_data_share_authorization.consumer[0].data_share_arn == local.datashare_arn &&
-      aws_redshift_data_share_consumer_association.this[0].data_share_arn == local.datashare_arn &&
+      aws_redshift_data_share_authorization.consumer[0].data_share_arn == redshift_datashare.producer.arn &&
+      aws_redshift_data_share_consumer_association.this[0].data_share_arn == redshift_datashare.producer.arn &&
       aws_redshift_data_share_consumer_association.this[0].consumer_arn == aws_redshiftserverless_namespace.consumer.arn &&
-      !aws_redshift_data_share_consumer_association.this[0].allow_writes && redshift_database.shared.datashare_arn == local.datashare_arn &&
+      !aws_redshift_data_share_consumer_association.this[0].allow_writes && redshift_database.shared.datashare_arn == redshift_datashare.producer.arn &&
       length(aws_glue_resource_policy.fixture) == 1 &&
       jsondecode(aws_glue_resource_policy.fixture[0].policy).Statement[0].Principal.AWS == aws_iam_role.consumer.arn &&
       toset([for s in jsondecode(local.fixture_bucket_policy).Statement : s.Sid]) == toset([

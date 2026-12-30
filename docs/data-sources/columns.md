@@ -54,7 +54,7 @@ Read-Only:
 - `ordinal_position` (Number) Position of the column in the relation, starting at 1.
 - `schema` (String) Schema containing the relation.
 - `table` (String) Relation containing the column.
-- `type` (String) Data type name as the catalog reports it but in uppercase, such as `INTEGER` or `CHARACTER VARYING`, without length or precision.
+- `type` (String) Data type in the form `column.type` of `redshift_table` accepts, such as `INTEGER`, `CHARACTER VARYING(64)`, or `NUMERIC(12,2)`.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements
@@ -74,7 +74,7 @@ match returns an empty `columns` list. Without a `table` filter, the listing cov
 filter as narrowly as possible on large warehouses. A database that does not exist lists nothing; a shared (datashare
 consumer) database is read from the provider database like a local one, because `SVV_ALL_COLUMNS` covers both.
 
-`type` is the bare type name; length, precision, and scale are separate attributes. `nullable` is `null` when the
-catalog has no nullability information, for example for some external columns. An empty `column_default` or remarks
-value cannot be told apart from none and is reported as `null`. Superusers see every column; other users see only
-columns of relations they own.
+`type` includes the length, or the precision and scale, as `column.type` of `redshift_table` takes it; they are also
+separate attributes. `nullable` is `null` when the catalog has no nullability information, for example for some external
+columns. An empty `default` or `comment` cannot be told apart from none and is reported as `null`. Superusers see every
+column; other users see only columns of relations they own.

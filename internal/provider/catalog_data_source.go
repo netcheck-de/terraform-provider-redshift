@@ -33,8 +33,8 @@ type catalogSpec struct {
 	identityDatabase string
 	// adjust rewrites the identity fields where the paired resource omits or derives some of them.
 	adjust func(map[string]string)
-	// selectors are lookup inputs the paired resource does not have, such as a plain list of argument types that
-	// selects an overload whose arguments the resource configures as blocks.
+	// selectors are lookup inputs the paired resource does not configure, such as the plain list of argument types that
+	// selects an overload whose arguments the resource configures as blocks and only reports as a list.
 	selectors map[string]schema.Attribute
 }
 
@@ -234,7 +234,15 @@ func newCatalogDataSource(spec catalogSpec) datasource.DataSource {
 	}
 
 	for name, selector := range spec.selectors {
-		if _, ok := attributes[name]; ok || name == "id" {
+		paired, ok := source.Schema.Attributes[name]
+		if ok && paired.IsComputed() && !paired.IsOptional() && name != "id" {
+			// The resource derives this value from other arguments; the lookup takes it as input instead.
+			ok = false
+		} else if !ok {
+			_, ok = attributes[name]
+		}
+
+		if ok || name == "id" {
 			// A selector shadowing a paired output or the lookup's own id would hide that value, or be replaced by it.
 			panic("newCatalogDataSource: selector " + name + " is a resource attribute, block, or lookup output")
 		}

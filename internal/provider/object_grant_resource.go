@@ -6,6 +6,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -16,7 +17,10 @@ var _ = registerResource(newObjectGrantResource)
 func newObjectGrantResource() resource.Resource {
 	attributes := privilegeAttributes()
 	grantRecipientAttributes(attributes)
-	attributes["database_type"] = privilegeString("Set to `SHARED` for a consumer database created from a datashare; omit for a local database. Shared grants run from the administration database. Shared routines and snapshots require a SQL superuser to prove complete catalog visibility. Routines have name-wide ACLs, so `FUNCTION` and `PROCEDURE` require arguments to be omitted; producer routine kinds distinguish their identities. Shared procedures use the verified `FUNCTION` ACL syntax, and `ALL PROCEDURES` enumerates current procedure names instead of issuing unsupported native bulk syntax. `ALL FUNCTIONS` covers all shared routine names, including procedures. Object-level access requires `WITH PERMISSIONS`.", true, databaseTypeShared)
+
+	databaseType := privilegeString("Type of the database, as `redshift_database.database_type` reports it: `SHARED` for a consumer database created from a datashare, or `LOCAL`, the default. Shared grants run from the administration database. Shared routines and snapshots require a SQL superuser to prove complete catalog visibility. Routines have name-wide ACLs, so `FUNCTION` and `PROCEDURE` require arguments to be omitted; producer routine kinds distinguish their identities. Shared procedures use the verified `FUNCTION` ACL syntax, and `ALL PROCEDURES` enumerates current procedure names instead of issuing unsupported native bulk syntax. `ALL FUNCTIONS` covers all shared routine names, including procedures. Object-level access requires `WITH PERMISSIONS`.", true, databaseTypeLocal, databaseTypeShared)
+	databaseType.PlanModifiers = []planmodifier.String{stringplanmodifier.RequiresReplaceIf(objectGrantDatabaseTypeChanged, "Changing it replaces the grant.", "Changing it replaces the grant.")}
+	attributes["database_type"] = databaseType
 	attributes["database"] = privilegeString("Database containing the object; local unless `database_type = \"SHARED\"`.", false)
 	attributes["schema"] = privilegeString("Schema containing the object, or whose objects an `ALL …` snapshot covers; required for every type except `DATABASE`.", true)
 	attributes["object"] = privilegeString("Table, view, function, procedure, model, or template name; required for `TABLE`, `FUNCTION`, `PROCEDURE`, `MODEL`, and `TEMPLATE` only.", true)

@@ -197,10 +197,15 @@ func objectGrantArgumentsChanged(_ context.Context, req planmodifier.ListRequest
 	resp.RequiresReplace = errBefore != nil || errAfter != nil || before != after
 }
 
-// objectGrantCanonical records the argument types in an ID as the signature that identifies the overload.
+// objectGrantCanonical records one ID per grant: the argument types as the signature that identifies the overload, and
+// a database type only for shared databases.
 func objectGrantCanonical(fields map[string]string) {
 	if signature, err := objectGrantSignature(objectGrantArgumentTypes(fields["arguments"])); err == nil && signature != "" {
 		fields["arguments"] = string(signature)
+	}
+
+	if fields["database_type"] == databaseTypeLocal {
+		delete(fields, "database_type") // LOCAL is the default, so both spellings name the same grant.
 	}
 }
 
@@ -253,7 +258,7 @@ func objectGrantUpgradeArguments(attributes map[string]json.RawMessage) error {
 
 // objectGrantTarget validates an object tuple and renders its checks, catalog read, and grants.
 func objectGrantTarget(data types.Object) (privilegeTarget, error) {
-	if objectString(data, "database_type") != "" {
+	if objectGrantShared(data) {
 		return sharedObjectGrantTarget(data)
 	}
 

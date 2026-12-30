@@ -102,7 +102,7 @@ Optional:
 - `accept_invalid_chars` (Boolean) Replace invalid `VARCHAR` characters with `?` instead of stopping ingestion (`ACCEPTINVCHARS`). Updated in place with `ALTER DATABASE ... INTEGRATION SET`. No supported catalog readback is used, so changes made outside Terraform are not detected; omitted, it is not managed.
 - `auto_remediation` (Boolean) Resynchronize tables affected by duplicate rows automatically (`AUTO_REMEDIATION`). Omit it to keep and report the current setting. Updated in place with `ALTER DATABASE ... INTEGRATION SET`.
 - `history_mode` (Boolean) Turn history mode on for all tables (`HISTORY_MODE`). Omit it to keep and report the current setting. Updated in place with `ALTER DATABASE ... INTEGRATION SET`, which switches only tables in the `Synced` state.
-- `integration_id` (String) Zero-ETL integration identifier, the `integration_id` of `SVV_INTEGRATION`; required in the block.
+- `integration_id` (String) Zero-ETL integration identifier, or the ARN that ends with it, such as `aws_redshift_integration.example.arn`; required in the block.
 - `query_all_states` (Boolean) Allow queries on tables in every replication state, not only `Synced` (`QUERY_ALL_STATES`). Updated in place with `ALTER DATABASE ... INTEGRATION SET`. No supported catalog readback is used, so changes made outside Terraform are not detected; omitted, it is not managed.
 - `refresh_interval` (Number) Approximate seconds between refresh cycles (`REFRESH_INTERVAL`), from `0` to `432000`; DynamoDB sources need at least `900`. Omit it to keep and report the current interval. Updated in place with `ALTER DATABASE ... INTEGRATION SET`.
 - `source_database` (String) Source database to replicate (`DATABASE`), required for Aurora PostgreSQL, RDS for PostgreSQL, and RDS for Oracle sources. Omit it to report the source database `SVV_INTEGRATION` names.
@@ -152,13 +152,13 @@ cannot be changed. Changes apply to new sessions.
 
 ## Zero-ETL Integration Databases
 
-The `integration` block creates the database with `CREATE DATABASE ... FROM INTEGRATION`, the read-only destination of
-a zero-ETL integration from Aurora, RDS, DynamoDB, or another supported source. The integration is an AWS resource,
-such as `aws_rds_integration`, and must be active first. The warehouse must set `enable_case_sensitive_identifier`, and
+The `integration` block creates the database with `CREATE DATABASE ... FROM INTEGRATION`, the read-only destination of a
+zero-ETL integration from Aurora, RDS, DynamoDB, or another supported source. The integration is an AWS resource, such
+as `aws_rds_integration`, and must be active first. The warehouse must set `enable_case_sensitive_identifier`, and
 creating the database needs a superuser or a user with `CREATEDB` and `CREATEUSER`, whose permissions replication then
-uses. `integration_id` is the identifier `SVV_INTEGRATION` reports. Aurora PostgreSQL, RDS for PostgreSQL, and RDS for
-Oracle sources also need `source_database`. The block conflicts with `datashare_arn` and `collation`; `owner`,
-`connection_limit`, and `isolation_level` apply as for a local database.
+uses. `integration_id` takes the ARN of the integration or the identifier at its end, which `SVV_INTEGRATION` reports.
+Aurora PostgreSQL, RDS for PostgreSQL, and RDS for Oracle sources also need `source_database`. The block conflicts with
+`datashare_arn` and `collation`; `owner`, `connection_limit`, and `isolation_level` apply as for a local database.
 
 | Attribute                          | Created with       | Changed with                         | Read from                          |
 |------------------------------------|--------------------|--------------------------------------|------------------------------------|

@@ -1,8 +1,3 @@
-locals {
-  # The SQL datashare resource exposes no ARN; derive its AWS identity from the cluster namespace ARN.
-  datashare_arn = "${replace(aws_redshift_cluster.producer.cluster_namespace_arn, ":namespace:", ":datashare:")}/${redshift_datashare_grant.consumer.datashare}"
-}
-
 resource "redshift_datashare" "producer" {
   provider = redshift.producer
   database = redshift_database.producer.name
@@ -212,7 +207,10 @@ resource "aws_redshift_data_share_authorization" "consumer" {
   provider            = aws.producer
   count               = local.cross_account ? 1 : 0
   consumer_identifier = data.aws_caller_identity.consumer.account_id
-  data_share_arn      = local.datashare_arn
+  data_share_arn      = redshift_datashare.producer.arn
+
+  # AWS can authorize a consumer only after the SQL grant.
+  depends_on = [redshift_datashare_grant.consumer]
 }
 
 resource "aws_redshift_data_share_consumer_association" "this" {
@@ -226,14 +224,14 @@ resource "aws_redshift_data_share_consumer_association" "this" {
 resource "redshift_database" "shared" {
   provider      = redshift.consumer
   name          = "example_shared"
-  datashare_arn = local.datashare_arn
+  datashare_arn = redshift_datashare.producer.arn
 
   # A fresh association can take a while to reach the SQL catalog.
   timeouts {
     create = "15m"
   }
 
-  depends_on = [aws_redshift_data_share_consumer_association.this]
+  depends_on = [redshift_datashare_grant.consumer, aws_redshift_data_share_consumer_association.this]
 }
 
 data "redshift_database" "shared" {
@@ -439,7 +437,7 @@ data "redshift_functions" "bulk_share" {
 resource "aws_redshift_data_share_authorization" "lake_formation" {
   provider            = aws.producer
   count               = var.lake_formation_account_id == null ? 0 : 1
-  data_share_arn      = "${replace(aws_redshift_cluster.producer.cluster_namespace_arn, ":namespace:", ":datashare:")}/${redshift_datashare_grant.lake_formation[0].datashare}"
+  data_share_arn      = redshift_datashare.grants.arn
   consumer_identifier = "DataCatalog/${redshift_datashare_grant.lake_formation[0].consumer_account}"
 }
 

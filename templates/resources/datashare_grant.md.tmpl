@@ -22,12 +22,13 @@ For SQL syntax, see AWS
 
 Exactly one consumer selector is required; `via_data_catalog` defaults to `false`.
 
-For a namespace in the same AWS account, grant usage directly to its UUID:
+For a namespace in the same AWS account, grant usage directly to it. `consumer_namespace` takes the namespace UUID or
+its ARN, which the AWS provider reports for clusters:
 
 {{ tffile "examples/resources/redshift_datashare_grant/namespace.tf" }}
 
 The namespace UUID may be unknown during planning, for example when a consumer warehouse is being created in the same
-apply. It must resolve before SQL execution. Use the UUID, not the namespace ARN.
+apply. It must resolve before SQL execution.
 
 To share with a Lake Formation account, set `via_data_catalog`; the grant then uses `TO ACCOUNT ... VIA DATA CATALOG`.
 The AWS authorization uses the `DataCatalog/<account-id>` consumer identifier, as described in [Working with Lake
@@ -73,14 +74,14 @@ change to the share, the consumer, or the effective `via_data_catalog` form repl
 usage with `REVOKE USAGE ON DATASHARE`, the new one receives it with `GRANT USAGE ON DATASHARE`, and each statement is
 followed by a catalog read that verifies it.
 
-| Change                                                                            | Result                                                                                                                          |
-|-----------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
-| `database` or `datashare`                                                         | replaces the grant: they name another share                                                                                     |
-| `consumer_account` or `consumer_namespace` set, changed, or swapped for the other | replaces the grant: the consumer is part of the grant, also when the new value is known only during apply                       |
-| `via_data_catalog` switched between `false` and `true`                            | replaces the grant: the two forms are separate grants that the catalog reports alike, so an update could not confirm the switch |
-| `via_data_catalog` known only during apply                                        | replaces the grant, because the form it resolves to cannot be compared during planning                                          |
-| `via_data_catalog` omitted instead of `false`, or the other way round             | no change: both record `false`                                                                                                  |
-| `via_data_catalog` recorded as `null` by an earlier provider version              | no SQL; an in-place update checks that the grant still exists and records `false`                                               |
+| Change                                                                            | Result                                                                                                                                                          |
+|-----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `database` or `datashare`                                                         | replaces the grant: they name another share                                                                                                                     |
+| `consumer_account` or `consumer_namespace` set, changed, or swapped for the other | replaces the grant, except between the UUID and the ARN of one namespace: the consumer is part of the grant, also when the new value is known only during apply |
+| `via_data_catalog` switched between `false` and `true`                            | replaces the grant: the two forms are separate grants that the catalog reports alike, so an update could not confirm the switch                                 |
+| `via_data_catalog` known only during apply                                        | replaces the grant, because the form it resolves to cannot be compared during planning                                                                          |
+| `via_data_catalog` omitted instead of `false`, or the other way round             | no change: both record `false`                                                                                                                                  |
+| `via_data_catalog` recorded as `null` by an earlier provider version              | no SQL; an in-place update checks that the grant still exists and records `false`                                                                               |
 
 **Drift.** Refresh confirms only that the consumer holds usage on the share. A grant revoked outside Terraform removes
 the resource from state, and the next plan creates it again; so does a dropped producer database. Because both account
@@ -97,7 +98,7 @@ Alternatively, use `terraform import`:
 
 {{ codefile "shell" "examples/resources/redshift_datashare_grant/import.sh" }}
 
-Namespace grants use `consumer_namespace` instead of `consumer_account` in the JSON identity.
+Namespace grants use `consumer_namespace`, with the UUID, instead of `consumer_account` in the JSON identity.
 
 A Lake Formation grant adds `"via_data_catalog":"true"`; plain grants omit the key. Imports require exactly one valid
 consumer selector and the producer database.

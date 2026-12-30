@@ -26,6 +26,8 @@ type resourceClient struct {
 	database types.String
 	// datashareARN performs read-only AWS discovery when a lookup needs a complete producer ARN.
 	datashareARN func(context.Context, shareSource) (string, error)
+	// region returns the warehouse's AWS Region, or "" when unknown; ARNs of its own objects need it.
+	region func(context.Context) string
 }
 
 // Configure receives the shared SQL client and configured connection selectors.
@@ -41,7 +43,7 @@ func (r *resourceClient) Configure(_ context.Context, req resource.ConfigureRequ
 	}
 
 	r.client, r.warehouse, r.database = data.client, data.warehouse, data.database
-	r.datashareARN = data.datashareARN
+	r.datashareARN, r.region = data.datashareARN, data.region
 }
 
 // idAttribute defines a computed import identity retained across unknown plans.

@@ -202,3 +202,38 @@ data "redshift_external_partitions" "events" {
 		},
 	})
 }
+
+// TestAccExternalSchemaDefaultRole maps a Glue database with the namespace's default IAM role. The automatic empty plans
+// prove that the catalog's report of that role causes no drift; the schema then moves to the role's ARN and back.
+func TestAccExternalSchemaDefaultRole(t *testing.T) {
+	region, workgroup, database := testAccWorkgroup(t, "REDSHIFT_ACC_SPECTRUM_ROLE_ARN", "REDSHIFT_ACC_SPECTRUM_GLUE_DATABASE")
+	name := "acc_default_role_" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	configuration := func(role string) string {
+		return fmt.Sprintf(`
+provider "redshift" {
+  region = %q
+  workgroup_name = %q
+  database = %q
+}
+resource "redshift_external_schema" "lake" {
+  database = %[3]q
+  name = %[4]q
+  glue_database = %[5]q
+  iam_role_arn = %[6]q
+}
+`, region, workgroup, database, name, os.Getenv("REDSHIFT_ACC_SPECTRUM_GLUE_DATABASE"), role)
+	}
+	updated := resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction("redshift_external_schema.lake", plancheck.ResourceActionUpdate)}}
+	role := func(expected string) resource.TestCheckFunc {
+		return resource.TestCheckResourceAttr("redshift_external_schema.lake", "iam_role_arn", expected)
+	}
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){"redshift": testAccProviderServer},
+		Steps: []resource.TestStep{
+			{Config: configuration("DEFAULT"), Check: role("DEFAULT")},
+			{Config: configuration(os.Getenv("REDSHIFT_ACC_SPECTRUM_ROLE_ARN")), ConfigPlanChecks: updated, Check: role(os.Getenv("REDSHIFT_ACC_SPECTRUM_ROLE_ARN"))},
+			{Config: configuration("default"), ConfigPlanChecks: updated, Check: role("default")},
+		},
+	})
+}

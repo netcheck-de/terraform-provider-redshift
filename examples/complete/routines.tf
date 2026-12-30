@@ -72,7 +72,7 @@ data "redshift_procedure" "scale" {
   database  = redshift_procedure.scale.database
   schema    = redshift_procedure.scale.schema
   name      = redshift_procedure.scale.name
-  arguments = [for argument in redshift_procedure.scale.argument : argument.type if argument.mode != "OUT"]
+  arguments = redshift_procedure.scale.arguments
 
   lifecycle {
     postcondition {

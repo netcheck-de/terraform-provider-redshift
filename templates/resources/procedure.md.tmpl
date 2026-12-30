@@ -107,5 +107,5 @@ Alternatively, use `terraform import`:
 {{ codefile "shell" "examples/resources/redshift_procedure/import.sh" }}
 
 `arguments` holds the `IN` and `INOUT` types as `signature` reports them, comma-separated, and is `""` for a procedure
-without input arguments. They are imported as `argument` blocks, and the refresh after the import reports argument
-names, modes, and `OUT` arguments.
+without input arguments. The read-only `arguments` list holds the same types. They are imported as `argument` blocks,
+and the refresh after the import reports argument names, modes, and `OUT` arguments.

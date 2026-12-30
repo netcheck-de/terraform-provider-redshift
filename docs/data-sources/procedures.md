@@ -42,6 +42,7 @@ output "definer_procedures" {
 
 Read-Only:
 
+- `arguments` (List of String) Input argument types in order, as the catalog reports them without modifiers but in uppercase, such as `INTEGER` or `CHARACTER VARYING`; empty for a procedure without arguments. With the name they identify the overload.
 - `database` (String) Database containing the procedure.
 - `name` (String) Name of the procedure; overloads share a name.
 - `owner` (String) SQL user owning the procedure; empty when the catalog no longer resolves the owner.
@@ -63,9 +64,10 @@ SELECT ... FROM pg_proc_info WHERE prokind = 'p' AND nspname = '...' AND proname
 
 ## Read Behavior
 
-The listing reads the catalog of the selected database, ordered by schema, name, and signature. `signature` holds the
-input (`IN` and `INOUT`) types that identify each overload; `redshift_routine_parameters` reports every argument with
-its name and mode, and `redshift_procedure` the body. An empty `procedures` list means that nothing matches; a catalog
-failure is an error. `id` contains the database and configured filters.
+The listing reads the catalog of the selected database, ordered by schema, name, and signature. `arguments` and
+`signature` hold the input (`IN` and `INOUT`) types that identify each overload, as a list and as one string;
+`redshift_routine_parameters` reports every argument with its name and mode, and `redshift_procedure` the body. An empty
+`procedures` list means that nothing matches; a catalog failure is an error. `id` contains the database and configured
+filters.
 
 A database that does not exist or is not local, such as a datashare consumer database, lists nothing.

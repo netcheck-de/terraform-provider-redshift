@@ -131,6 +131,8 @@ open work.
 - `name` is an object's own name. Name a reference after what it refers to (`database`, `role`, `policy`), without a
   `_name` suffix; use `relation` for a table or view, and `object` with `object_type` when the kind varies.
   `TestAttributeNamesFollowReferences` enforces this.
+- An argument accepts what typically feeds it, unchanged: the matching output of another resource, and the ARN the AWS
+  provider reports. `composition_test.go` covers these connections.
 - The same argument has the same type everywhere: a Boolean for on/off settings, a list for argument types.
 - Validate SQL keyword attributes with `keywordOneOf`, and replace on change with `replaceKeyword`, not `RequiresReplace`.
   `keywordResource` then accepts any case: resource code sees only the uppercase keyword, state keeps the configured one.

@@ -62,11 +62,11 @@ resource "redshift_object_grant" "orders" {
 - `redshift_table.backup` is a Boolean, as in `redshift_materialized_view`: replace `"YES"` with `true` and `"NO"` with
   `false`.
 - `redshift_object_grant.arguments` is a list, as in `redshift_function`: replace `"INTEGER, VARCHAR"` with
-  `["INTEGER", "VARCHAR"]`, or pass the `arguments` of a `redshift_function` directly. For a `redshift_procedure`,
-  use `[for argument in redshift_procedure.load.argument : argument.type if argument.mode != "OUT"]`. The import ID keeps
-  the comma-separated string.
+  `["INTEGER", "VARCHAR"]`, or pass the `arguments` of a `redshift_function` or `redshift_procedure` directly. The import
+  ID keeps the comma-separated string.
 - `redshift_materialized_view.backup` defaults to `true`, as in `redshift_table`, instead of being unset. Existing views
   are not replaced.
+- `redshift_columns` reports the complete `type`, such as `CHARACTER VARYING(64)` instead of `CHARACTER VARYING`.
 - `redshift_user_lockouts` reports `lock_reason` in uppercase: `AUTOMATIC` or `MANUAL`.
 
 Keywords such as `grantee_type`, `object_type`, `volatility`, or `encoding` are now accepted in any case in every

@@ -38,6 +38,8 @@ type providerData struct {
 	database types.String
 	// datashareARN resolves the producer ARN without assuming the consumer's region.
 	datashareARN func(context.Context, shareSource) (string, error)
+	// region returns the warehouse's AWS Region, or "" when the connection does not tell it.
+	region func(context.Context) string
 }
 
 // warehouseBinding retains configured connection spelling for validation and legacy ID checks.
@@ -185,7 +187,7 @@ func (p *redshiftProvider) Configure(ctx context.Context, req provider.Configure
 		lookup = data.datashareARN
 	}
 
-	resp.ResourceData = providerData{client: sqlclient.SerializeMutations(p.client), warehouse: data.binding(), database: data.Database, datashareARN: lookup}
+	resp.ResourceData = providerData{client: sqlclient.SerializeMutations(p.client), warehouse: data.binding(), database: data.Database, datashareARN: lookup, region: data.warehouseRegion}
 	resp.DataSourceData = resp.ResourceData
 }
 

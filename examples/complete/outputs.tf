@@ -112,7 +112,7 @@ output "fixture" {
   value = {
     producer_database = data.redshift_database.producer.name
     producer_table    = "${redshift_datashare_table.source.schema}.${redshift_datashare_table.source.table}"
-    datashare_arn     = local.datashare_arn
+    datashare_arn     = redshift_datashare.producer.arn
     bucket            = module.fixture_bucket.s3_bucket_id
     glue_database     = aws_glue_catalog_database.fixture.name
     reader_secret_arn = module.reader_secret.secret_arn

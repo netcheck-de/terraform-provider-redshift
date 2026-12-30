@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aws/aws-sdk-go-v2/aws/arn"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
@@ -42,6 +43,35 @@ type datashareModel struct {
 	ProducerNamespace types.String `tfsdk:"producer_namespace"`
 	// CreatedAt is the catalog creation timestamp as text.
 	CreatedAt types.String `tfsdk:"created_at"`
+	// ARN is the AWS identity of the share, which consumers and AWS authorizations reference.
+	ARN types.String `tfsdk:"arn"`
+}
+
+// awsPartitions maps region prefixes to the partitions other than aws.
+// https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html
+var awsPartitions = map[string]string{"cn-": "aws-cn", "us-gov-": "aws-us-gov"}
+
+// outboundDatashareARN returns the ARN of a share of the provider's own namespace, or null when its region is unknown.
+func (r *resourceClient) outboundDatashareARN(ctx context.Context, metadata datashareMetadata, name string) types.String {
+	account, namespace := metadata.producerAccount.ValueString(), metadata.producerNamespace.ValueString()
+	if r.region == nil || account == "" || namespace == "" {
+		return types.StringNull()
+	}
+
+	region := r.region(ctx)
+	if region == "" {
+		return types.StringNull()
+	}
+
+	partition := "aws"
+
+	for prefix, other := range awsPartitions {
+		if strings.HasPrefix(region, prefix) {
+			partition = other
+		}
+	}
+
+	return types.StringValue(arn.ARN{Partition: partition, Service: "redshift", Region: region, AccountID: account, Resource: "datashare:" + namespace + "/" + name}.String())
 }
 
 // datashareMetadata holds the observed catalog attributes shared by the resource, its lookup, and the listing.
@@ -94,6 +124,7 @@ func (m datashareMetadata) apply(data *datashareModel) {
 // clearObserved nulls the computed attributes, so state written before verification never holds unknown values.
 func (data *datashareModel) clearObserved() {
 	datashareMetadata{owner: types.StringNull(), shareID: types.Int64Null(), producerAccount: types.StringNull(), producerNamespace: types.StringNull(), createdAt: types.StringNull()}.apply(data)
+	data.ARN = types.StringNull()
 }
 
 var _ = registerResource(newDatashareResource)
@@ -139,7 +170,11 @@ func (r *datashareResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			},
 			"producer_namespace": schema.StringAttribute{
 				Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-				MarkdownDescription: "Producer namespace UUID; with `producer_account` and `name` it identifies the datashare ARN.",
+				MarkdownDescription: "Producer namespace UUID.",
+			},
+			"arn": schema.StringAttribute{
+				Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				MarkdownDescription: "ARN of the datashare, as `redshift_database.datashare_arn` and the AWS provider's datashare authorization and association expect it. Built from the provider's region; `null` for a password connection without a configured `region`.",
 			},
 			"created_at": schema.StringAttribute{
 				Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
@@ -184,6 +219,7 @@ func (r *datashareResource) read(ctx context.Context, data *datashareModel) (boo
 	data.Name = types.StringValue(strings.TrimSpace(row["share_name"]))
 	data.PublicAccessible = types.BoolValue(public)
 	metadata.apply(data)
+	data.ARN = r.outboundDatashareARN(ctx, metadata, data.Name.ValueString())
 
 	return true, nil
 }

@@ -69,7 +69,7 @@ var databaseIntegrationSettings = []databaseIntegrationSetting{
 // options after SET. The syntax shows the source database as a string literal, but Redshift rejects one and accepts
 // the identifier the AWS example passes; quoting keeps the source's letter case.
 func databaseIntegrationSource(integration databaseIntegrationModel) sqlclient.Statement {
-	clause := sqlclient.Fragment().KwLit("FROM INTEGRATION", integration.IntegrationID.ValueString()).
+	clause := sqlclient.Fragment().KwLit("FROM INTEGRATION", databaseIntegrationIdentifier(integration.IntegrationID)).
 		OptIdent("DATABASE", knownString(integration.SourceDatabase))
 	settings := sqlclient.Fragment()
 

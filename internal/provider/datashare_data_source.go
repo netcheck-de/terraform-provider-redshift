@@ -35,6 +35,8 @@ type datashareData struct {
 	ProducerNamespace types.String `tfsdk:"producer_namespace"`
 	// CreatedAt is the catalog creation timestamp as text.
 	CreatedAt types.String `tfsdk:"created_at"`
+	// ARN is the AWS identity of the share.
+	ARN types.String `tfsdk:"arn"`
 }
 
 var _ = registerDataSource(newDatashareDataSource)
@@ -84,7 +86,7 @@ func (d *datashareDataSource) Read(ctx context.Context, req datasource.ReadReque
 	}
 
 	data.Name, data.PublicAccessible, data.Owner, data.DatashareID = share.Name, share.PublicAccessible, share.Owner, share.DatashareID
-	data.ProducerAccount, data.ProducerNamespace, data.CreatedAt = share.ProducerAccount, share.ProducerNamespace, share.CreatedAt
+	data.ProducerAccount, data.ProducerNamespace, data.CreatedAt, data.ARN = share.ProducerAccount, share.ProducerNamespace, share.CreatedAt, share.ARN
 	data.ID = identity(map[string]string{"database": data.Database.ValueString(), "name": data.Name.ValueString()})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

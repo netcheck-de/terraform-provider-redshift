@@ -85,9 +85,9 @@ data "redshift_columns" "fixture" {
       condition = (
         [for column in self.columns : column.name] == ["id", "label"] &&
         [for column in self.columns : column.ordinal_position] == [1, 2] &&
-        [for column in self.columns : column.type] == ["INTEGER", "CHARACTER VARYING"]
+        [for column in self.columns : column.type] == ["INTEGER", "CHARACTER VARYING(64)"]
       )
-      error_message = "Producer column discovery must find the fixture's ordered INTEGER id and VARCHAR label columns."
+      error_message = "Producer column discovery must find the fixture's ordered INTEGER id and VARCHAR(64) label columns."
     }
   }
 }

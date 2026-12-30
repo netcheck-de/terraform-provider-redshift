@@ -41,6 +41,8 @@ type procedureModel struct {
 	Name types.String `tfsdk:"name"`
 	// Arguments are the ordered argument blocks with names and modes.
 	Arguments types.List `tfsdk:"argument"`
+	// InputTypes are the canonical bare IN and INOUT types in order, the list form of Signature.
+	InputTypes types.List `tfsdk:"arguments"`
 	// Signature is the canonical bare IN and INOUT types identifying the overload.
 	Signature types.String `tfsdk:"signature"`
 	// Body is the configured PL/pgSQL block.
@@ -95,6 +97,11 @@ func (r *procedureResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Required: true, MarkdownDescription: "Procedure name; AWS recommends the reserved `sp_` prefix. Overloads share a name and differ in their input argument types.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
+			},
+			"arguments": schema.ListAttribute{
+				ElementType: types.StringType, Computed: true,
+				MarkdownDescription: "Canonical `IN` and `INOUT` argument types in order, without modifiers, as `arguments` of `redshift_object_grant` and of the `redshift_procedure` data source select the procedure; empty without input arguments.",
+				PlanModifiers:       []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 			},
 			"signature": schema.StringAttribute{
 				Computed: true, MarkdownDescription: "Canonical `IN` and `INOUT` argument types without modifiers, as `ALTER PROCEDURE`, `DROP PROCEDURE`, and `GRANT ... ON PROCEDURE` identify the procedure, for example `INTEGER, CHARACTER VARYING`.",
@@ -316,12 +323,17 @@ func procedureCatalogArguments(configured types.List, catalog []procedureArgumen
 	return procedureArgumentList(catalog)
 }
 
+// setSignature records the overload's input types as the signature and as a list.
+func (data *procedureModel) setSignature(signature string) {
+	data.Signature, data.InputTypes = types.StringValue(signature), externalFunctionTypeValues(routineSignatureTypes(signature))
+}
+
 // apply copies a catalog row into the model. nonatomic and configuration keep their state because the catalog
 // does not report them. applied selects recordDefinition after Create or Update, and reconcileDefinition after a
 // refresh.
 func (row procedureRow) apply(data *procedureModel, applied bool) {
 	data.Arguments = procedureCatalogArguments(data.Arguments, row.arguments)
-	data.Signature = types.StringValue(row.signature)
+	data.setSignature(row.signature)
 	data.Security = types.StringValue(procedureSecurity(row.definer))
 
 	data.Owner = routineOwner(data.Owner, row.owner)
@@ -396,7 +408,7 @@ func (r *procedureResource) Create(ctx context.Context, req resource.CreateReque
 	}
 
 	data.ID = r.identityOf(data, spec.signature)
-	data.Signature = types.StringValue(string(spec.signature))
+	data.setSignature(string(spec.signature))
 	// A failed owner change or verification must still return serializable state for the created procedure.
 	planned := data
 
@@ -521,4 +533,5 @@ func (r *procedureResource) ImportState(ctx context.Context, req resource.Import
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("argument"), procedureArgumentList(arguments))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("signature"), string(signature))...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("arguments"), externalFunctionTypeValues(routineSignatureTypes(string(signature))))...)
 }

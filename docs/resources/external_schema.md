@@ -77,7 +77,7 @@ resource "redshift_external_schema" "clicks" {
 - `authentication` (String) Streaming authentication of an `MSK` schema, which requires it: `NONE`, `IAM`, or `MTLS`, in any case; another case of the same mode is recorded in place without a statement. `MTLS` requires exactly one of `authentication_arn` and `secret_arn`. Updated in place with `ALTER EXTERNAL SCHEMA ... AUTHENTICATION`.
 - `authentication_arn` (String) AWS Certificate Manager certificate ARN for `MTLS` authentication of an `MSK` schema. Updated in place together with `authentication`.
 - `glue_database` (String) AWS Glue database referenced by a `DATA_CATALOG` schema, which requires it.
-- `iam_role_arn` (String) IAM role attached to the namespace, or a comma-separated role chain, used to reach the source. Required by every form except `REDSHIFT`, which rejects it, and `MSK`, where it is optional unless `authentication` is `IAM`. Updated in place with `ALTER EXTERNAL SCHEMA ... IAM_ROLE` for `DATA_CATALOG` and `MSK`.
+- `iam_role_arn` (String) ARN of an IAM role attached to the namespace, a comma-separated role chain, or `DEFAULT`, in any case, for the namespace default IAM role, used to reach the source. Required by every form except `REDSHIFT`, which rejects it, and `MSK`, where it is optional unless `authentication` is `IAM`. Updated in place with `ALTER EXTERNAL SCHEMA ... IAM_ROLE` for `DATA_CATALOG` and `MSK`.
 - `owner` (String) SQL user owning the external schema, changed after creation and in place with `ALTER SCHEMA ... OWNER TO`. Omit it to keep and report the current owner, which defaults to the creating user. `SVV_EXTERNAL_SCHEMAS` shows a regular user only their own schemas, so managing an external schema owned by another user, including handing it to one, requires a superuser connection.
 - `port` (Number) Port of a `HIVE_METASTORE` (default `9083`), `POSTGRES` (default `5432`), or `MYSQL` (default `3306`) source.
 - `refresh_revision` (String) Bump to recreate the external schema after a source catalog change; deletion is restrictive.
@@ -86,7 +86,7 @@ resource "redshift_external_schema" "clicks" {
 - `source_database` (String) External database: the Hive metastore database, the PostgreSQL or MySQL database, or the Redshift database (for example a datashare consumer database). Required by `HIVE_METASTORE`, `POSTGRES`, `MYSQL`, and `REDSHIFT`.
 - `source_schema` (String) Schema in the `POSTGRES` or `REDSHIFT` source; Redshift uses `public` when it is omitted.
 - `source_type` (String) Source form after `FROM`: `DATA_CATALOG` (default; AWS Glue Data Catalog), `HIVE_METASTORE`, `POSTGRES`, `MYSQL`, `REDSHIFT`, `KINESIS`, or `MSK`. It decides which options are required or accepted; see the table on this page.
-- `uri` (String) Hive metastore URI or federated database hostname, without a protocol, or the Kafka bootstrap broker URI of an `MSK` schema. Required by `HIVE_METASTORE`, `POSTGRES`, `MYSQL`, and `MSK`. Updated in place with `ALTER EXTERNAL SCHEMA ... URI` for `MSK`.
+- `uri` (String) Hive metastore or federated database hostname, without a protocol or port, such as `aws_db_instance.example.address`, or the Kafka bootstrap broker URI of an `MSK` schema. Required by `HIVE_METASTORE`, `POSTGRES`, `MYSQL`, and `MSK`. Updated in place with `ALTER EXTERNAL SCHEMA ... URI` for `MSK`.
 
 ### Read-Only
 
@@ -128,8 +128,9 @@ required option is missing or an option the form does not take is set. In-place 
 | `KINESIS`        | `iam_role_arn`                                         | `region`                                                     | none                                                                        |
 | `MSK`            | `authentication`, `uri`                                | `iam_role_arn`, `region`, `authentication_arn`, `secret_arn` | `iam_role_arn`, `uri`, `authentication`, `authentication_arn`, `secret_arn` |
 
-For `MSK`, `authentication = "IAM"` requires `iam_role_arn`, and `authentication = "MTLS"` requires exactly one of
-`authentication_arn` and `secret_arn`; the other modes take neither.
+`iam_role_arn = "DEFAULT"` selects the default IAM role of the namespace. For `MSK`, `authentication = "IAM"` requires
+`iam_role_arn`, and `authentication = "MTLS"` requires exactly one of `authentication_arn` and `secret_arn`; the other
+modes take neither.
 
 ## Lifecycle and Ownership
 
@@ -155,6 +156,7 @@ recreates only the mapping: the external data is untouched.
 | `source_schema`, `region`, or `port` set or changed        | replaces the external schema: `ALTER EXTERNAL SCHEMA` cannot change them                                                                                                                        |
 | `source_schema`, `region`, or `port` removed               | no SQL; the value the catalog reports, or the last known one, stays                                                                                                                             |
 | `iam_role_arn` set or changed for `DATA_CATALOG` or `MSK`  | `ALTER EXTERNAL SCHEMA ... IAM_ROLE`                                                                                                                                                            |
+| `iam_role_arn` changed only in the case of `DEFAULT`       | no SQL; the state records the configured spelling                                                                                                                                               |
 | `iam_role_arn` removed, or changed for any other form      | replaces the external schema                                                                                                                                                                    |
 | `uri` changed for `MSK`                                    | `ALTER EXTERNAL SCHEMA ... URI`                                                                                                                                                                 |
 | `uri` changed for `HIVE_METASTORE`, `POSTGRES`, or `MYSQL` | replaces the external schema                                                                                                                                                                    |
@@ -178,8 +180,9 @@ the statements above; any other change replaces the external schema. An omitted 
 `secret_arn` of a federated schema, keep their configured value, so changes to them are not detected. A schema, or its
 database, dropped outside Terraform is removed from state, and the next plan creates the schema again. A schema that is
 no longer external, has an unsupported source, or is hidden because another user owns it and the connection is not a
-superuser fails the refresh. Tables and other objects in the external catalog are never read; bump `refresh_revision`
-to rebuild the mapping after they change.
+superuser fails the refresh. Tables and other objects in the external catalog are never read; bump `refresh_revision` to
+rebuild the mapping after they change. A configured `DEFAULT` role is kept, because the catalog does not tell which role
+is the default.
 
 ### Switching an MSK Schema to mTLS
 

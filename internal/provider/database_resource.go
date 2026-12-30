@@ -586,7 +586,7 @@ func (r *databaseResource) Create(ctx context.Context, req resource.CreateReques
 		data.DatabaseType = types.StringValue(databaseTypeLocal)
 		if data.Integration != nil {
 			// The integration binds the database like a datashare does, so the identity carries it for import.
-			fields["integration_id"] = data.Integration.IntegrationID.ValueString()
+			fields["integration_id"] = databaseIntegrationIdentifier(data.Integration.IntegrationID)
 			// The type of a zero-ETL destination is only known from the catalog.
 			data.DatabaseType = types.StringNull()
 		}

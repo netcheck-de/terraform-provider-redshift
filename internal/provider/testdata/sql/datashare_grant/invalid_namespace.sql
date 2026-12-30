@@ -1,1 +1,1 @@
--- error: consumer_namespace must be a UUID
+-- error: consumer_namespace must be a namespace UUID or ARN

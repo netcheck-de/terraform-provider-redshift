@@ -140,6 +140,11 @@ func validateExternalSchema(data externalSchemaModel, unknownIsUnset bool) error
 		}
 	}
 
+	// Sources with a port of their own take a hostname; the MSK bootstrap brokers include theirs.
+	if port, ok := hostnamePort(data.URI); ok && slices.Contains(source.optional, "port") {
+		problems = append(problems, fmt.Sprintf("uri must be a hostname without a port; set port = %s instead. For aws_db_instance, use address, not endpoint", port))
+	}
+
 	if name == "MSK" && !data.Authentication.IsUnknown() {
 		problems = append(problems, externalSchemaAuthenticationProblems(data, set)...)
 	}
@@ -182,7 +187,36 @@ func externalSchemaAuthenticationProblems(data externalSchemaModel, set func(str
 
 // externalSchemaIAMRole appends IAM_ROLE unless no role is configured, which only streaming sources allow.
 func externalSchemaIAMRole(statement sqlclient.Statement, data externalSchemaModel) sqlclient.Statement {
-	return statement.OptLit("IAM_ROLE", knownString(data.IAMRoleARN))
+	return statement.Append(externalSchemaIAMRoleClause(knownString(data.IAMRoleARN)))
+}
+
+// externalSchemaIAMRoleClause renders IAM_ROLE with the DEFAULT keyword or the role as a literal; no role renders
+// nothing.
+func externalSchemaIAMRoleClause(role string) sqlclient.Statement {
+	if strings.EqualFold(role, "DEFAULT") {
+		return sqlclient.Kw("IAM_ROLE DEFAULT")
+	}
+
+	return sqlclient.Fragment().OptLit("IAM_ROLE", role)
+}
+
+// externalSchemaRole canonicalizes the DEFAULT keyword; ARNs are case-sensitive.
+func externalSchemaRole(value types.String) types.String {
+	if strings.EqualFold(value.ValueString(), "DEFAULT") {
+		return types.StringValue("DEFAULT")
+	}
+
+	return value
+}
+
+// externalSchemaObservedRole keeps a configured DEFAULT, because the catalog may report the role it stands for and does
+// not say that it is the default one.
+func externalSchemaObservedRole(options map[string]string, prior types.String) types.String {
+	if strings.EqualFold(prior.ValueString(), "DEFAULT") {
+		return prior
+	}
+
+	return externalSchemaObserved(options, "IAM_ROLE", prior)
 }
 
 // externalSchemaAuthentication appends AUTHENTICATION with the certificate source mTLS uses.
@@ -289,9 +323,9 @@ var externalSchemaAlterSteps = []alterStep[externalSchemaModel]{
 	},
 	{
 		attribute: "iam_role_arn",
-		value:     func(data externalSchemaModel) attr.Value { return data.IAMRoleARN },
+		value:     func(data externalSchemaModel) attr.Value { return externalSchemaRole(data.IAMRoleARN) },
 		render: func(_, plan externalSchemaModel) []string {
-			return []string{externalSchemaAlter(plan).KwLit("IAM_ROLE", plan.IAMRoleARN.ValueString()).String()}
+			return []string{externalSchemaAlter(plan).Append(externalSchemaIAMRoleClause(plan.IAMRoleARN.ValueString())).String()}
 		},
 	},
 	{
