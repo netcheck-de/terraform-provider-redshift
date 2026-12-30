@@ -14,6 +14,10 @@ COPY JOB, external functions, and specialized system-setting/lockout probes. The
 Zero-ETL is provisioned only by the complete example, not by acceptance.
 Feature prerequisites control skips; there is no separate hard-coded list of core test names.
 
+`TestAccUpgradeFromRelease` applies a configuration with the last published provider, switches to the provider under test,
+requires an empty plan, and then updates in place. It runs before the parallel tests, because the published binary does
+not share their write gate.
+
 Listing regressions cover missing-database behavior across all local-only listings, database-scoped IDs,
 SQL-function/procedure parameters, typed grant filters, schema filters, and scoped datashare recipients on merge runs.
 The same runs cover shared-database boundaries, actual inbound/consumer listings, and object-grant
