@@ -116,3 +116,20 @@ import {
 		`DROP TABLE "serving"."events"`,
 	}, c.writes, "import and its reconciliation must not replace the table")
 }
+
+// TestContractTableColumnDropPlans plans and applies a column removal in place: the data-loss warning must not block it
+// or change its SQL.
+func TestContractTableColumnDropPlans(t *testing.T) {
+	t.Parallel()
+
+	c := fullCatalog()
+	delete(fakeState[*tableFake](c, "table").tables, "serving.events")
+	testresource.UnitTest(t, testresource.TestCase{
+		ProtoV6ProviderFactories: tablePlanProviders(c),
+		Steps: []testresource.TestStep{
+			{Config: tableConfig(tableIDColumn+tableLabelColumn, "")},
+			{Config: tableConfig(tableIDColumn, ""), ConfigPlanChecks: tableExpectUpdate(), Check: testresource.TestCheckResourceAttr("redshift_table.events", "column.#", "1")},
+		},
+	})
+	assert.Contains(t, c.writes, `ALTER TABLE "serving"."events" DROP COLUMN "label"`)
+}

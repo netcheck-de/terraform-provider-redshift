@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
@@ -958,9 +959,16 @@ func (r *tableResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 
 			after, afterErr := tableSpecOf(plan.tableModel)
 			if beforeErr == nil && afterErr == nil {
-				if _, _, err := tableRenameSpec(before, after); err != nil {
+				renamed, _, err := tableRenameSpec(before, after)
+				if err != nil {
 					resp.Diagnostics.AddError("Invalid column rename", err.Error())
 					return
+				}
+
+				replaced := !state.Database.Equal(plan.Database) || tableStyleUnknown(plan.Distribution) || tableStyleUnknown(plan.SortKey) ||
+					before.schema != after.schema || before.name != after.name || len(tableReplacements(before, after)) != 0
+				if warning := tableDropWarning(after, tableColumnChanges(renamed, after)); warning != "" && !replaced {
+					resp.Diagnostics.AddAttributeWarning(path.Root("column"), "Column removal will cause data loss", warning)
 				}
 			}
 
@@ -978,6 +986,37 @@ func (r *tableResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 	distribution, sortKey := tablePlannedEffective(plan.tableModel)
 	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("effective_distribution"), distribution)...)
 	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("effective_sort_key"), sortKey)...)
+}
+
+// tableDropWarning describes the columns an in-place update drops, or returns "" when it drops none. Terraform shows
+// such a plan as an ordinary update, so neither the plan's action nor prevent_destroy points out the lost data.
+func tableDropWarning(plan tableSpec, changes tableColumnDiff) string {
+	if len(changes.dropped) == 0 {
+		return ""
+	}
+
+	var text strings.Builder
+
+	fmt.Fprintf(&text, "Updating %q drops these columns and all data stored in them:\n", plan.schema+"."+plan.name)
+
+	for _, name := range changes.dropped {
+		fmt.Fprintf(&text, "\n  - %s", name)
+	}
+
+	if len(changes.added) != 0 {
+		text.WriteString("\n\nIt adds these columns:\n")
+
+		for _, column := range changes.added {
+			fmt.Fprintf(&text, "\n  + %s", column.name)
+		}
+
+		text.WriteString("\n\nIf an added column is a renamed one, set renamed_from to its old name in the new column block to keep its data.")
+	}
+
+	text.WriteString("\n\nTo keep a column that was added outside Terraform, declare it in a column block. " +
+		"The prevent_destroy lifecycle argument does not stop an in-place column removal.")
+
+	return text.String()
 }
 
 // tablePlannedEffective returns the effective layout a create or update leads to. An explicit layout is what Redshift
