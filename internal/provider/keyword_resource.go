@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -240,7 +241,7 @@ func (r *keywordResource) Delete(ctx context.Context, req resource.DeleteRequest
 	r.Resource.Delete(ctx, req, resp)
 }
 
-// ImportState records keywords of an import ID in their canonical spelling.
+// ImportState reads keywords of an import ID in any case and records their canonical spelling.
 func (r *keywordResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	inner, ok := r.Resource.(resource.ResourceWithImportState)
 	if !ok {
@@ -248,8 +249,16 @@ func (r *keywordResource) ImportState(ctx context.Context, req resource.ImportSt
 		return
 	}
 
+	var fields map[string]string
+	if json.Unmarshal([]byte(req.ID), &fields) == nil && fields != nil {
+		for name, value := range fields {
+			fields[name] = keywordCanonicalChoice(value, r.keywords[name])
+		}
+
+		req.ID = identity(fields).ValueString()
+	}
+
 	inner.ImportState(ctx, req, resp)
-	resp.State.Raw = r.keywords.canonical(resp.State.Raw)
 }
 
 // UpgradeState returns the upgraders of the wrapped resource.

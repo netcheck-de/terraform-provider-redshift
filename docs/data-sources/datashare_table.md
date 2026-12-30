@@ -16,7 +16,7 @@ data "redshift_datashare_table" "report" {
   database  = "analytics"
   datashare = "reports"
   schema    = "reporting"
-  table     = "daily_summary"
+  relation  = "daily_summary"
 }
 ```
 
@@ -28,8 +28,8 @@ data "redshift_datashare_table" "report" {
 
 - `database` (String) Local producer database.
 - `datashare` (String) Producer datashare name.
+- `relation` (String) Existing table or view to include.
 - `schema` (String) Schema already added to the share.
-- `table` (String) Existing table or view to include.
 
 ### Read-Only
 

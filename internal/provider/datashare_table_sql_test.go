@@ -11,7 +11,7 @@ import (
 // parts that would change which relation is addressed.
 func TestDatashareTableSQL(t *testing.T) {
 	member := func(share, schema, table string) datashareTableModel {
-		return datashareTableModel{Database: types.StringValue("analytics"), Datashare: types.StringValue(share), Schema: types.StringValue(schema), Table: types.StringValue(table)}
+		return datashareTableModel{Database: types.StringValue("analytics"), Datashare: types.StringValue(share), Schema: types.StringValue(schema), Relation: types.StringValue(table)}
 	}
 	built := func(query sqlclient.Query) func() (string, error) {
 		return func() (string, error) {

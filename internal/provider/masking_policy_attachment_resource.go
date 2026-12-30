@@ -66,7 +66,7 @@ func maskingAttachmentString(description string, choices ...string) schema.Strin
 
 // Schema defines the attachment identity, its optional input mapping, and its in-place priority.
 func (r *maskingPolicyAttachmentResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	nonEmpty := []validator.List{listvalidator.SizeAtLeast(1), listvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1))}
+	nonEmpty := []validator.List{listvalidator.SizeAtLeast(1), listvalidator.NoNullValues(), listvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1))}
 	resp.Schema = schema.Schema{
 		Version:             stateVersion,
 		MarkdownDescription: "Attaches a dynamic data masking policy to columns of one relation for one user, role, or `PUBLIC`. Attaching a policy does not need any table-level setting; Redshift masks the columns for the recipient right away.",
@@ -342,18 +342,21 @@ func (r *maskingPolicyAttachmentResource) Delete(ctx context.Context, req resour
 
 // ImportState restores the attachment tuple from the same JSON identity Create records; columns is a JSON list.
 func (r *maskingPolicyAttachmentResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	importIdentity(ctx, req, resp, "database", "policy", "schema", "relation", "grantee", "grantee_type")
+	var columns []string
+
+	values := importFields(ctx, req, resp, importContract{
+		required: []string{"database", "policy", "schema", "relation", "grantee", "grantee_type"}, optional: []string{"columns"},
+		canonical: func(fields map[string]string) {
+			if json.Unmarshal([]byte(fields["columns"]), &columns) == nil {
+				fields["columns"] = maskingAttachmentIDColumns(columns)
+			}
+		},
+	})
 
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	var (
-		values  map[string]string
-		columns []string
-	)
-	// importIdentity already rejected malformed JSON.
-	_ = json.Unmarshal([]byte(req.ID), &values)
 	if err := json.Unmarshal([]byte(values["columns"]), &columns); err != nil || len(columns) == 0 {
 		resp.Diagnostics.AddError("Invalid import identity", `Field columns must be a nonempty JSON list of column names, such as "[\"email\"]".`)
 		return

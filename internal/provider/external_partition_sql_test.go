@@ -88,9 +88,9 @@ func TestExternalPartitionSQL(t *testing.T) {
 	})
 }
 
-// TestExternalPartitionAlterCoverage keeps a step for the only in-place attribute.
+// TestExternalPartitionAlterCoverage keeps a step for the only attribute that changes in place; names only in case.
 func TestExternalPartitionAlterCoverage(t *testing.T) {
-	assertAlterCoverage(t, newExternalPartitionResource(), externalPartitionAlterSteps)
+	assertAlterCoverage(t, newExternalPartitionResource(), externalPartitionAlterSteps, "schema", "table")
 }
 
 // TestExternalPartitionValuesMatch compares catalog arrays in key order and rejects malformed ones.

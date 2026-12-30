@@ -66,7 +66,7 @@ func (r *columnGrantResource) Schema(_ context.Context, _ resource.SchemaRequest
 				"Views accept only `SELECT`. Column names are quoted; write them as the catalog stores them, which is lower case unless `enable_case_sensitive_identifier` is on. An empty map revokes every column privilege of this tuple; updated in place.",
 			Validators: []validator.Map{
 				mapvalidator.KeysAre(stringvalidator.OneOf(privilegeNames(columnGrantPrivileges)...)),
-				mapvalidator.ValueSetsAre(setvalidator.SizeAtLeast(1), setvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1))),
+				mapvalidator.ValueSetsAre(setvalidator.SizeAtLeast(1), setvalidator.NoNullValues(), setvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1))),
 			},
 		},
 	}

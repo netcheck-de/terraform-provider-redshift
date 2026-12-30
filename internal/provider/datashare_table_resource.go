@@ -26,8 +26,8 @@ type datashareTableModel struct {
 	Datashare types.String `tfsdk:"datashare"`
 	// Schema contains the source relation.
 	Schema types.String `tfsdk:"schema"`
-	// Table identifies a producer table or view.
-	Table types.String `tfsdk:"table"`
+	// Relation identifies a producer table or view.
+	Relation types.String `tfsdk:"relation"`
 }
 
 var _ = registerResource(newDatashareTableResource)
@@ -50,10 +50,10 @@ func (r *datashareTableResource) Schema(_ context.Context, _ resource.SchemaRequ
 			"database":  schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, MarkdownDescription: "Local producer database."},
 			"datashare": schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, MarkdownDescription: "Producer datashare name."},
 			"schema":    schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, MarkdownDescription: "Schema already added to the share."},
-			"table":     schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, MarkdownDescription: "Existing table or view to include."},
+			"relation":  schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, MarkdownDescription: "Existing table or view to include."},
 		},
 	}
-	foldNames(&resp.Schema, "database", "datashare", "schema", "table")
+	foldNames(&resp.Schema, "database", "datashare", "schema", "relation")
 }
 
 // read checks explicit table membership under the configured warehouse binding.
@@ -86,7 +86,7 @@ func (r *datashareTableResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	data.ID = identity(map[string]string{"database": data.Database.ValueString(), "datashare": data.Datashare.ValueString(), "schema": data.Schema.ValueString(), "table": data.Table.ValueString()})
+	data.ID = identity(map[string]string{"database": data.Database.ValueString(), "datashare": data.Datashare.ValueString(), "schema": data.Schema.ValueString(), "relation": data.Relation.ValueString()})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 
 	found, err := r.read(ctx, data)
@@ -182,5 +182,10 @@ func (r *datashareTableResource) Delete(ctx context.Context, req resource.Delete
 
 // ImportState restores the share/schema/table binding from JSON.
 func (r *datashareTableResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	importIdentity(ctx, req, resp, "database", "datashare", "schema", "table")
+	importIdentity(ctx, req, resp, "database", "datashare", "schema", "relation")
+}
+
+// UpgradeState renames the attribute and ID key of state written before version 0.8.
+func (r *datashareTableResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return stateUpgraders(map[string]string{"table": "relation"}, nil)
 }

@@ -71,11 +71,12 @@ Refresh reads the partition's location from `svv_external_partitions`; an update
 `PARTITION (...) SET LOCATION` for a changed `location`, and re-reads the catalog to verify the result; every other
 change replaces the partition, which drops its catalog entry and adds it again without touching the S3 data.
 
-| Change                           | Result                                                                                                   |
-|----------------------------------|----------------------------------------------------------------------------------------------------------|
-| `database`, `schema`, or `table` | replaces the partition: `DROP PARTITION` on the old table and `ADD PARTITION` on the new one             |
-| `values`                         | replaces the partition: the values identify it; a key name spelled in another case also replaces it      |
-| `location`                       | `ALTER TABLE ... PARTITION (...) SET LOCATION`, also when the new value differs only by a trailing slash |
+| Change                                             | Result                                                                                                   |
+|----------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| `schema` or `table` spelled in another case        | no SQL; the catalog compares names without case, and the state records the configured spelling           |
+| `database`, `schema`, or `table`, any other change | replaces the partition: `DROP PARTITION` on the old table and `ADD PARTITION` on the new one             |
+| `values`                                           | replaces the partition: the values identify it; a key name spelled in another case also replaces it      |
+| `location`                                         | `ALTER TABLE ... PARTITION (...) SET LOCATION`, also when the new value differs only by a trailing slash |
 
 **Drift.** Refresh compares the catalog location with the state. `svv_external_partitions` drops a folder's trailing
 slash and truncates locations to 128 characters, so those forms of the configured location are not drift, and a change

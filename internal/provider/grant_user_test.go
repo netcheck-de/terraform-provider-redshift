@@ -17,7 +17,7 @@ import (
 // grantUserModel is a TABLES grant in the shared database to the fake family's user.
 func grantUserModel(privileges, options []string) grantModel {
 	return grantModel{
-		Database: types.StringValue("analytics"), User: types.StringValue(grantFakeUser), Scope: types.StringValue("TABLES"),
+		Database: types.StringValue("analytics"), Grantee: types.StringValue(grantFakeUser), GranteeType: types.StringValue("USER"), Scope: types.StringValue("TABLES"),
 		Privileges:            types.SetValueMust(types.StringType, grantStringValues(privileges)),
 		GrantOptionPrivileges: types.SetValueMust(types.StringType, grantStringValues(options)),
 	}
@@ -124,7 +124,7 @@ func TestGrantUserReadsOptionsPerTuple(t *testing.T) {
 			return nil, fmt.Errorf("unexpected SQL %q", sql)
 		}
 	}))}
-	data := grantTestModel(grantModel{Database: types.StringValue("analytics"), User: types.StringValue("analyst"), Scope: types.StringValue("TABLES")})
+	data := grantTestModel(grantModel{Database: types.StringValue("analytics"), Grantee: types.StringValue("analyst"), GranteeType: types.StringValue("USER"), Scope: types.StringValue("TABLES")})
 	_, found, err := r.read(context.Background(), &data)
 	require.NoError(t, err)
 	require.True(t, found)
@@ -141,16 +141,18 @@ func TestGrantValidation(t *testing.T) {
 		privileges, options []string
 		err                 string
 	}{
-		{name: "user options", data: grantModel{User: types.StringValue("analyst"), Scope: types.StringValue("TABLES")}, privileges: []string{"INSERT", "SELECT"}, options: []string{"SELECT"}},
-		{name: "languages", data: grantModel{Role: types.StringValue("readers"), Scope: types.StringValue("LANGUAGES")}, privileges: []string{"USAGE"}},
-		{name: "copy jobs", data: grantModel{User: types.StringValue("analyst"), Scope: types.StringValue("COPY JOBS")}, privileges: []string{"CREATE", "ALTER", "DROP"}, options: []string{"DROP"}},
-		{name: "templates in schema", data: grantModel{Role: types.StringValue("readers"), Scope: types.StringValue("TEMPLATES"), Schema: types.StringValue("serving")}, privileges: []string{"ALTER", "DROP", "USAGE"}},
-		{name: "role options", data: grantModel{Role: types.StringValue("readers"), Scope: types.StringValue("TABLES")}, privileges: []string{"SELECT"}, options: []string{"SELECT"}, err: "requires a user recipient"},
-		{name: "datashare options", data: grantModel{Datashare: types.StringValue("share"), Scope: types.StringValue("SCHEMA"), Schema: types.StringValue("serving")}, privileges: []string{"USAGE"}, options: []string{"USAGE"}, err: "requires a user recipient"},
-		{name: "option outside privileges", data: grantModel{User: types.StringValue("analyst"), Scope: types.StringValue("TABLES")}, privileges: []string{"SELECT"}, options: []string{"INSERT"}, err: `"INSERT" is not in privileges`},
-		{name: "languages in schema", data: grantModel{Role: types.StringValue("readers"), Scope: types.StringValue("LANGUAGES"), Schema: types.StringValue("serving")}, privileges: []string{"USAGE"}, err: "schema"},
-		{name: "copy jobs privilege", data: grantModel{Role: types.StringValue("readers"), Scope: types.StringValue("COPY JOBS")}, privileges: []string{"USAGE"}, err: `COPY JOBS grants support only CREATE, ALTER, DROP, not "USAGE"`},
-		{name: "two recipients", data: grantModel{Role: types.StringValue("readers"), User: types.StringValue("analyst"), Scope: types.StringValue("TABLES")}, privileges: []string{"SELECT"}, err: "exactly one"},
+		{name: "user options", data: grantModel{Grantee: types.StringValue("analyst"), GranteeType: types.StringValue("USER"), Scope: types.StringValue("TABLES")}, privileges: []string{"INSERT", "SELECT"}, options: []string{"SELECT"}},
+		{name: "languages", data: grantModel{Grantee: types.StringValue("readers"), GranteeType: types.StringValue("ROLE"), Scope: types.StringValue("LANGUAGES")}, privileges: []string{"USAGE"}},
+		{name: "copy jobs", data: grantModel{Grantee: types.StringValue("analyst"), GranteeType: types.StringValue("USER"), Scope: types.StringValue("COPY JOBS")}, privileges: []string{"CREATE", "ALTER", "DROP"}, options: []string{"DROP"}},
+		{name: "templates in schema", data: grantModel{Grantee: types.StringValue("readers"), GranteeType: types.StringValue("ROLE"), Scope: types.StringValue("TEMPLATES"), Schema: types.StringValue("serving")}, privileges: []string{"ALTER", "DROP", "USAGE"}},
+		{name: "role options", data: grantModel{Grantee: types.StringValue("readers"), GranteeType: types.StringValue("ROLE"), Scope: types.StringValue("TABLES")}, privileges: []string{"SELECT"}, options: []string{"SELECT"}, err: "requires a user recipient"},
+		{name: "datashare options", data: grantModel{Grantee: types.StringValue("share"), GranteeType: types.StringValue("DATASHARE"), Scope: types.StringValue("SCHEMA"), Schema: types.StringValue("serving")}, privileges: []string{"USAGE"}, options: []string{"USAGE"}, err: "requires a user recipient"},
+		{name: "option outside privileges", data: grantModel{Grantee: types.StringValue("analyst"), GranteeType: types.StringValue("USER"), Scope: types.StringValue("TABLES")}, privileges: []string{"SELECT"}, options: []string{"INSERT"}, err: `"INSERT" is not in privileges`},
+		{name: "languages in schema", data: grantModel{Grantee: types.StringValue("readers"), GranteeType: types.StringValue("ROLE"), Scope: types.StringValue("LANGUAGES"), Schema: types.StringValue("serving")}, privileges: []string{"USAGE"}, err: "schema"},
+		{name: "copy jobs privilege", data: grantModel{Grantee: types.StringValue("readers"), GranteeType: types.StringValue("ROLE"), Scope: types.StringValue("COPY JOBS")}, privileges: []string{"USAGE"}, err: `COPY JOBS grants support only CREATE, ALTER, DROP, not "USAGE"`},
+		{name: "group recipient", data: grantModel{Grantee: types.StringValue("readers"), GranteeType: types.StringValue("GROUP"), Scope: types.StringValue("TABLES")}, privileges: []string{"SELECT"}, err: "must be ROLE, USER, or DATASHARE"},
+		{name: "empty schema", data: grantModel{Grantee: types.StringValue("readers"), GranteeType: types.StringValue("ROLE"), Scope: types.StringValue("TABLES"), Schema: types.StringValue("")}, privileges: []string{"SELECT"}, err: "schema must not be empty"},
+		{name: "uppercase datashare", data: grantModel{Grantee: types.StringValue("Share"), GranteeType: types.StringValue("DATASHARE"), Scope: types.StringValue("SCHEMA"), Schema: types.StringValue("serving")}, privileges: []string{"USAGE"}, err: "lowercase"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			data := test.data
@@ -185,8 +187,8 @@ func TestGrantValidation(t *testing.T) {
 func TestGrantUserImport(t *testing.T) {
 	r := &grantResource{testResourceClient(&catalog{})}
 	for id, user := range map[string]string{
-		`{"database":"analytics","user":"analyst","scope":"TEMPLATES","schema":"serving"}`: "analyst",
-		`{"database":"analytics","scope":"TABLES"}`:                                        "",
+		`{"database":"analytics","grantee":"analyst","grantee_type":"USER","scope":"TEMPLATES","schema":"serving"}`: "analyst",
+		`{"database":"analytics","scope":"TABLES"}`:                                                                 "",
 	} {
 		resp := resource.ImportStateResponse{State: emptyState(t, r)}
 		r.ImportState(context.Background(), resource.ImportStateRequest{ID: id}, &resp)
@@ -200,9 +202,9 @@ func TestGrantUserImport(t *testing.T) {
 
 		var imported grantModel
 		require.False(t, resp.State.Get(context.Background(), &imported).HasError())
-		assert.Equal(t, user, imported.User.ValueString())
+		assert.Equal(t, user, imported.Grantee.ValueString())
 		assert.Equal(t, "serving", imported.Schema.ValueString())
-		assert.True(t, imported.Role.IsNull())
+		assert.Equal(t, "USER", imported.GranteeType.ValueString())
 	}
 }
 

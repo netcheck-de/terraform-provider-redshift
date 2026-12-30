@@ -1,6 +1,7 @@
 data "redshift_grant" "readers" {
-  database = "analytics"
-  role     = "report_readers"
-  scope    = "TABLES"
-  schema   = "reporting"
+  database     = "analytics"
+  grantee      = "report_readers"
+  grantee_type = "ROLE"
+  scope        = "TABLES"
+  schema       = "reporting"
 }

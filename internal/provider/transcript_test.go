@@ -181,7 +181,7 @@ func standardTranscripts(test lifecycleCase) []transcriptCase {
 
 	cases := []transcriptCase{
 		{name: "create", operation: "create", catalog: catalogWith(setup, absent, prepared("create")), planned: test.model},
-		{name: "update", operation: "update", catalog: catalogWith(setup, prepared("update")), prior: test.model, planned: test.model},
+		{name: "update", operation: "update", catalog: catalogWith(setup, prepared("update")), prior: test.updated(), planned: test.model},
 		{name: "delete", operation: "delete", catalog: catalogWith(setup, test.removable, prepared("delete")), prior: test.model},
 	}
 
@@ -269,11 +269,11 @@ func grantTranscripts() []transcriptCase {
 		{"datashare_schema", "local", "serving", "producer", "SCHEMA", "SCHEMA", "USAGE"},
 		{"datashare_tables", "local", "serving", "producer", "TABLES", "TABLES", "SELECT"},
 	} {
-		model := grantModel{Database: types.StringValue("analytics"), Scope: types.StringValue(shape.scope), Role: types.StringValue("example:readers"), User: types.StringNull(), Datashare: types.StringNull(), Schema: types.StringNull(), GrantOptionPrivileges: types.SetValueMust(types.StringType, nil)}
+		model := grantModel{Database: types.StringValue("analytics"), Scope: types.StringValue(shape.scope), Grantee: types.StringValue("example:readers"), GranteeType: types.StringValue("ROLE"), Schema: types.StringNull(), GrantOptionPrivileges: types.SetValueMust(types.StringType, nil)}
 
 		identity := "example:readers"
 		if shape.datashare != "" {
-			model.Role, model.Datashare, identity = types.StringNull(), types.StringValue(shape.datashare), "ds:"+shape.datashare
+			model.Grantee, model.GranteeType, identity = types.StringValue(shape.datashare), types.StringValue(grantDatashare), "ds:"+shape.datashare
 		}
 
 		if shape.schema != "" {

@@ -28,8 +28,8 @@ var _ = registerLifecycleCase(lifecycleCase{
 
 var _ = registerReplacementPolicy("redshift_external_table", map[string]replaceRule{
 	"database":         replaceAlways,
-	"schema":           replaceAlways,
-	"name":             replaceAlways,
+	"schema":           replaceConditional,
+	"name":             replaceConditional,
 	"column":           replaceConditional,
 	"partition_key":    replaceConditional,
 	"field_delimiter":  replaceAlways,

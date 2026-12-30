@@ -44,15 +44,16 @@ var stateUpgradeCases = map[string]stateUpgradeCase{
 	},
 	"redshift_grant": {
 		`{"id":"{\"database_name\":\"sales\",\"role\":\"readers\",\"schema_name\":\"serving\",\"scope\":\"SCHEMA\"}","database_name":"sales","schema_name":"serving","role":"readers","scope":"SCHEMA","privileges":["USAGE"]}`,
-		map[string]string{"id": `{"database":"sales","role":"readers","schema":"serving","scope":"SCHEMA"}`, "database": "sales", "schema": "serving", "role": "readers"},
+		map[string]string{"id": `{"database":"sales","grantee":"readers","grantee_type":"ROLE","schema":"serving","scope":"SCHEMA"}`, "database": "sales", "schema": "serving", "grantee": "readers", "grantee_type": "ROLE"},
 	},
 	"redshift_language_grant": {
 		`{"id":"{\"database_name\":\"sales\",\"language_name\":\"SQL\"}","database_name":"sales","language_name":"SQL","grantee":"readers","grantee_type":"ROLE","privileges":["USAGE"]}`,
 		map[string]string{"id": `{"database":"sales","language":"SQL"}`, "database": "sales", "language": "SQL"},
 	},
 	"redshift_object_grant": {
-		`{"id":"{\"database_name\":\"sales\",\"object_type\":\"SCHEMA\",\"schema_name\":\"serving\"}","database_name":"sales","schema_name":"serving","object_name":"f","arguments":"numeric(10,2), int","object_type":"FUNCTION","grantee":"readers","grantee_type":"ROLE","privileges":["USAGE"]}`,
-		map[string]string{"id": `{"database":"sales","object_type":"SCHEMA","schema":"serving"}`, "database": "sales", "schema": "serving", "object": "f", "arguments": "numeric(10,2)|int"},
+		`{"id":"{\"arguments\":\"NUMERIC, INTEGER\",\"database_name\":\"sales\",\"grantee\":\"readers\",\"grantee_type\":\"ROLE\",\"object_name\":\"f\",\"object_type\":\"FUNCTION\",\"schema_name\":\"serving\"}",
+			"database_name":"sales","schema_name":"serving","object_name":"f","arguments":"numeric(10,2), int","object_type":"FUNCTION","grantee":"readers","grantee_type":"ROLE","privileges":["EXECUTE"]}`,
+		map[string]string{"id": `{"arguments":"NUMERIC, INTEGER","database":"sales","grantee":"readers","grantee_type":"ROLE","object":"f","object_type":"FUNCTION","schema":"serving"}`, "database": "sales", "schema": "serving", "object": "f", "arguments": "numeric(10,2)|int"},
 	},
 	"redshift_policy_grant": {
 		`{"id":"{\"database_name\":\"sales\",\"policy_name\":\"region\",\"schema_name\":\"serving\"}","database_name":"sales","schema_name":"serving","object_name":"regions","policy_type":"RLS","policy_name":"region","privileges":["SELECT"]}`,
@@ -69,6 +70,10 @@ var stateUpgradeCases = map[string]stateUpgradeCase{
 	"redshift_datashare_grant": {
 		`{"id":"{\"account_id\":\"123456789012\",\"database\":\"sales\",\"datashare\":\"orders\"}","database":"sales","datashare":"orders","account_id":"123456789012","namespace_id":null}`,
 		map[string]string{"id": `{"consumer_account":"123456789012","database":"sales","datashare":"orders"}`, "consumer_account": "123456789012", "consumer_namespace": ""},
+	},
+	"redshift_datashare_table": {
+		`{"id":"{\"database\":\"sales\",\"datashare\":\"orders\",\"schema\":\"serving\",\"table\":\"events\"}","database":"sales","datashare":"orders","schema":"serving","table":"events"}`,
+		map[string]string{"id": `{"database":"sales","datashare":"orders","relation":"events","schema":"serving"}`, "schema": "serving", "relation": "events"},
 	},
 	"redshift_datashare_membership": {
 		`{"id":"{\"database\":\"sales\",\"datashare\":\"orders\",\"kind\":\"TABLES\",\"schema\":\"serving\"}","database":"sales","datashare":"orders","schema":"serving","kind":"TABLES","all":true}`,
@@ -238,6 +243,65 @@ func TestMaterializedViewStateUpgradeKeepsRecordedBackup(t *testing.T) {
 	}
 }
 
+// TestGrantStateUpgrade converts every kind of recipient, and an empty schema to the omitted one it meant.
+func TestGrantStateUpgrade(t *testing.T) {
+	for name, test := range map[string]struct{ prior, id, kind, schema string }{
+		"role":         {`{"id":"{\"database_name\":\"sales\",\"role\":\"r\",\"scope\":\"TABLES\"}","database_name":"sales","schema_name":"","role":"r","user":null,"datashare":null,"scope":"TABLES","privileges":["SELECT"]}`, `{"database":"sales","grantee":"r","grantee_type":"ROLE","scope":"TABLES"}`, "ROLE", ""},
+		"user":         {`{"id":"{\"database_name\":\"sales\",\"user\":\"r\",\"scope\":\"TABLES\"}","database_name":"sales","schema_name":null,"role":null,"user":"r","datashare":null,"scope":"TABLES","privileges":["SELECT"]}`, `{"database":"sales","grantee":"r","grantee_type":"USER","scope":"TABLES"}`, "USER", ""},
+		"datashare":    {`{"id":"{\"database_name\":\"sales\",\"datashare\":\"r\",\"schema_name\":\"s\",\"scope\":\"TABLES\"}","database_name":"sales","schema_name":"s","role":null,"user":null,"datashare":"r","scope":"TABLES","privileges":["SELECT"]}`, `{"database":"sales","grantee":"r","grantee_type":"DATASHARE","schema":"s","scope":"TABLES"}`, "DATASHARE", "s"},
+		"before users": {`{"database_name":"sales","schema_name":"s","role":"r","scope":"TABLES","privileges":["SELECT"]}`, "", "ROLE", "s"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var prior map[string]any
+			require.NoError(t, json.Unmarshal([]byte(test.prior), &prior))
+
+			upgraded := upgradedState(t, newGrantResource, "redshift_grant", test.prior)
+			assert.Equal(t, test.id, upgraded["id"])
+			assert.Equal(t, []string{"sales", "r", test.kind}, []string{upgraded["database"], upgraded["grantee"], upgraded["grantee_type"]})
+			schemaName, present := upgraded["schema"]
+			assert.Equal(t, test.schema, schemaName)
+			assert.Equal(t, test.schema != "", present, "an empty schema becomes null")
+		})
+	}
+
+	_, err := convertState(&tfprotov6.RawState{JSON: []byte(`{"role":1}`)}, emptyState(t, newGrantResource()).Raw.Type(), renamedAttributes, grantUpgradeRecipient)
+	require.ErrorContains(t, err, "decode the recorded role")
+}
+
+// TestObjectGrantStateUpgradeRoutines converts the arguments of routine grants as version 0.7 recorded them, and keeps
+// the ID that Create would record now.
+func TestObjectGrantStateUpgradeRoutines(t *testing.T) {
+	for name, test := range map[string]struct {
+		id        map[string]string
+		arguments string
+		expected  map[string]string
+		types     string
+	}{
+		"no arguments": {map[string]string{"object_type": "FUNCTION"}, "null", map[string]string{"object_type": "FUNCTION"}, ""},
+		"several":      {map[string]string{"object_type": "FUNCTION", "arguments": "INTEGER, CHARACTER VARYING"}, `"int, varchar(10)"`, map[string]string{"object_type": "FUNCTION", "arguments": "INTEGER, CHARACTER VARYING"}, "int|varchar(10)"},
+		"procedure":    {map[string]string{"object_type": "PROCEDURE", "arguments": "NUMERIC"}, `"NUMERIC(10,2)"`, map[string]string{"object_type": "PROCEDURE", "arguments": "NUMERIC"}, "NUMERIC(10,2)"},
+		"shared":       {map[string]string{"object_type": "FUNCTION", "database_type": "shared"}, "null", map[string]string{"object_type": "FUNCTION", "database_type": "SHARED"}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			id := maps.Clone(test.id)
+			maps.Copy(id, map[string]string{"database_name": "sales", "schema_name": "serving", "object_name": "f", "grantee": "readers", "grantee_type": "ROLE"})
+
+			expected := maps.Clone(test.expected)
+			maps.Copy(expected, map[string]string{"database": "sales", "schema": "serving", "object": "f", "grantee": "readers", "grantee_type": "ROLE"})
+
+			encoded, err := json.Marshal(identity(id).ValueString())
+			require.NoError(t, err)
+
+			upgraded := upgradedState(t, newObjectGrantResource, "redshift_object_grant", `{"id":`+string(encoded)+`,"database_name":"sales","schema_name":"serving","object_name":"f","object_type":"`+id["object_type"]+`","arguments":`+test.arguments+`,"grantee":"readers","grantee_type":"ROLE","privileges":["EXECUTE"]}`)
+			assert.Equal(t, identity(expected).ValueString(), upgraded["id"])
+			assert.Equal(t, test.types, upgraded["arguments"])
+		})
+	}
+}
+
+// tableReferences lists the types whose table attribute can only name a table; any other reference is a relation.
+var tableReferences = []string{"redshift_table", "redshift_policy_grant", "redshift_external_partition", "redshift_external_partitions", "redshift_constraints", "redshift_copy_job"}
+
 // TestAttributeNamesFollowReferences requires that name is the only attribute for an object's own name and that a
 // reference is named after what it refers to, so no attribute ends in _name.
 func TestAttributeNamesFollowReferences(t *testing.T) {
@@ -245,6 +309,10 @@ func TestAttributeNamesFollowReferences(t *testing.T) {
 		for _, name := range schemaTypeNames(schemaType, nil) {
 			assert.False(t, strings.HasSuffix(name, "_name"), "%s.%s must be named after what it refers to", typeName, name)
 			assert.NotEqual(t, "iam_role", name, "%s must use iam_role_arn", typeName)
+
+			if name == "table" {
+				assert.Contains(t, tableReferences, typeName, "a reference that accepts views must be named relation")
+			}
 		}
 	}
 

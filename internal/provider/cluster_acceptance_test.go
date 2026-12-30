@@ -62,7 +62,8 @@ resource "redshift_role" "reader" { name = %q }
 resource "redshift_grant" "schema" {
   database = redshift_schema.local.database
   schema = redshift_schema.local.name
-  role = redshift_role.reader.name
+  grantee = redshift_role.reader.name
+  grantee_type = "ROLE"
   scope = "SCHEMA"
   privileges = ["USAGE"]
 }`, region, database, selector, name, name+"_reader")

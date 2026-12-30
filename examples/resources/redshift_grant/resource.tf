@@ -5,8 +5,9 @@ resource "redshift_grant" "readers" {
     TABLES   = ["SELECT"]
   }
 
-  database   = redshift_database.analytics.name
-  role       = redshift_role.readers.name
-  scope      = each.key
-  privileges = each.value
+  database     = redshift_database.analytics.name
+  grantee      = redshift_role.readers.name
+  grantee_type = "ROLE"
+  scope        = each.key
+  privileges   = each.value
 }

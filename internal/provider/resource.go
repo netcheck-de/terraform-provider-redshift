@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -121,38 +123,76 @@ func identity(fields map[string]string) types.String {
 // warehouseIdentityFields are the connection selectors that IDs carried before version 0.5.
 var warehouseIdentityFields = []string{"workgroup_name", "cluster_identifier", "endpoint"}
 
-// importIdentity accepts only provider-relative tuples and records the ID in the form Create does.
+// importIdentity imports an object whose ID holds exactly the given fields and records them.
 func importIdentity(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse, fields ...string) {
+	importFields(ctx, req, resp, importContract{required: fields})
+}
+
+// importContract describes the ID of a resource whose import takes more than required nonempty fields.
+type importContract struct {
+	// required fields must be present and nonempty; importFields records them as attributes.
+	required []string
+	// optional fields may be absent. The importer records them itself, because most need converting.
+	optional []string
+	// canonical optionally rewrites equivalent values to the ones Create records in the ID.
+	canonical func(fields map[string]string)
+}
+
+// importFields records the ID as Create does, along with the required fields, and returns every field as configured. It
+// rejects unknown fields, because an ignored one, such as a retired name, could select a wider object than intended.
+func importFields(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse, contract importContract) map[string]string {
 	var values map[string]string
 	if err := json.Unmarshal([]byte(req.ID), &values); err != nil {
-		resp.Diagnostics.AddError("Invalid import identity", "Expected a JSON object: "+err.Error())
-		return
+		resp.Diagnostics.AddError("Invalid import identity", "Expected a JSON object of strings: "+err.Error())
+		return nil
 	}
 
-	for _, field := range warehouseIdentityFields {
-		if _, present := values[field]; present {
-			resp.Diagnostics.AddError("Invalid import identity", "Remove connection selector "+field+" from the import identity.")
-			return
+	var unknown []string
+
+	for _, field := range slices.Sorted(maps.Keys(values)) {
+		if !slices.Contains(contract.required, field) && !slices.Contains(contract.optional, field) {
+			unknown = append(unknown, field)
 		}
 	}
 
-	if _, present := values["database"]; present && !slices.Contains(fields, "database") {
-		resp.Diagnostics.AddError("Invalid import identity", "The administration database is not part of this resource's import identity; remove database.")
-		return
+	if len(unknown) != 0 {
+		accepted := "The identity must contain " + strings.Join(contract.required, ", ")
+		if len(contract.optional) != 0 {
+			accepted += " and may contain " + strings.Join(contract.optional, ", ")
+		}
+
+		resp.Diagnostics.AddError("Invalid import identity", "Unknown fields: "+strings.Join(unknown, ", ")+". "+accepted+".")
+
+		return nil
 	}
 
-	for _, field := range fields {
+	for _, field := range contract.optional {
+		// Only routine arguments have a meaningful empty value: a routine without arguments.
+		if value, present := values[field]; present && value == "" && field != routineIdentityArguments {
+			resp.Diagnostics.AddError("Invalid import identity", "Field "+field+" is empty; remove it instead.")
+			return nil
+		}
+	}
+
+	for _, field := range contract.required {
 		if values[field] == "" {
 			resp.Diagnostics.AddError("Invalid import identity", "Missing nonempty field "+field+".")
-			return
+			return nil
 		}
 	}
 
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), identity(values))...)
+	recorded := maps.Clone(values)
+	if contract.canonical != nil {
+		contract.canonical(recorded)
+	}
 
-	for _, field := range fields {
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), identity(recorded))...)
+
+	for _, field := range contract.required {
 		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(field), values[field])...)
 	}
+
+	return values
 }
 
 // privateState reads provider private state, which plan modifier, import, and update requests and responses share.

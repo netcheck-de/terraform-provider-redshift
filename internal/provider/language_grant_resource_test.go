@@ -64,6 +64,7 @@ func languageGrantModel(fields map[string]string, privileges, options []string) 
 var _ = registerLifecycleCase(lifecycleCase{
 	name: "language grant", kind: lifecyclePermission, new: newLanguageGrantResource,
 	model: languageGrantModel(languageGrantBaseFields, []string{"USAGE"}, nil),
+	prior: languageGrantModel(languageGrantBaseFields, nil, nil),
 	// The language privileges live in another local database than admin, so the database check must find it.
 	setup: func(c *catalog) { c.localDB = true },
 	absent: func(c *catalog) {

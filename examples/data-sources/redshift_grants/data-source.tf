@@ -5,9 +5,10 @@ data "redshift_grants" "analytics" {
 
 # Grants on one schema and the scoped grants limited to it, for one role.
 data "redshift_grants" "reporting" {
-  database = "analytics"
-  schema   = "reporting"
-  role     = "analysts"
+  database     = "analytics"
+  schema       = "reporting"
+  grantee      = "analysts"
+  grantee_type = "ROLE"
 }
 
 output "analytics_grants" {

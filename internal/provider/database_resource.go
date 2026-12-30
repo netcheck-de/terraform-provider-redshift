@@ -915,12 +915,14 @@ func (r *databaseResource) dropDatabase(ctx context.Context, data databaseModel,
 
 // ImportState restores local, zero-ETL destination, or shared database ownership from JSON.
 func (r *databaseResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	importIdentity(ctx, req, resp, "name")
-
-	var values map[string]string
-	if err := json.Unmarshal([]byte(req.ID), &values); err != nil {
-		return
-	}
+	values := importFields(ctx, req, resp, importContract{
+		required: []string{"name"}, optional: []string{"datashare_arn", "integration_id"},
+		canonical: func(fields map[string]string) {
+			if id := fields["integration_id"]; id != "" {
+				fields["integration_id"] = databaseIntegrationIdentifier(types.StringValue(id))
+			}
+		},
+	})
 
 	if values["datashare_arn"] != "" {
 		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("datashare_arn"), values["datashare_arn"])...)

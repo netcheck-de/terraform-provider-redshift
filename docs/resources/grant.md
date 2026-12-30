@@ -26,10 +26,11 @@ resource "redshift_grant" "readers" {
     TABLES   = ["SELECT"]
   }
 
-  database   = redshift_database.analytics.name
-  role       = redshift_role.readers.name
-  scope      = each.key
-  privileges = each.value
+  database     = redshift_database.analytics.name
+  grantee      = redshift_role.readers.name
+  grantee_type = "ROLE"
+  scope        = each.key
+  privileges   = each.value
 }
 ```
 
@@ -40,16 +41,15 @@ resource "redshift_grant" "readers" {
 ### Required
 
 - `database` (String) Local or shared database receiving scoped grants.
+- `grantee` (String) Receiving identity name.
+- `grantee_type` (String) `ROLE`; `USER`, the only recipient that can hold grant options; or `DATASHARE`, a producer datashare that can receive `SCHEMA` `USAGE` or schema-scoped `TABLES` `SELECT` and requires a local database and `schema`. A datashare grant conflicts with datashare membership resources for the same tuple.
 - `privileges` (Set of String) Desired uppercase SQL privileges; updated in place. An empty set revokes all grants for this tuple. `DATABASE`: `CREATE`, `USAGE`, `TEMPORARY`, `ALTER`. `SCHEMAS` and `SCHEMA`: `CREATE`, `USAGE`, `ALTER`, `DROP`. `TABLES`: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`, `REFERENCES`. `FUNCTIONS` and `PROCEDURES`: `EXECUTE`. `LANGUAGES`: `USAGE`. `COPY JOBS`: `CREATE`, `ALTER`, `DROP`. `TEMPLATES`: `ALTER`, `DROP`, `USAGE`.
 - `scope` (String) `DATABASE` or `SCHEMA` for the database or schema itself, or the object class of a scoped grant that covers current and future objects: `SCHEMAS`, `TABLES`, `FUNCTIONS`, `PROCEDURES`, `LANGUAGES`, `COPY JOBS`, or `TEMPLATES`. `FUNCTIONS` and `PROCEDURES` share one Redshift catalog scope.
 
 ### Optional
 
-- `datashare` (String) Producer datashare receiving `SCHEMA` `USAGE` or schema-scoped `TABLES` `SELECT`; requires a local database and `schema`. Conflicts with datashare membership resources for the same tuple.
 - `grant_option_privileges` (Set of String) Subset of `privileges` that the grantee also holds `WITH GRANT OPTION`, so it can grant them to others. Only a `USER` grantee can hold grant options. Defaults to none. Removing a privilege from this set keeps the privilege and revokes only its grant option; Redshift rejects that while the grantee's own grants depend on it, because the provider never cascades.
-- `role` (String) Receiving Redshift role; configure exactly one of `role`, `user`, or `datashare`.
 - `schema` (String) Required for `SCHEMA`; optional for `TABLES`, `FUNCTIONS`, `PROCEDURES`, and `TEMPLATES` to limit the grant to one schema. Omit for `DATABASE`, `SCHEMAS`, `LANGUAGES`, and `COPY JOBS`.
-- `user` (String) Receiving database user; the only recipient that can hold grant options.
 
 ### Read-Only
 
@@ -75,6 +75,7 @@ REVOKE GRANT OPTION ... FROM ...;
 
 `DATABASE` and `SCHEMA` grant on the database or schema itself. The other scopes are scoped permissions: they cover
 every current and future object of the class in the database, or in `schema` where the scope accepts it.
+An empty `schema` is rejected; use `null` for the whole database.
 
 | `scope`      | `schema` | Privileges                                                                        |
 |--------------|----------|-----------------------------------------------------------------------------------|
@@ -98,71 +99,77 @@ Declare only one such tuple per recipient/database/schema; prefer `FUNCTIONS` co
 
 ## Recipients and Grant Options
 
-Configure exactly one of `role`, `user`, or `datashare`. Scoped permissions accept only users and roles, which is why
+`grantee_type` is `ROLE`, `USER`, or `DATASHARE`. Scoped permissions accept only users and roles, which is why
 groups and `PUBLIC` are not recipients here; use
 [object grants](https://registry.terraform.io/providers/netcheck-de/redshift/latest/docs/resources/object_grant) for
 explicit database or schema privileges of groups and `PUBLIC`.
 
 A user can hold privileges `WITH GRANT OPTION`. `grant_option_privileges` owns which of the user's privileges carry the
-option: it must be a subset of `privileges`, defaults to none, and only a `user` recipient accepts it. Removing a
+option: it must be a subset of `privileges`, defaults to none, and only a `USER` grantee accepts it. Removing a
 privilege from the set keeps the privilege and revokes only its option.
 
 ```terraform
 resource "redshift_grant" "analyst_tables" {
   database                = "analytics"
   schema                  = "serving"
-  user                    = redshift_user.analyst.name
+  grantee                 = redshift_user.analyst.name
+  grantee_type            = "USER"
   scope                   = "TABLES"
   privileges              = ["SELECT", "INSERT"]
   grant_option_privileges = ["SELECT"]
 }
 
 resource "redshift_grant" "developer_languages" {
-  database   = "analytics"
-  role       = redshift_role.developers.name
-  scope      = "LANGUAGES"
-  privileges = ["USAGE"]
+  database     = "analytics"
+  grantee      = redshift_role.developers.name
+  grantee_type = "ROLE"
+  scope        = "LANGUAGES"
+  privileges   = ["USAGE"]
 }
 
 resource "redshift_grant" "loader_copy_jobs" {
-  database   = "analytics"
-  user       = redshift_user.loader.name
-  scope      = "COPY JOBS"
-  privileges = ["CREATE", "ALTER", "DROP"]
+  database     = "analytics"
+  grantee      = redshift_user.loader.name
+  grantee_type = "USER"
+  scope        = "COPY JOBS"
+  privileges   = ["CREATE", "ALTER", "DROP"]
 }
 
 resource "redshift_grant" "reader_templates" {
-  database   = "analytics"
-  schema     = "serving"
-  role       = redshift_role.readers.name
-  scope      = "TEMPLATES"
-  privileges = ["USAGE"]
+  database     = "analytics"
+  schema       = "serving"
+  grantee      = redshift_role.readers.name
+  grantee_type = "ROLE"
+  scope        = "TEMPLATES"
+  privileges   = ["USAGE"]
 }
 ```
 
 ## Datashare Grants
 
-For a producer datashare, use `datashare` instead of `role`. `SCHEMA` supports `USAGE`; `TABLES` supports `SELECT`. Both
+For a producer datashare, use `grantee_type = "DATASHARE"`. `SCHEMA` supports `USAGE`; `TABLES` supports `SELECT`. Both
 require `schema`. Reads use `SHOW GRANTS ON SCHEMA`, filtering the catalog recipient `ds:<share>`. Scoped table
 permissions cover existing and future tables and late-binding views, including view replacement. Do not overlap these
 tuples with explicit datashare schema/table memberships.
 
 ```terraform
 resource "redshift_grant" "share_schema" {
-  database   = "analytics"
-  schema     = "serving"
-  datashare  = "analytics_share"
-  scope      = "SCHEMA"
-  privileges = ["USAGE"]
+  database     = "analytics"
+  schema       = "serving"
+  grantee      = "analytics_share"
+  grantee_type = "DATASHARE"
+  scope        = "SCHEMA"
+  privileges   = ["USAGE"]
 }
 
 resource "redshift_grant" "share_tables" {
-  database   = "analytics"
-  schema     = "serving"
-  datashare  = "analytics_share"
-  scope      = "TABLES"
-  privileges = ["SELECT"]
-  depends_on = [redshift_grant.share_schema]
+  database     = "analytics"
+  schema       = "serving"
+  grantee      = "analytics_share"
+  grantee_type = "DATASHARE"
+  scope        = "TABLES"
+  privileges   = ["SELECT"]
+  depends_on   = [redshift_grant.share_schema]
 }
 ```
 
@@ -187,7 +194,7 @@ verify the exact sets; every change to the tuple itself replaces the grant.
 | Change                                                                    | Result                                                                                                                                                                                                                                                  |
 |---------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `database`, `schema`, or `scope`                                          | replaces the grant: they identify the tuple, so the old tuple's privileges are revoked and the new tuple's granted                                                                                                                                      |
-| `role`, `user`, or `datashare` set, changed, or swapped for another       | replaces the grant: the recipient is part of the tuple; a renamed managed role, user, or datashare that is referenced here replaces it too                                                                                                              |
+| `grantee` or `grantee_type`                                               | replaces the grant: the recipient is part of the tuple; a renamed managed role, user, or datashare that is referenced here replaces it too                                                                                                              |
 | privilege added to `privileges`                                           | `GRANT ... ON DATABASE` or `GRANT ... ON SCHEMA` for those scopes, `GRANT ... FOR <scope> IN SCHEMA ... DATABASE` or `IN DATABASE` for scoped permissions, and `GRANT ... TO DATASHARE` for a datashare                                                 |
 | privilege removed from `privileges`                                       | the matching `REVOKE ... FROM`, which also removes its grant option                                                                                                                                                                                     |
 | `privileges` set to `[]`                                                  | `REVOKE` for every privilege the tuple holds; the resource stays and owns the empty set                                                                                                                                                                 |
@@ -198,7 +205,7 @@ An update revokes before it grants, so a failure part-way never leaves more acce
 privileges first, then removed grant options, then added privileges, then added grant options. The statements share no
 transaction: when one fails, the earlier ones stay applied and the next plan shows what is left. A catalog privilege
 outside the scope's list fails a create, update, or deletion before any statement runs. Planning rejects grant options
-for a `role` or `datashare` and options outside `privileges`.
+for a `ROLE` or `DATASHARE` and options outside `privileges`.
 
 **Drift.** Refresh compares the tuple's catalog rows with the state, and the next plan restores the configuration with
 the statements above: a privilege or grant option granted outside Terraform is revoked, and a revoked one is granted
@@ -216,10 +223,11 @@ With the role `example:readers` holding `INSERT` on the tables of the shared dat
 
 ```terraform
 resource "redshift_grant" "readers" {
-  database = "analytics"
-  role          = "example:readers"
-  scope         = "TABLES"
-  privileges    = ["SELECT"] # was ["INSERT"]
+  database     = "analytics"
+  grantee      = "example:readers"
+  grantee_type = "ROLE"
+  scope        = "TABLES"
+  privileges   = ["SELECT"] # was ["INSERT"]
 }
 ```
 
@@ -263,8 +271,9 @@ Emptying `grant_option_privileges` for a user keeps `SELECT` and revokes only th
 
 ```terraform
 resource "redshift_grant" "analyst" {
-  database           = "analytics"
-  user                    = "scoped:analyst"
+  database                = "analytics"
+  grantee                 = "scoped:analyst"
+  grantee_type            = "USER"
   scope                   = "TABLES"
   privileges              = ["SELECT"]
   grant_option_privileges = [] # was ["SELECT"]
@@ -309,9 +318,10 @@ Use an `import` block with a JSON identity:
 import {
   to = redshift_grant.readers["TABLES"]
   id = jsonencode({
-    database = "analytics"
-    role     = "ncidc:analytics-readers"
-    scope    = "TABLES"
+    database     = "analytics"
+    grantee      = "ncidc:analytics-readers"
+    grantee_type = "ROLE"
+    scope        = "TABLES"
   })
 }
 ```
@@ -321,19 +331,19 @@ Alternatively, use `terraform import`:
 ```shell
 # Role grant
 terraform import 'redshift_grant.readers["TABLES"]' \
-  '{"database":"analytics","role":"ncidc:analytics-readers","scope":"TABLES"}'
+  '{"database":"analytics","grantee":"ncidc:analytics-readers","grantee_type":"ROLE","scope":"TABLES"}'
 
-# User grant: uses user in place of role and includes schema when set
+# User grant limited to one schema
 terraform import redshift_grant.analyst_tables \
-  '{"database":"analytics","user":"analyst","schema":"serving","scope":"TABLES"}'
+  '{"database":"analytics","grantee":"analyst","grantee_type":"USER","schema":"serving","scope":"TABLES"}'
 
-# Datashare grant: uses datashare in place of role and includes schema
+# Datashare grant, which always names a schema
 terraform import redshift_grant.share_tables \
-  '{"database":"analytics","datashare":"analytics_share","schema":"serving","scope":"TABLES"}'
+  '{"database":"analytics","grantee":"analytics_share","grantee_type":"DATASHARE","schema":"serving","scope":"TABLES"}'
 ```
 
-The identity names the one configured recipient key (`role`, `user`, or `datashare`) and includes `schema` when
-set.
+The identity includes `schema` when the grant is limited to a schema. An identity without it names the database-wide
+grant.
 
 The actual privilege and grant option sets are read from the catalog during refresh; compare the next plan to the
 intended policy.

@@ -1,1 +1,1 @@
--- error: datashare table requires a nonempty schema and table
+-- error: datashare table requires a nonempty schema and relation

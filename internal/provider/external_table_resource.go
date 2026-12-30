@@ -225,6 +225,16 @@ func externalTablePropertiesReplace(ctx context.Context, req planmodifier.MapReq
 	resp.RequiresReplace = err != nil || priorKnown && planKnown && !externalTableColumnsAlterable(prior, plan, layout)
 }
 
+// replaceExternalName replaces the object when a schema or table name of an external catalog changes, but records another
+// case of the same name in place, because the catalog compares names without case.
+func replaceExternalName() []planmodifier.String {
+	const description = "Changing the name replaces the object; another case of the same name does not."
+
+	return []planmodifier.String{stringplanmodifier.RequiresReplaceIf(func(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+		resp.RequiresReplace = req.PlanValue.IsUnknown() || !strings.EqualFold(req.StateValue.ValueString(), req.PlanValue.ValueString())
+	}, description, description)}
+}
+
 // Schema defines the external table definition and the in-place changes ALTER TABLE supports.
 func (r *externalTableResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
@@ -234,8 +244,8 @@ func (r *externalTableResource) Schema(_ context.Context, _ resource.SchemaReque
 		Attributes: map[string]schema.Attribute{
 			"id":              idAttribute(),
 			"database":        schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Local Redshift database holding the external schema."},
-			"schema":          schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "External schema that maps the external catalog database, for example a `redshift_external_schema`."},
-			"name":            schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Table name; the external catalog stores it in lowercase."},
+			"schema":          schema.StringAttribute{Required: true, PlanModifiers: replaceExternalName(), MarkdownDescription: "External schema that maps the external catalog database, for example a `redshift_external_schema`."},
+			"name":            schema.StringAttribute{Required: true, PlanModifiers: replaceExternalName(), MarkdownDescription: "Table name; the external catalog stores it in lowercase."},
 			"field_delimiter": schema.StringAttribute{Optional: true, PlanModifiers: replace, MarkdownDescription: "`ROW FORMAT DELIMITED FIELDS TERMINATED BY` character: one ASCII character; write control characters as HCL escapes such as `\"\\t\"` or `\"\\u0007\"`. Conflicts with `serde`."},
 			"line_delimiter":  schema.StringAttribute{Optional: true, PlanModifiers: replace, MarkdownDescription: "`ROW FORMAT DELIMITED LINES TERMINATED BY` character, usually `\"\\n\"`. Conflicts with `serde`."},
 			"serde":           schema.StringAttribute{Optional: true, PlanModifiers: replace, MarkdownDescription: "`ROW FORMAT SERDE` class, such as `org.openx.data.jsonserde.JsonSerDe` or `org.apache.hadoop.hive.serde2.OpenCSVSerde`. Conflicts with the delimiters."},

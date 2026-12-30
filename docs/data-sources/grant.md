@@ -13,10 +13,11 @@ Reads an explicit scoped privilege set, excluding inherited role access and othe
 
 ```terraform
 data "redshift_grant" "readers" {
-  database = "analytics"
-  role     = "report_readers"
-  scope    = "TABLES"
-  schema   = "reporting"
+  database     = "analytics"
+  grantee      = "report_readers"
+  grantee_type = "ROLE"
+  scope        = "TABLES"
+  schema       = "reporting"
 }
 ```
 
@@ -27,14 +28,13 @@ data "redshift_grant" "readers" {
 ### Required
 
 - `database` (String) Local or shared database receiving scoped grants.
+- `grantee` (String) Receiving identity name.
+- `grantee_type` (String) `ROLE`; `USER`, the only recipient that can hold grant options; or `DATASHARE`, a producer datashare that can receive `SCHEMA` `USAGE` or schema-scoped `TABLES` `SELECT` and requires a local database and `schema`. A datashare grant conflicts with datashare membership resources for the same tuple.
 - `scope` (String) `DATABASE` or `SCHEMA` for the database or schema itself, or the object class of a scoped grant that covers current and future objects: `SCHEMAS`, `TABLES`, `FUNCTIONS`, `PROCEDURES`, `LANGUAGES`, `COPY JOBS`, or `TEMPLATES`. `FUNCTIONS` and `PROCEDURES` share one Redshift catalog scope.
 
 ### Optional
 
-- `datashare` (String) Producer datashare receiving `SCHEMA` `USAGE` or schema-scoped `TABLES` `SELECT`; requires a local database and `schema`. Conflicts with datashare membership resources for the same tuple.
-- `role` (String) Receiving Redshift role; configure exactly one of `role`, `user`, or `datashare`.
 - `schema` (String) Required for `SCHEMA`; optional for `TABLES`, `FUNCTIONS`, `PROCEDURES`, and `TEMPLATES` to limit the grant to one schema. Omit for `DATABASE`, `SCHEMAS`, `LANGUAGES`, and `COPY JOBS`.
-- `user` (String) Receiving database user; the only recipient that can hold grant options.
 
 ### Read-Only
 
@@ -55,10 +55,10 @@ SHOW GRANTS ...;
 ## Read Behavior
 
 `id` (String, computed) is the permission tuple's JSON identity in the paired resource format. It includes `database`,
-`scope`, and the selected `role`, `user`, or `datashare`; `schema` is included when configured. An existing tuple with
+`scope`, `grantee`, and `grantee_type`; `schema` is included when configured. An existing tuple with
 no explicit privileges still has an ID.
 
-`privileges` is empty when no matching grants exist. For a `user`, `grant_option_privileges` lists the privileges the
+`privileges` is empty when no matching grants exist. For a `USER`, `grant_option_privileges` lists the privileges the
 user holds `WITH GRANT OPTION`, read from `SHOW GRANTS ON DATABASE … FOR` or `SHOW GRANTS ON SCHEMA … FOR`; roles and
 datashares never hold options. A missing database, schema, role, user, or datashare raises an error. This data source
 does not reconcile privilege sets. Local grants read in the target database; shared grants read through the

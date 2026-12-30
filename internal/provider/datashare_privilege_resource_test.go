@@ -43,14 +43,19 @@ type datasharePrivilegeTestModel struct {
 	Privileges types.Set `tfsdk:"privileges"`
 }
 
-var _ = registerLifecycleCase(lifecycleCase{
-	name: "datashare privilege", kind: lifecyclePermission, new: newDatasharePrivilegeResource,
-	model: datasharePrivilegeTestModel{
+// datasharePrivilegeModel grants one permission to the role of datashareFullFields.
+func datasharePrivilegeModel(privilege string) datasharePrivilegeTestModel {
+	return datasharePrivilegeTestModel{
 		ID: types.StringNull(), DatabaseName: types.StringValue(datashareFullFields["database"]),
 		DatashareName: types.StringValue(datashareFullFields["datashare"]), Grantee: types.StringValue(datashareFullFields["grantee"]),
 		GranteeType: types.StringValue(datashareFullFields["grantee_type"]),
-		Privileges:  types.SetValueMust(types.StringType, []attr.Value{types.StringValue("ALTER")}),
-	},
+		Privileges:  types.SetValueMust(types.StringType, []attr.Value{types.StringValue(privilege)}),
+	}
+}
+
+var _ = registerLifecycleCase(lifecycleCase{
+	name: "datashare privilege", kind: lifecyclePermission, new: newDatasharePrivilegeResource,
+	model: datasharePrivilegeModel("ALTER"), prior: datasharePrivilegeModel("SHARE"),
 	absent: func(c *catalog) { clear(fakeState[*fakeDatashares](c, "datashare").privileges) },
 	prepare: func(c *catalog, operation string) {
 		if operation == "update" {

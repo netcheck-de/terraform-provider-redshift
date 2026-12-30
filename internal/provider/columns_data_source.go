@@ -22,12 +22,12 @@ func newColumnsDataSource() datasource.DataSource {
 		filters: map[string]schema.Attribute{
 			"database": discoveryDatabaseFilter("columns"),
 			"schema":   discoveryFilter("Only columns of relations in this schema."),
-			"table":    discoveryFilter("Only columns of relations with this name."),
+			"relation": discoveryFilter("Only columns of relations with this name."),
 		},
 		element: map[string]schema.Attribute{
 			"database":                 discoveryComputed("string", "Database containing the relation."),
 			"schema":                   discoveryComputed("string", "Schema containing the relation."),
-			"table":                    discoveryComputed("string", "Relation containing the column."),
+			"relation":                 discoveryComputed("string", "Relation containing the column."),
 			"name":                     discoveryComputed("string", "Column name."),
 			"ordinal_position":         discoveryComputed("int64", "Position of the column in the relation, starting at 1."),
 			"type":                     discoveryComputed("string", "Data type in the form `column.type` of `redshift_table` accepts, such as `INTEGER`, `CHARACTER VARYING(64)`, or `NUMERIC(12,2)`."),
@@ -46,7 +46,7 @@ func newColumnsDataSource() datasource.DataSource {
 func columnsList(ctx context.Context, client *resourceClient, filters types.Object) ([]map[string]attr.Value, error) {
 	database := discoveryDatabase(client, filters)
 
-	rows, err := client.selectRows(ctx, client.database.ValueString(), readColumnsQuery(database, objectString(filters, "schema"), objectString(filters, "table")))
+	rows, err := client.selectRows(ctx, client.database.ValueString(), readColumnsQuery(database, objectString(filters, "schema"), objectString(filters, "relation")))
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func columnsItem(database string, row map[string]string) (map[string]attr.Value,
 	item := map[string]attr.Value{
 		"database": types.StringValue(database),
 		"schema":   types.StringValue(row["schema_name"]),
-		"table":    types.StringValue(row["table_name"]),
+		"relation": types.StringValue(row["table_name"]),
 		"name":     types.StringValue(row["column_name"]),
 		"type":     discoveryText(columnsType(row)),
 		"default":  discoveryText(row["column_default"]),

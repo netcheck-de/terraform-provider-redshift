@@ -177,6 +177,7 @@ func TestImportRejectsConnectionSelectors(t *testing.T) {
 		resp := resource.ImportStateResponse{State: testState(t, r, roleModel{Name: types.StringValue("readers")})}
 		r.ImportState(context.Background(), resource.ImportStateRequest{ID: id.ValueString()}, &resp)
 		require.True(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+		assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "Unknown fields")
 		assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), field)
 	}
 
@@ -192,7 +193,7 @@ func TestImportRejectsAdministrationDatabase(t *testing.T) {
 	resp := resource.ImportStateResponse{State: emptyState(t, r)}
 	r.ImportState(context.Background(), resource.ImportStateRequest{ID: `{"database":"admin","name":"readers"}`}, &resp)
 	require.True(t, resp.Diagnostics.HasError())
-	assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "administration database")
+	assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "Unknown fields: database. The identity must contain name.")
 }
 
 // TestMinimalImportIdentity restores a warehouse-wide object without connection or administration context.

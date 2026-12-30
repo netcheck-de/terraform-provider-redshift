@@ -29,7 +29,7 @@ var grantScopePrivileges = map[string][]sqlclient.Keyword{
 // grantScopes lists the scope values in documentation order.
 var grantScopes = []string{"DATABASE", "SCHEMAS", "SCHEMA", "TABLES", "FUNCTIONS", "PROCEDURES", "LANGUAGES", "COPY JOBS", "TEMPLATES"}
 
-// grantSchemaScopes are the scopes that accept schema_name: SCHEMA requires it, the others narrow to one schema.
+// grantSchemaScopes are the scopes that accept schema: SCHEMA requires it, the others narrow to one schema.
 var grantSchemaScopes = []string{"SCHEMA", "TABLES", "FUNCTIONS", "PROCEDURES", "TEMPLATES"}
 
 // grantScopeNames lists every privilege keyword that some scope accepts, for the schema validator.
@@ -47,22 +47,28 @@ func grantScopeNames() []string {
 	return names
 }
 
-// recipient returns the configured recipient kind and name: ROLE, USER, or DATASHARE.
+// Recipient kinds of a scoped grant, as grantee_type spells them.
+const (
+	grantRole      = "ROLE"
+	grantUser      = "USER"
+	grantDatashare = "DATASHARE"
+)
+
+// grantRecipientKinds lists the grantee_type values in documentation order.
+var grantRecipientKinds = []string{grantRole, grantUser, grantDatashare}
+
+// recipient returns the validated recipient kind and name.
 func (data grantModel) recipient() (kind, name string, err error) {
-	var kinds []string
+	kind, name = data.GranteeType.ValueString(), data.Grantee.ValueString()
 
-	for _, candidate := range []struct{ kind, name string }{{"ROLE", knownString(data.Role)}, {"USER", knownString(data.User)}, {"DATASHARE", knownString(data.Datashare)}} {
-		if candidate.name != "" {
-			kind, name = candidate.kind, candidate.name
-			kinds = append(kinds, candidate.kind)
-		}
+	switch {
+	case name == "" || !slices.Contains(grantRecipientKinds, kind):
+		return "", "", fmt.Errorf("grantee must be nonempty and grantee_type must be ROLE, USER, or DATASHARE")
+	case kind == grantDatashare:
+		err = tableFolded("grantee", name)
 	}
 
-	if len(kinds) != 1 {
-		return "", "", fmt.Errorf("configure exactly one nonempty role, user, or datashare")
-	}
-
-	return kind, name, nil
+	return kind, name, err
 }
 
 // grantDatabaseTypeQuery reads whether the granted database is local or shared, which selects the connection.
@@ -72,15 +78,16 @@ func grantDatabaseTypeQuery(database string) sqlclient.Query {
 
 // grantRecipientQuery confirms that the receiving role, user, or outbound datashare exists.
 func grantRecipientQuery(data grantModel) sqlclient.Query {
-	if share := knownString(data.Datashare); share != "" {
-		return sqlclient.Select("share_name").From("svv_datashares").Where("share_type = 'OUTBOUND'").Where("share_name = :share", sqlclient.Bind("share", share))
-	}
+	name := data.Grantee.ValueString()
 
-	if user := knownString(data.User); user != "" {
-		return privilegeUserQuery(user)
+	switch data.GranteeType.ValueString() {
+	case grantDatashare:
+		return sqlclient.Select("share_name").From("svv_datashares").Where("share_type = 'OUTBOUND'").Where("share_name = :share", sqlclient.Bind("share", name))
+	case grantUser:
+		return privilegeUserQuery(name)
+	default:
+		return sqlclient.Select("role_name").From("svv_roles").Where("role_name = :role", sqlclient.Bind("role", name))
 	}
-
-	return sqlclient.Select("role_name").From("svv_roles").Where("role_name = :role", sqlclient.Bind("role", data.Role.ValueString()))
 }
 
 // readGrantStatement lists the recipient's grants. A datashare's schema grants are only visible on the schema itself.
@@ -88,19 +95,20 @@ func grantRecipientQuery(data grantModel) sqlclient.Query {
 // reports whether each privilege carries the grant option.
 // https://docs.aws.amazon.com/redshift/latest/dg/r_SHOW_GRANTS.html
 func readGrantStatement(data grantModel) string {
-	if knownString(data.Datashare) != "" {
-		return sqlclient.Stmt("SHOW GRANTS ON SCHEMA").Ident(data.Schema.ValueString()).String()
-	}
+	name := data.Grantee.ValueString()
 
-	if user := knownString(data.User); user != "" {
+	switch data.GranteeType.ValueString() {
+	case grantDatashare:
+		return sqlclient.Stmt("SHOW GRANTS ON SCHEMA").Ident(data.Schema.ValueString()).String()
+	case grantUser:
 		if schema := knownString(data.Schema); schema != "" {
-			return sqlclient.Stmt("SHOW GRANTS ON SCHEMA").Qualified(data.Database.ValueString(), schema).KwIdent("FOR", user).String()
+			return sqlclient.Stmt("SHOW GRANTS ON SCHEMA").Qualified(data.Database.ValueString(), schema).KwIdent("FOR", name).String()
 		}
 
-		return sqlclient.Stmt("SHOW GRANTS ON DATABASE").Ident(data.Database.ValueString()).KwIdent("FOR", user).String()
+		return sqlclient.Stmt("SHOW GRANTS ON DATABASE").Ident(data.Database.ValueString()).KwIdent("FOR", name).String()
+	default:
+		return sqlclient.Stmt("SHOW GRANTS FOR ROLE").Ident(name).KwIdent("FROM DATABASE", data.Database.ValueString()).String()
 	}
-
-	return sqlclient.Stmt("SHOW GRANTS FOR ROLE").Ident(data.Role.ValueString()).KwIdent("FROM DATABASE", data.Database.ValueString()).String()
 }
 
 // grantRowMatches reports whether a SHOW GRANTS row belongs to the tuple. SHOW GRANTS ON DATABASE lists every
@@ -118,7 +126,7 @@ func (data grantModel) grantRowMatches(row sqlclient.Row, identity string) bool 
 	matchingScope := row["privilege_scope"] == scope || (routine(scope) && routine(row["privilege_scope"]))
 
 	matchingObject := row["object_type"] == "" || row["object_type"] == objectType
-	if knownString(data.User) != "" {
+	if data.GranteeType.ValueString() == grantUser {
 		matchingObject = matchingObject && strings.EqualFold(row["identity_type"], "user")
 	}
 
@@ -129,18 +137,20 @@ func (data grantModel) grantRowMatches(row sqlclient.Row, identity string) bool 
 // so their schema is unqualified; role and user grants name the database because shared databases run from admin.
 func (data grantModel) spec() (grantSpec, error) {
 	database, schemaName, scope := data.Database.ValueString(), knownString(data.Schema), data.Scope.ValueString()
-	if share := knownString(data.Datashare); share != "" {
+	grantee := data.Grantee.ValueString()
+
+	if data.GranteeType.ValueString() == grantDatashare {
 		object := sqlclient.Fragment().KwIdent("ON SCHEMA", schemaName)
 		if scope == "TABLES" {
 			object = sqlclient.Fragment().KwIdent("FOR TABLES IN SCHEMA", schemaName)
 		}
 
-		return grantSpec{object: object, grantee: sqlclient.Fragment().KwIdent("DATASHARE", share)}, nil
+		return grantSpec{object: object, grantee: sqlclient.Fragment().KwIdent("DATASHARE", grantee)}, nil
 	}
 
-	spec := grantSpec{grantee: sqlclient.Fragment().KwIdent("ROLE", data.Role.ValueString())}
-	if user := knownString(data.User); user != "" {
-		spec.grantee = sqlclient.Ident(user)
+	spec := grantSpec{grantee: sqlclient.Fragment().KwIdent("ROLE", grantee)}
+	if data.GranteeType.ValueString() == grantUser {
+		spec.grantee = sqlclient.Ident(grantee)
 	}
 
 	switch {
@@ -167,7 +177,7 @@ func (data grantModel) spec() (grantSpec, error) {
 
 // allowed returns the privileges the tuple's scope and recipient accept; a datashare takes one fixed privilege.
 func (data grantModel) allowed() []sqlclient.Keyword {
-	if knownString(data.Datashare) != "" {
+	if data.GranteeType.ValueString() == grantDatashare {
 		if data.Scope.ValueString() == "TABLES" {
 			return []sqlclient.Keyword{"SELECT"}
 		}

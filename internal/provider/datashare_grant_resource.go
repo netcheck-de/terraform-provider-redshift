@@ -349,13 +349,16 @@ func (r *datashareGrantResource) ImportState(ctx context.Context, req resource.I
 		data.ViaDataCatalog = types.BoolValue(true)
 	}
 
-	_, field, _, err := data.consumer()
+	_, field, consumer, err := data.consumer()
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid import identity", err.Error())
 		return
 	}
 
-	importIdentity(ctx, req, resp, "database", "datashare", field)
+	importFields(ctx, req, resp, importContract{
+		required: []string{"database", "datashare", field}, optional: []string{"via_data_catalog"},
+		canonical: func(fields map[string]string) { fields[field] = consumer },
+	})
 
 	if !resp.Diagnostics.HasError() {
 		// The identity omits the flag for the plain form, which the default records as false.

@@ -111,7 +111,7 @@ output "fixture" {
   description = "Owned native and external sample data for SQL checks."
   value = {
     producer_database = data.redshift_database.producer.name
-    producer_table    = "${redshift_datashare_table.source.schema}.${redshift_datashare_table.source.table}"
+    producer_table    = "${redshift_datashare_table.source.schema}.${redshift_datashare_table.source.relation}"
     datashare_arn     = redshift_datashare.producer.arn
     bucket            = module.fixture_bucket.s3_bucket_id
     glue_database     = aws_glue_catalog_database.fixture.name

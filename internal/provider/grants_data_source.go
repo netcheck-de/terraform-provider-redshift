@@ -3,12 +3,9 @@ package provider
 import (
 	"context"
 
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/path"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -23,17 +20,16 @@ func newGrantsDataSource() datasource.DataSource {
 			"Elements cover roles, users, and producer datashares; grants to groups and `PUBLIC` are left out. `FUNCTIONS` and `PROCEDURES` share one Redshift catalog scope, which is listed under the name the catalog reports. " +
 			"Superusers see every grant; other users see only the grants `SHOW GRANTS` shows them. " + discoverySharedScope,
 		filters: map[string]schema.Attribute{
-			"database": discoveryDatabaseFilter("scoped grants"),
-			"schema":   discoveryFilter("Lists the grants on this schema and the scoped grants limited to it; database-wide grants when omitted."),
-			"role":     schema.StringAttribute{Optional: true, MarkdownDescription: "Only grants to this role.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.ConflictsWith(path.MatchRoot("user"))}},
-			"user":     discoveryFilter("Only grants to this user."),
+			"database":     discoveryDatabaseFilter("scoped grants"),
+			"schema":       discoveryFilter("Lists the grants on this schema and the scoped grants limited to it; database-wide grants when omitted."),
+			"grantee":      discoveryFilter("Only grants to this role, user, or producer datashare."),
+			"grantee_type": discoveryFilter("Only grants to a `ROLE`, `USER`, or `DATASHARE`, so grantees of the same name can be told apart.", grantRecipientKinds...),
 		},
-		element: describedOutputs(collectionElement(newGrantResource, "database", "schema", "role", "user", "datashare", "scope", "privileges", "grant_option_privileges"), map[string]string{
+		element: describedOutputs(collectionElement(newGrantResource, "database", "schema", "grantee", "grantee_type", "scope", "privileges", "grant_option_privileges"), map[string]string{
 			"database":                "Database receiving the grants.",
 			"schema":                  "Schema the grants apply to; `null` for database-wide grants.",
-			"role":                    "Receiving role; `null` for other recipients.",
-			"user":                    "Receiving user; `null` for other recipients.",
-			"datashare":               "Receiving producer datashare; `null` for other recipients.",
+			"grantee":                 "Receiving role, user, or producer datashare.",
+			"grantee_type":            "`ROLE`, `USER`, or `DATASHARE`.",
 			"scope":                   "`DATABASE`, `SCHEMA`, or the object class of a scoped grant: `SCHEMAS`, `TABLES`, `FUNCTIONS`, `PROCEDURES`, `LANGUAGES`, `COPY JOBS`, or `TEMPLATES`.",
 			"privileges":              "Explicit privileges the recipient holds in this scope, with `TEMP` reported as `TEMPORARY`.",
 			"grant_option_privileges": "Subset of `privileges` the recipient holds `WITH GRANT OPTION`; only users hold grant options.",
@@ -52,7 +48,7 @@ func newGrantsDataSource() datasource.DataSource {
 				return nil, err
 			}
 
-			return grantsItems(database, schemaName, objectString(data, "role"), objectString(data, "user"), rows), nil
+			return grantsItems(database, schemaName, objectString(data, "grantee"), objectString(data, "grantee_type"), rows), nil
 		},
 	})
 }

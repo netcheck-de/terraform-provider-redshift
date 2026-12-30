@@ -8,11 +8,11 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-var _ = registerParity(parityCase{source: newColumnsDataSource, collection: true, filters: []string{"database", "schema", "table"}})
+var _ = registerParity(parityCase{source: newColumnsDataSource, collection: true, filters: []string{"database", "schema", "relation"}})
 
 // TestColumnsDataSource lists columns in position order with their types, nullability, and defaults.
 func TestColumnsDataSource(t *testing.T) {
-	items := discoveryTranscript(t, "discovery/columns", "table", newColumnsDataSource, map[string]string{"database": "analytics", "schema": "serving", "table": "orders"})
+	items := discoveryTranscript(t, "discovery/columns", "table", newColumnsDataSource, map[string]string{"database": "analytics", "schema": "serving", "relation": "orders"})
 	assert.Equal(t, []string{"id", "label"}, discoveryNames(items, "name"))
 	id, label := items[0], items[1]
 	assert.Equal(t, types.Int64Value(1), id["ordinal_position"])
@@ -28,13 +28,13 @@ func TestColumnsDataSource(t *testing.T) {
 	assert.Equal(t, types.BoolValue(true), label["nullable"])
 	assert.Equal(t, types.StringValue("'none'::character varying"), label["default"])
 	assert.Equal(t, types.StringValue("serving"), label["schema"])
-	assert.Equal(t, types.StringValue("orders"), label["table"])
+	assert.Equal(t, types.StringValue("orders"), label["relation"])
 
 	items = discoveryTranscript(t, "discovery/columns", "database", newColumnsDataSource, map[string]string{"database": "analytics"})
 	assert.Equal(t, []string{"id", "label", "payload"}, discoveryNames(items, "name"))
 	assert.True(t, items[2]["nullable"].IsNull(), "missing nullability information stays unknown")
 
-	items = discoveryTranscript(t, "discovery/columns", "quoted_table", newColumnsDataSource, map[string]string{"schema": `Odd"Schema`, "table": `it's\table`})
+	items = discoveryTranscript(t, "discovery/columns", "quoted_table", newColumnsDataSource, map[string]string{"schema": `Odd"Schema`, "relation": `it's\table`})
 	assert.Empty(t, items)
 
 	discoveryFailures(t, newColumnsDataSource, nil,

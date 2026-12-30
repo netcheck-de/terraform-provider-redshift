@@ -129,8 +129,9 @@ open work.
   lookup-only inputs use `catalogSpec.selectors`, and listing results use the data-source name. Parity registration
   covers shared fields/selectors; unpaired lookups use `standalone`, resources without lookups need exemptions.
 - `name` is an object's own name. Name a reference after what it refers to (`database`, `role`, `policy`), without a
-  `_name` suffix; use `relation` for a table or view, and `object` with `object_type` when the kind varies.
-  `TestAttributeNamesFollowReferences` enforces this.
+  `_name` suffix. Use `relation` where a view is accepted and `table` only where it is not;
+  `TestAttributeNamesFollowReferences` enforces both rules. Use `object` with `object_type`, or `grantee` with
+  `grantee_type`, when the kind varies.
 - An argument accepts what typically feeds it, unchanged: the matching output of another resource, and the ARN the AWS
   provider reports. `composition_test.go` covers these connections.
 - The same argument has the same type everywhere: a Boolean for on/off settings, a list for argument types.
@@ -146,7 +147,11 @@ open work.
 - Schema validators check local constraints; shared domain checks validate relationships as their inputs become known.
 - Long-running operations use `operationTimeoutsBlock`, `timeouts.Value`, and `boundOperation`; exclude timeouts from
   lookups and replacement/alter comparisons.
-- IDs are provider-relative JSON tuples containing only object-identifying fields.
+- IDs are provider-relative JSON tuples containing only object-identifying fields. Import with `importIdentity`, or with
+  `importFields` for optional or converted fields: both reject unknown fields, which could otherwise widen the object, and
+  record the ID that Create records.
+- An update that changes no managed value, such as a respelled keyword, changes nothing in the warehouse.
+- Lists and sets of strings reject null elements with `NoNullValues`; `TestCollectionsRejectNullElements` enforces this.
 
 ### SQL and golden files
 

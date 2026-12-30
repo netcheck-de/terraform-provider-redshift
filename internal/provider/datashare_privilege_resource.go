@@ -21,7 +21,7 @@ func newDatasharePrivilegeResource() resource.Resource {
 	attributes["grantee_type"] = privilegeString("`USER`, `ROLE`, `GROUP`, or `PUBLIC`.", false, "USER", "ROLE", "GROUP", "PUBLIC")
 	attributes["privileges"] = schema.SetAttribute{
 		Required: true, ElementType: types.StringType,
-		Validators:          []validator.Set{setvalidator.ValueStringsAre(stringvalidator.OneOf(privilegeNames(datasharePrivileges)...))},
+		Validators:          []validator.Set{setvalidator.NoNullValues(), setvalidator.ValueStringsAre(stringvalidator.OneOf(privilegeNames(datasharePrivileges)...))},
 		MarkdownDescription: "Exact explicit datashare permissions: `ALTER` adds or removes objects and sets `PUBLICACCESSIBLE`; `SHARE` grants consumers usage. Updated in place; an empty set revokes the owned permissions.",
 	}
 

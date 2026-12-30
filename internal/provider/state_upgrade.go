@@ -101,6 +101,30 @@ func convertState(raw *tfprotov6.RawState, target tftypes.Type, names map[string
 // convertStateID renames the keys of the recorded ID. Before version 0.5, IDs also named the warehouse and the
 // administration database; the latter is dropped unless the resource itself records its database under that name.
 func convertStateID(attributes map[string]json.RawMessage, names map[string]string) error {
+	return updateStateID(attributes, func(fields map[string]string) {
+		for _, field := range warehouseIdentityFields {
+			if _, present := fields[field]; !present {
+				continue
+			}
+
+			delete(fields, field)
+
+			if _, owned := attributes["database"]; !owned {
+				delete(fields, "database")
+			}
+		}
+
+		for before, after := range names {
+			if value, present := fields[before]; present {
+				fields[after] = value
+				delete(fields, before)
+			}
+		}
+	})
+}
+
+// updateStateID changes the fields of the recorded ID, if there is one.
+func updateStateID(attributes map[string]json.RawMessage, change func(fields map[string]string)) error {
 	var id *string
 	if recorded, present := attributes["id"]; present {
 		if err := json.Unmarshal(recorded, &id); err != nil {
@@ -117,24 +141,7 @@ func convertStateID(attributes map[string]json.RawMessage, names map[string]stri
 		return fmt.Errorf("decode the recorded ID %q: %w", *id, err)
 	}
 
-	for _, field := range warehouseIdentityFields {
-		if _, present := fields[field]; !present {
-			continue
-		}
-
-		delete(fields, field)
-
-		if _, owned := attributes["database"]; !owned {
-			delete(fields, "database")
-		}
-	}
-
-	for before, after := range names {
-		if value, present := fields[before]; present {
-			fields[after] = value
-			delete(fields, before)
-		}
-	}
+	change(fields)
 
 	encoded, err := json.Marshal(identity(fields).ValueString())
 	attributes["id"] = encoded

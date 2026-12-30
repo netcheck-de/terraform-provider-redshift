@@ -6,6 +6,6 @@ SELECT schema_name FROM svv_all_schemas WHERE database_name = :database AND sche
 
 SHOW GRANTS ON SCHEMA "Odd""Schema";
 
-GRANT SELECT FOR TABLES IN SCHEMA "Odd""Schema" TO DATASHARE "Odd""Share";
+GRANT SELECT FOR TABLES IN SCHEMA "Odd""Schema" TO DATASHARE "odd""share";
 
-REVOKE SELECT FOR TABLES IN SCHEMA "Odd""Schema" FROM DATASHARE "Odd""Share";
+REVOKE SELECT FOR TABLES IN SCHEMA "Odd""Schema" FROM DATASHARE "odd""share";

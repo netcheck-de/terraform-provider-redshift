@@ -34,7 +34,7 @@ func newObjectGrantResource() resource.Resource {
 	attributes["privileges"] = grantPrivilegesAttribute("Exact explicit privilege set; updated in place. An empty set revokes owned privileges. `DATABASE`: `CREATE`, `USAGE`, `TEMPORARY`, `ALTER`. `SCHEMA`: `CREATE`, `USAGE`, `ALTER`, `DROP`. `TABLE`: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `REFERENCES`, `ALTER`, `TRUNCATE`. `FUNCTION`, `PROCEDURE`, `MODEL`, `ALL FUNCTIONS`, and `ALL PROCEDURES`: `EXECUTE`. `TEMPLATE`: `USAGE`, `ALTER`, `DROP`. `ALL TABLES`: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `REFERENCES`. A snapshot reports only the privileges every current object holds.")
 
 	return &privilegeResource{
-		name: "object_grant", upgrade: objectGrantUpgradeArguments, canonical: objectGrantCanonical, attributes: attributes, grantOptions: true, prepare: objectGrantTarget, partialAllowed: objectGrantConfigAllowed,
+		name: "object_grant", upgrade: objectGrantUpgrade, canonical: objectGrantCanonical, attributes: attributes, grantOptions: true, prepare: objectGrantTarget, partialAllowed: objectGrantConfigAllowed,
 		fields: []string{"database", "database_type", "schema", "object", "object_type", "arguments", "grantee", "grantee_type"},
 		folded: []string{"database", "schema", "object"},
 	}

@@ -9,11 +9,11 @@ import (
 // datashareTableObject renders the qualified relation. Empty parts are rejected because Qualified omits an empty
 // schema, which would resolve the table through the search path instead.
 func datashareTableObject(data datashareTableModel) (sqlclient.Statement, error) {
-	if data.Schema.ValueString() == "" || data.Table.ValueString() == "" {
-		return sqlclient.Statement{}, fmt.Errorf("datashare table requires a nonempty schema and table")
+	if data.Schema.ValueString() == "" || data.Relation.ValueString() == "" {
+		return sqlclient.Statement{}, fmt.Errorf("datashare table requires a nonempty schema and relation")
 	}
 
-	return sqlclient.Fragment().Qualified(data.Schema.ValueString(), data.Table.ValueString()), nil
+	return sqlclient.Fragment().Qualified(data.Schema.ValueString(), data.Relation.ValueString()), nil
 }
 
 // createDatashareTableStatement adds one existing table or view to the share.
@@ -42,6 +42,6 @@ func readDatashareTableQuery(data datashareTableModel) sqlclient.Query {
 		From("svv_datashare_objects").
 		Where("share_type = 'OUTBOUND'").
 		Where("share_name = :share", sqlclient.Bind("share", data.Datashare.ValueString())).
-		Where("object_name = :object", sqlclient.Bind("object", data.Schema.ValueString()+"."+data.Table.ValueString())).
+		Where("object_name = :object", sqlclient.Bind("object", data.Schema.ValueString()+"."+data.Relation.ValueString())).
 		Where(datashareRelationTypes)
 }

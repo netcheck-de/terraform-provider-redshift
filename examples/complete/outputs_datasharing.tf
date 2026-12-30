@@ -5,7 +5,7 @@ output "datasharing" {
     producer_share_id         = data.redshift_datashare.producer.datashare_id
     producer_namespace        = data.redshift_datashare.producer.producer_namespace
     producer_schemas          = { for item in data.redshift_datashare_schemas.producer.datashare_schemas : item.schema => item.include_new }
-    producer_tables           = [for item in data.redshift_datashare_tables.producer.datashare_tables : "${item.schema}.${item.table}"]
+    producer_tables           = [for item in data.redshift_datashare_tables.producer.datashare_tables : "${item.schema}.${item.relation}"]
     membership_coverage       = { for item in data.redshift_datashare_memberships.producer.datashare_memberships : "${item.schema}/${item.object_type}" => item.all }
     consumers                 = [for grant in data.redshift_datashare_grants.producer.datashare_grants : coalesce(grant.consumer_namespace, grant.consumer_account)]
     bulk_membership           = { for kind, membership in data.redshift_datashare_membership.bulk : kind => membership.all }

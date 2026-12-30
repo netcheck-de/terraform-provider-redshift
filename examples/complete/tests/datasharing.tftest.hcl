@@ -198,7 +198,7 @@ run "datasharing_apply" {
       data.redshift_datashare_tables.producer.id == "producer-tables-identity" &&
       data.redshift_datashare_tables.producer.datashare == redshift_datashare.producer.name &&
       data.redshift_datashare_tables.producer.schema == null &&
-      output.datasharing.producer_tables == [for item in data.redshift_datashare_tables.producer.datashare_tables : "${item.schema}.${item.table}"] &&
+      output.datasharing.producer_tables == [for item in data.redshift_datashare_tables.producer.datashare_tables : "${item.schema}.${item.relation}"] &&
       data.redshift_datashare_memberships.producer.id == "producer-memberships-identity" &&
       data.redshift_datashare_memberships.producer.datashare == redshift_datashare.producer.name &&
       length(output.datasharing.membership_coverage) == length(data.redshift_datashare_memberships.producer.datashare_memberships) &&

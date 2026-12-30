@@ -133,10 +133,10 @@ run "grants_apply" {
 
   assert {
     condition = (
-      redshift_grant.loader_schema_tables.user == redshift_user.loader.name && redshift_grant.loader_schema_tables.role == null &&
+      redshift_grant.loader_schema_tables.grantee == redshift_user.loader.name && redshift_grant.loader_schema_tables.grantee_type == "USER" &&
       redshift_grant.loader_schema_tables.grant_option_privileges == toset(["SELECT"]) &&
       redshift_grant.operator_languages.scope == "LANGUAGES" && redshift_grant.operator_languages.schema == null &&
-      redshift_grant.loader_copy_jobs.scope == "COPY JOBS" && redshift_grant.loader_copy_jobs.user == redshift_user.loader.name &&
+      redshift_grant.loader_copy_jobs.scope == "COPY JOBS" && redshift_grant.loader_copy_jobs.grantee == redshift_user.loader.name &&
       redshift_grant.reader_templates.scope == "TEMPLATES" && redshift_grant.reader_templates.schema == redshift_schema.local.name
     )
     error_message = "User recipients with grant options and the LANGUAGES, COPY JOBS, and TEMPLATES scopes must be wired."
@@ -169,7 +169,7 @@ run "grants_apply" {
   assert {
     condition = (
       data.redshift_grants.local_schema.database == redshift_schema.local.database &&
-      data.redshift_grants.local_schema.schema == redshift_schema.local.name && data.redshift_grants.local_schema.role == null &&
+      data.redshift_grants.local_schema.schema == redshift_schema.local.name && data.redshift_grants.local_schema.grantee == null &&
       data.redshift_system_grants.operators.role == redshift_role.operators.name &&
       data.redshift_assumerole_grants.operators.grantee == redshift_role.operators.name && data.redshift_assumerole_grants.operators.iam_role_arn == null &&
       data.redshift_default_privileges.loader.owner == redshift_user.loader.name && data.redshift_default_privileges.loader.schema == null &&

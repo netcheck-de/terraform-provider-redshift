@@ -83,7 +83,7 @@ func (r *datashareMembershipResource) ValidateConfig(ctx context.Context, req re
 	}
 
 	if !data.ObjectType.IsUnknown() && data.ObjectType.ValueString() != "TABLES" && data.ObjectType.ValueString() != "FUNCTIONS" {
-		resp.Diagnostics.AddError("Invalid exclusive datashare membership", "kind must be TABLES or FUNCTIONS")
+		resp.Diagnostics.AddError("Invalid exclusive datashare membership", "object_type must be TABLES or FUNCTIONS")
 	}
 
 	if !data.All.IsUnknown() && !data.All.ValueBool() {
@@ -317,12 +317,19 @@ func (r *datashareMembershipResource) Read(ctx context.Context, req resource.Rea
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-// Update repairs incomplete coverage without replacing the exclusive ownership tuple.
+// Update repairs incomplete coverage without replacing the exclusive ownership tuple. With complete coverage, a plan
+// only respells object_type, which runs no SQL.
 func (r *datashareMembershipResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var data datashareMembershipModel
+	var data, prior datashareMembershipModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
 
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if prior.All.ValueBool() {
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 		return
 	}
 

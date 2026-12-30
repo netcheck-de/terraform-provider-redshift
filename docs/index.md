@@ -443,7 +443,7 @@ declare it with `redshift_function` or grant it as a `FUNCTION`; grant `EXECUTE`
 | The share and its public accessibility                                         | `redshift_datashare`                                    |
 | Schema and table members                                                       | `redshift_datashare_schema`, `redshift_datashare_table` |
 | Exclusive ownership of all current tables/views or SQL functions in one schema | `redshift_datashare_membership`                         |
-| Schema `USAGE` and schema-scoped `TABLES` `SELECT` granted to the share        | `redshift_grant` (`datashare`)                          |
+| Schema `USAGE` and schema-scoped `TABLES` `SELECT` granted to the share        | `redshift_grant` (`grantee_type = "DATASHARE"`)         |
 | Consumer `USAGE` for an AWS account or namespace                               | `redshift_datashare_grant`                              |
 | `ALTER` and `SHARE` for a user, role, group, or `PUBLIC`                       | `redshift_datashare_privilege`                          |
 

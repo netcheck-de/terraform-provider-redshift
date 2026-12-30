@@ -24,7 +24,7 @@ func datashareMembershipKind(data datashareMembershipModel) (sqlclient.Keyword, 
 	}
 
 	if data.ObjectType.ValueString() != "TABLES" && data.ObjectType.ValueString() != "FUNCTIONS" {
-		return "", fmt.Errorf("kind must be TABLES or FUNCTIONS")
+		return "", fmt.Errorf("object_type must be TABLES or FUNCTIONS")
 	}
 
 	return sqlclient.OneOf(data.ObjectType.ValueString(), "TABLES", "FUNCTIONS")

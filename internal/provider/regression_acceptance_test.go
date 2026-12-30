@@ -305,7 +305,7 @@ resource "redshift_datashare_table" "source" {
   database = redshift_datashare_schema.source.database
   datashare = redshift_datashare_schema.source.datashare
   schema = redshift_datashare_schema.source.schema
-  table = %q
+  relation = %q
 }
 resource "redshift_datashare_grant" "source" {
   provider = redshiftproducer

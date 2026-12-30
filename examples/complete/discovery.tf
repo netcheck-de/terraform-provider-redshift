@@ -76,7 +76,7 @@ data "redshift_columns" "fixture" {
   provider = redshift.producer
   database = redshift_database.producer.name
   schema   = data.redshift_schema.source.name
-  table    = local.fixture_table_name
+  relation = local.fixture_table_name
 
   depends_on = [aws_redshiftdata_statement.source_table]
 

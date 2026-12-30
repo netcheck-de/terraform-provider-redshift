@@ -166,7 +166,7 @@ run "private_same_account_defaults" {
       redshift_database.shared.datashare_arn == redshift_datashare.producer.arn && redshift_database.shared.with_permissions &&
       redshift_database.shared.timeouts.create == "15m" &&
       !redshift_datashare.producer.publicly_accessible && redshift_datashare_schema.source.include_new &&
-      redshift_datashare_table.source.schema == "public" && redshift_datashare_table.source.table == "fixture"
+      redshift_datashare_table.source.schema == "public" && redshift_datashare_table.source.relation == "fixture"
     )
     error_message = "Same-account sharing must grant only the consumer namespace and derive the share ARN from the provisioned producer namespace."
   }
@@ -180,7 +180,7 @@ run "private_same_account_defaults" {
       toset(keys(redshift_grant.shared_read)) == toset(["DATABASE", "SCHEMAS", "TABLES"]) &&
       redshift_grant.shared_read["DATABASE"].privileges == toset(["USAGE"]) &&
       redshift_grant.shared_read["SCHEMAS"].privileges == toset(["USAGE"]) && redshift_grant.shared_read["TABLES"].privileges == toset(["SELECT"]) &&
-      alltrue([for scope, grant in redshift_grant.shared_read : grant.database == redshift_database.shared.name && grant.role == redshift_role.readers.name && grant.scope == scope])
+      alltrue([for scope, grant in redshift_grant.shared_read : grant.database == redshift_database.shared.name && grant.grantee == redshift_role.readers.name && grant.scope == scope])
     )
     error_message = "Ordinary reader/operator roles must wire users, groups, and least-privilege shared-database access without SSO."
   }
@@ -190,8 +190,8 @@ run "private_same_account_defaults" {
       redshift_user.loader.create_database && !redshift_user.loader.superuser && redshift_user.loader.password_wo_version == 1 &&
       redshift_system_grant.operators.privileges == toset(["CREATE ROLE"]) &&
       redshift_grant.local_schema_tables.scope == "TABLES" && redshift_grant.local_schema_tables.schema == redshift_schema.local.name &&
-      redshift_grant.local_schema_functions.scope == "FUNCTIONS" && redshift_grant.local_schema_functions.role == redshift_role.readers.name &&
-      redshift_grant.local_schema_procedures.scope == "PROCEDURES" && redshift_grant.local_schema_procedures.role == redshift_role.operators.name &&
+      redshift_grant.local_schema_functions.scope == "FUNCTIONS" && redshift_grant.local_schema_functions.grantee == redshift_role.readers.name &&
+      redshift_grant.local_schema_procedures.scope == "PROCEDURES" && redshift_grant.local_schema_procedures.grantee == redshift_role.operators.name &&
       redshift_object_grant.loader_events.object_type == "TABLE" && redshift_object_grant.loader_events.object == local.local_table_name &&
       redshift_object_grant.loader_events.grantee_type == "USER" && redshift_object_grant.loader_events.grantee == redshift_user.loader.name &&
       redshift_object_grant.operators_database.object_type == "DATABASE" && redshift_object_grant.operators_database.grantee_type == "ROLE" &&
@@ -213,7 +213,7 @@ run "private_same_account_defaults" {
       strcontains(aws_redshiftdata_statement.local_view.sql, "public.${local.local_table_name}") &&
       redshift_external_schema.glue.region == var.region && redshift_external_schema.glue.refresh_revision == "1" &&
       toset(keys(redshift_grant.share_schema)) == toset(["SCHEMA", "TABLES"]) &&
-      alltrue([for scope, grant in redshift_grant.share_schema : grant.datashare == redshift_datashare.grants.name && grant.role == null]) &&
+      alltrue([for scope, grant in redshift_grant.share_schema : grant.grantee == redshift_datashare.grants.name && grant.grantee_type == "DATASHARE"]) &&
       redshift_grant.share_schema["TABLES"].privileges == toset(["SELECT"])
     )
     error_message = "Every comment target type, the external schema revision, and datashare-recipient grants must be wired."

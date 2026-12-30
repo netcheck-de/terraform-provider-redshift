@@ -209,12 +209,12 @@ func (r *tableResource) Schema(ctx context.Context, _ resource.SchemaRequest, re
 		}, tableReplacementDescription, tableReplacementDescription)
 	}
 	names := func(description string) schema.ListAttribute {
-		return schema.ListAttribute{Required: true, ElementType: types.StringType, MarkdownDescription: description, Validators: []validator.List{listvalidator.SizeAtLeast(1)}}
+		return schema.ListAttribute{Required: true, ElementType: types.StringType, MarkdownDescription: description, Validators: []validator.List{listvalidator.SizeAtLeast(1), listvalidator.NoNullValues()}}
 	}
 	// The framework validates the attributes of an absent single block as if it were present, so attributes a
 	// single block needs are optional and the block requires them once configured.
 	optionalNames := func(description string) schema.ListAttribute {
-		return schema.ListAttribute{Optional: true, ElementType: types.StringType, MarkdownDescription: description, Validators: []validator.List{listvalidator.SizeAtLeast(1)}}
+		return schema.ListAttribute{Optional: true, ElementType: types.StringType, MarkdownDescription: description, Validators: []validator.List{listvalidator.SizeAtLeast(1), listvalidator.NoNullValues()}}
 	}
 	requires := func(names ...string) []validator.Object {
 		expressions := make([]path.Expression, len(names))
@@ -396,7 +396,7 @@ func (r *tableResource) Schema(ctx context.Context, _ resource.SchemaRequest, re
 					"columns": schema.ListAttribute{
 						Optional: true, ElementType: types.StringType,
 						MarkdownDescription: "Sort key columns in order, at most 400 for a compound and 8 for an interleaved key, of the types `distribution.key` allows; omit them for `AUTO` and `NONE`.",
-						Validators:          []validator.List{listvalidator.SizeAtLeast(1)},
+						Validators:          []validator.List{listvalidator.SizeAtLeast(1), listvalidator.NoNullValues()},
 					},
 				},
 			},

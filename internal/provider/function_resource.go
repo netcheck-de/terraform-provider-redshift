@@ -451,13 +451,13 @@ func (r *functionResource) Delete(ctx context.Context, req resource.DeleteReques
 
 // ImportState restores the overload from its JSON identity, whose arguments key selects the input types.
 func (r *functionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	importIdentity(ctx, req, resp, "database", "schema", "name")
+	fields := importFields(ctx, req, resp, routineImport)
 
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	arguments, signature, err := routineImportArguments(req.ID)
+	arguments, signature, err := routineImportArguments(fields)
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid import identity", err.Error())
 		return

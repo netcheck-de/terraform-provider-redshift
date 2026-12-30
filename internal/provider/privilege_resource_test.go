@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -167,6 +168,16 @@ func exercisePrivilege(t *testing.T, factory func() resource.Resource, fields ma
 	assert.Equal(t, "redshift_"+r.name, metadata.TypeName)
 
 	data := privilegeObject(t, r, fields, privileges[0])
+	exercise := func(t *testing.T, r *privilegeResource, operation string) (tfsdk.State, diag.Diagnostics) {
+		t.Helper()
+
+		if operation == "update" {
+			return applyOperation(t, r, operation, privilegeObject(t, r, fields, privileges[1]), data, nil)
+		}
+
+		return invokeWithState(t, r, operation, data)
+	}
+
 	for _, operation := range []string{"create", "read", "update", "delete"} {
 		t.Run(operation, func(t *testing.T) {
 			queries := 0
@@ -184,7 +195,7 @@ func exercisePrivilege(t *testing.T, factory func() resource.Resource, fields ma
 				r := factory().(*privilegeResource)
 				r.resourceClient = testResourceClient(client)
 
-				state, diagnostics := invokeWithState(t, r, operation, data)
+				state, diagnostics := exercise(t, r, operation)
 				if failAt == 0 {
 					require.False(t, diagnostics.HasError(), "%v", diagnostics)
 
@@ -205,7 +216,7 @@ func exercisePrivilege(t *testing.T, factory func() resource.Resource, fields ma
 
 			r := factory().(*privilegeResource)
 			r.resourceClient = testResourceClient(&privilegeCatalog{missing: true})
-			state, diagnostics := invokeWithState(t, r, operation, data)
+			state, diagnostics := exercise(t, r, operation)
 			assert.Equal(t, operation == "create" || operation == "update", diagnostics.HasError(), "%v", diagnostics)
 
 			if operation == "read" {

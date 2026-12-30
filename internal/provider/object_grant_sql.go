@@ -44,14 +44,15 @@ func objectGrantTableQuery(database, schema, name string) sqlclient.Query {
 
 // objectGrantRoutineQuery confirms that one function or procedure overload exists. The catalog lists argument types
 // without length or precision, as objectGrantSignature renders them, but in lowercase, as routineCatalogArguments
-// binds them.
+// binds them. The kind is part of the check, so a function never stands in for a procedure of the same signature.
 // https://docs.aws.amazon.com/redshift/latest/dg/r_SVV_REDSHIFT_FUNCTIONS.html
-func objectGrantRoutineQuery(database, schema, name, arguments string) sqlclient.Query {
+func objectGrantRoutineQuery(database, schema, name, arguments string, procedure bool) sqlclient.Query {
 	return sqlclient.Select("function_name").From("svv_redshift_functions").
 		Where("database_name = :database", sqlclient.Bind("database", database)).
 		Where("schema_name = :schema", sqlclient.Bind("schema", schema)).
 		Where("function_name = :name", sqlclient.Bind("name", name)).
-		WhereEither(arguments != "", "argument_type = :arguments", "NVL(argument_type, '') = ''", sqlclient.Bind("arguments", arguments))
+		WhereEither(arguments != "", "argument_type = :arguments", "NVL(argument_type, '') = ''", sqlclient.Bind("arguments", arguments)).
+		Where(objectGrantRoutineKind("", procedure))
 }
 
 // objectGrantMembersQuery confirms that a snapshot has objects to cover: an empty schema cannot hold a privilege
@@ -200,8 +201,12 @@ func objectGrantArgumentsChanged(_ context.Context, req planmodifier.ListRequest
 // objectGrantCanonical records one ID per grant: the argument types as the signature that identifies the overload, and
 // a database type only for shared databases.
 func objectGrantCanonical(fields map[string]string) {
-	if signature, err := objectGrantSignature(objectGrantArgumentTypes(fields["arguments"])); err == nil && signature != "" {
+	if signature, err := objectGrantSignature(objectGrantArgumentTypes(fields["arguments"])); err == nil {
 		fields["arguments"] = string(signature)
+	}
+
+	if fields["arguments"] == "" {
+		delete(fields, "arguments") // Like the configuration, the ID omits the arguments of a routine without any.
 	}
 
 	if fields["database_type"] == databaseTypeLocal {
@@ -237,8 +242,17 @@ func objectGrantArgumentTypes(arguments string) []string {
 	return append(names, strings.TrimSpace(arguments[start:]))
 }
 
-// objectGrantUpgradeArguments turns the comma-separated arguments of version 0 state into a list.
-func objectGrantUpgradeArguments(attributes map[string]json.RawMessage) error {
+// objectGrantUpgrade turns the comma-separated arguments of version 0 state into a list and spells the database type of
+// its ID as Create does now.
+func objectGrantUpgrade(attributes map[string]json.RawMessage) error {
+	if err := updateStateID(attributes, func(fields map[string]string) {
+		if databaseType, present := fields["database_type"]; present {
+			fields["database_type"] = strings.ToUpper(databaseType)
+		}
+	}); err != nil {
+		return err
+	}
+
 	var arguments *string
 	if recorded, present := attributes["arguments"]; present {
 		if err := json.Unmarshal(recorded, &arguments); err != nil {
@@ -318,7 +332,7 @@ func objectGrantTarget(data types.Object) (privilegeTarget, error) {
 		queries = append(queries, privilegeSchemaQuery(database, schemaName), objectGrantTableQuery(database, schemaName, name))
 		object, showGrants = sqlclient.Kw("ON TABLE").Qualified(database, schemaName, name), true
 	case "FUNCTION", "PROCEDURE":
-		queries = append(queries, privilegeSchemaQuery(database, schemaName), objectGrantRoutineQuery(database, schemaName, name, routineCatalogArguments(signature)))
+		queries = append(queries, privilegeSchemaQuery(database, schemaName), objectGrantRoutineQuery(database, schemaName, name, routineCatalogArguments(signature), kind == "PROCEDURE"))
 
 		keyword, err := sqlclient.OneOf(kind, "FUNCTION", "PROCEDURE")
 		if err != nil {

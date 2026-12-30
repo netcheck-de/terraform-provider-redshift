@@ -49,7 +49,7 @@ resource "redshift_datashare_table" "source" {
   database  = redshift_datashare_schema.source.database
   datashare = redshift_datashare_schema.source.datashare
   schema    = redshift_datashare_schema.source.schema
-  table     = local.fixture_table_name
+  relation  = local.fixture_table_name
 
   depends_on = [aws_redshiftdata_statement.source_seed]
 }
@@ -59,7 +59,7 @@ data "redshift_datashare_table" "source" {
   database  = redshift_datashare_table.source.database
   datashare = redshift_datashare_table.source.datashare
   schema    = redshift_datashare_table.source.schema
-  table     = redshift_datashare_table.source.table
+  relation  = redshift_datashare_table.source.relation
 
   lifecycle {
     postcondition {
@@ -275,22 +275,24 @@ resource "redshift_grant" "share_schema" {
     SCHEMA = ["USAGE"]
     TABLES = ["SELECT"]
   }
-  provider   = redshift.producer
-  database   = redshift_datashare.grants.database
-  schema     = data.redshift_schema.source.name
-  datashare  = redshift_datashare.grants.name
-  scope      = each.key
-  privileges = each.value
+  provider     = redshift.producer
+  database     = redshift_datashare.grants.database
+  schema       = data.redshift_schema.source.name
+  grantee      = redshift_datashare.grants.name
+  grantee_type = "DATASHARE"
+  scope        = each.key
+  privileges   = each.value
 
   depends_on = [aws_redshiftdata_statement.source_table]
 }
 
 data "redshift_grant" "share_schema" {
-  provider  = redshift.producer
-  database  = redshift_grant.share_schema["TABLES"].database
-  schema    = redshift_grant.share_schema["TABLES"].schema
-  datashare = redshift_grant.share_schema["TABLES"].datashare
-  scope     = redshift_grant.share_schema["TABLES"].scope
+  provider     = redshift.producer
+  database     = redshift_grant.share_schema["TABLES"].database
+  schema       = redshift_grant.share_schema["TABLES"].schema
+  grantee      = redshift_grant.share_schema["TABLES"].grantee
+  grantee_type = redshift_grant.share_schema["TABLES"].grantee_type
+  scope        = redshift_grant.share_schema["TABLES"].scope
 
   lifecycle {
     postcondition {
@@ -301,11 +303,12 @@ data "redshift_grant" "share_schema" {
 }
 
 data "redshift_grant" "share_schema_usage" {
-  provider  = redshift.producer
-  database  = redshift_grant.share_schema["SCHEMA"].database
-  schema    = redshift_grant.share_schema["SCHEMA"].schema
-  datashare = redshift_grant.share_schema["SCHEMA"].datashare
-  scope     = redshift_grant.share_schema["SCHEMA"].scope
+  provider     = redshift.producer
+  database     = redshift_grant.share_schema["SCHEMA"].database
+  schema       = redshift_grant.share_schema["SCHEMA"].schema
+  grantee      = redshift_grant.share_schema["SCHEMA"].grantee
+  grantee_type = redshift_grant.share_schema["SCHEMA"].grantee_type
+  scope        = redshift_grant.share_schema["SCHEMA"].scope
 
   lifecycle {
     postcondition {

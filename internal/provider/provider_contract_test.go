@@ -124,7 +124,7 @@ resource "redshift_datashare_table" "table" {
   database  = redshift_datashare_schema.serving.database
   datashare = redshift_datashare_schema.serving.datashare
   schema    = redshift_datashare_schema.serving.schema
-  table     = "table"
+  relation     = "table"
 }
 
 resource "redshift_datashare_grant" "consumer" {
@@ -135,7 +135,8 @@ resource "redshift_datashare_grant" "consumer" {
 
 resource "redshift_grant" "read" {
   database = redshift_database.analytics.name
-  role          = redshift_role.readers.name
+  grantee = redshift_role.readers.name
+  grantee_type = "ROLE"
   scope         = "TABLES"
   privileges    = %s
 

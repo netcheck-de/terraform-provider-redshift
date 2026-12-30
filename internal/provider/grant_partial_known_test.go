@@ -50,13 +50,13 @@ func TestPrivilegePartialKnownValidation(t *testing.T) {
 // TestGrantPartialKnownValidation rejects a privilege invalid for a known scope, and defers the check while scope,
 // schema, grantee, or privileges are unknown.
 func TestGrantPartialKnownValidation(t *testing.T) {
-	data := grantModel{Database: types.StringUnknown(), Scope: types.StringValue("TABLES"), Role: types.StringValue("reader"), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("USAGE")})}
+	data := grantModel{Database: types.StringUnknown(), Scope: types.StringValue("TABLES"), Grantee: types.StringValue("reader"), GranteeType: types.StringValue("ROLE"), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("USAGE")})}
 	require.ErrorContains(t, data.validate(), "not \"USAGE\"")
 	data.Scope = types.StringUnknown()
 	require.NoError(t, data.validate())
 	data.Scope, data.Schema = types.StringValue("SCHEMA"), types.StringUnknown()
 	require.NoError(t, data.validate())
-	data.Role, data.User = types.StringNull(), types.StringUnknown()
+	data.Grantee, data.GranteeType = types.StringUnknown(), types.StringUnknown()
 	data.Privileges = types.SetUnknown(types.StringType)
 	data.GrantOptionPrivileges = types.SetValueMust(types.StringType, []attr.Value{types.StringValue("SELECT")})
 	require.NoError(t, data.validate())

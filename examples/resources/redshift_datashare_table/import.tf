@@ -4,6 +4,6 @@ import {
     database  = "warehouse"
     datashare = "analytics"
     schema    = "serving"
-    table     = "example_view"
+    relation  = "example_view"
   })
 }

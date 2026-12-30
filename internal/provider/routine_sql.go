@@ -1,7 +1,6 @@
 package provider
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -254,15 +253,20 @@ func routineRedefinitionSteps[M any](statement string, attributes ...routineDefi
 	return steps
 }
 
-// routineImportArguments reads the canonical input argument types from an import identity. The key must be
-// present, with "" for a routine without input arguments, so an omitted key cannot silently select that overload.
-func routineImportArguments(id string) ([]string, sqlclient.Keyword, error) {
-	var values map[string]string
-	if err := json.Unmarshal([]byte(id), &values); err != nil {
-		return nil, "", fmt.Errorf("expected a JSON object: %w", err)
-	}
+// routineImport describes a routine ID, which records the canonical signature.
+var routineImport = importContract{
+	required: []string{"database", "schema", "name"}, optional: []string{routineIdentityArguments},
+	canonical: func(fields map[string]string) {
+		if signature, err := routineSignature(routineSignatureTypes(fields[routineIdentityArguments])); err == nil {
+			fields[routineIdentityArguments] = string(signature)
+		}
+	},
+}
 
-	text, ok := values[routineIdentityArguments]
+// routineImportArguments reads the canonical input argument types from the fields of an import identity. The key must
+// be present, with "" for a routine without input arguments, so an omitted key cannot silently select that overload.
+func routineImportArguments(fields map[string]string) ([]string, sqlclient.Keyword, error) {
+	text, ok := fields[routineIdentityArguments]
 	if !ok {
 		return nil, "", fmt.Errorf(`missing field %s; use "" for a routine without input arguments`, routineIdentityArguments)
 	}

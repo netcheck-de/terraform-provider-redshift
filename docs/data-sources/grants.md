@@ -21,9 +21,10 @@ data "redshift_grants" "analytics" {
 
 # Grants on one schema and the scoped grants limited to it, for one role.
 data "redshift_grants" "reporting" {
-  database = "analytics"
-  schema   = "reporting"
-  role     = "analysts"
+  database     = "analytics"
+  schema       = "reporting"
+  grantee      = "analysts"
+  grantee_type = "ROLE"
 }
 
 output "analytics_grants" {
@@ -38,9 +39,9 @@ output "analytics_grants" {
 ### Optional
 
 - `database` (String) Database whose scoped grants are listed; defaults to the provider's `database`.
-- `role` (String) Only grants to this role.
+- `grantee` (String) Only grants to this role, user, or producer datashare.
+- `grantee_type` (String) Only grants to a `ROLE`, `USER`, or `DATASHARE`, so grantees of the same name can be told apart.
 - `schema` (String) Lists the grants on this schema and the scoped grants limited to it; database-wide grants when omitted.
-- `user` (String) Only grants to this user.
 
 ### Read-Only
 
@@ -53,13 +54,12 @@ output "analytics_grants" {
 Read-Only:
 
 - `database` (String) Database receiving the grants.
-- `datashare` (String) Receiving producer datashare; `null` for other recipients.
 - `grant_option_privileges` (Set of String) Subset of `privileges` the recipient holds `WITH GRANT OPTION`; only users hold grant options.
+- `grantee` (String) Receiving role, user, or producer datashare.
+- `grantee_type` (String) `ROLE`, `USER`, or `DATASHARE`.
 - `privileges` (Set of String) Explicit privileges the recipient holds in this scope, with `TEMP` reported as `TEMPORARY`.
-- `role` (String) Receiving role; `null` for other recipients.
 - `schema` (String) Schema the grants apply to; `null` for database-wide grants.
 - `scope` (String) `DATABASE`, `SCHEMA`, or the object class of a scoped grant: `SCHEMAS`, `TABLES`, `FUNCTIONS`, `PROCEDURES`, `LANGUAGES`, `COPY JOBS`, or `TEMPLATES`.
-- `user` (String) Receiving user; `null` for other recipients.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements
@@ -81,7 +81,8 @@ SHOW GRANTS ON SCHEMA ...;
 
 Without `schema`, elements are the `DATABASE` grants and the database-wide scoped grants (`SCHEMAS`, `TABLES`,
 `FUNCTIONS`, `PROCEDURES`, `LANGUAGES`, `COPY JOBS`, `TEMPLATES`). With `schema`, they are the `SCHEMA` grants and
-the scoped grants limited to that schema. `role` and `user` narrow the elements to one recipient.
+the scoped grants limited to that schema. `grantee` and `grantee_type` narrow the
+elements to one recipient.
 
 Local databases are read in their own database and shared databases from the provider database, as `redshift_grant`
 reads them; a database that does not exist lists nothing. Elements cover roles, users, and producer datashares, which

@@ -58,8 +58,8 @@ func (r *externalPartitionResource) Schema(_ context.Context, _ resource.SchemaR
 		Attributes: map[string]schema.Attribute{
 			"id":       idAttribute(),
 			"database": schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Local Redshift database holding the external schema."},
-			"schema":   schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "External schema of the table."},
-			"table":    schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Partitioned external table, for example a `redshift_external_table`."},
+			"schema":   schema.StringAttribute{Required: true, PlanModifiers: replaceExternalName(), MarkdownDescription: "External schema of the table."},
+			"table":    schema.StringAttribute{Required: true, PlanModifiers: replaceExternalName(), MarkdownDescription: "Partitioned external table, for example a `redshift_external_table`."},
 			"values": schema.MapAttribute{
 				ElementType: types.StringType, Required: true, PlanModifiers: []planmodifier.Map{mapplanmodifier.RequiresReplace()},
 				MarkdownDescription: "Partition value for every partition key of the table, keyed by partition key name, such as `{ saledate = \"2008-01\" }`. Statements list the keys in the table's partition-key order.",
@@ -301,15 +301,21 @@ func (r *externalPartitionResource) Delete(ctx context.Context, req resource.Del
 
 // ImportState restores the partition identity; the values field holds the values map encoded as a JSON string.
 func (r *externalPartitionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	importIdentity(ctx, req, resp, "database", "schema", "table")
+	fields := importFields(ctx, req, resp, importContract{
+		required: []string{"database", "schema", "table"}, optional: []string{"values"},
+		canonical: func(fields map[string]string) {
+			var values map[string]string
+			if json.Unmarshal([]byte(fields["values"]), &values) == nil {
+				fields["values"] = externalPartitionIDValues(values)
+			}
+		},
+	})
 
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	// importIdentity has already decoded the identity as a JSON object of strings.
-	var fields, values map[string]string
 
-	_ = json.Unmarshal([]byte(req.ID), &fields)
+	var values map[string]string
 
 	err := json.Unmarshal([]byte(fields["values"]), &values)
 	if err == nil {

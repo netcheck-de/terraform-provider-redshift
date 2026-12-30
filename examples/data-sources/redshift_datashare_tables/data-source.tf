@@ -5,5 +5,5 @@ data "redshift_datashare_tables" "reporting" {
 }
 
 output "shared_tables" {
-  value = data.redshift_datashare_tables.reporting.datashare_tables[*].table
+  value = data.redshift_datashare_tables.reporting.datashare_tables[*].relation
 }

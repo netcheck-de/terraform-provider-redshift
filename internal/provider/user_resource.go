@@ -156,6 +156,7 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				MarkdownDescription: "Stored `search_path` default (`ALTER USER ... SET search_path`) as schema names in search order; `$user` stands for the schema named after the session user. It takes effect at the user's next login. Removing it runs `RESET search_path`. Updated in place.",
 				Validators: []validator.List{
 					listvalidator.SizeAtLeast(1),
+					listvalidator.NoNullValues(),
 					listvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1)),
 				},
 			},

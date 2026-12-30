@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -233,6 +234,7 @@ func (r *privilegeResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 func grantOptionAttribute() schema.SetAttribute {
 	return schema.SetAttribute{
 		Optional: true, Computed: true, ElementType: types.StringType,
+		Validators:          []validator.Set{setvalidator.NoNullValues()},
 		Default:             setdefault.StaticValue(types.SetValueMust(types.StringType, nil)),
 		MarkdownDescription: "Subset of `privileges` that the grantee also holds `WITH GRANT OPTION`, so it can grant them to others. Only a `USER` grantee can hold grant options. Defaults to none. Removing a privilege from this set keeps the privilege and revokes only its grant option; Redshift rejects that while the grantee's own grants depend on it, because the provider never cascades.",
 	}
@@ -682,18 +684,23 @@ func (r *privilegeResource) Read(ctx context.Context, req resource.ReadRequest, 
 	resp.Diagnostics.Append(resp.State.Set(ctx, data)...)
 }
 
-// Update reconciles privileges within the existing permission identity.
+// Update reconciles privileges within the existing permission identity. A plan that keeps both privilege sets only
+// respells the identity, so it runs no SQL: reconciling a snapshot would also revoke grants on some of its objects.
 func (r *privilegeResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var data types.Object
+	var data, prior types.Object
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
 
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	if err := r.reconcile(ctx, data); err != nil {
-		resp.Diagnostics.AddError("Update "+r.name, err.Error())
-		return
+	unchanged := data.Attributes()["privileges"].Equal(prior.Attributes()["privileges"]) && slices.Equal(grantOptionPrivileges(data), grantOptionPrivileges(prior))
+	if !unchanged {
+		if err := r.reconcile(ctx, data); err != nil {
+			resp.Diagnostics.AddError("Update "+r.name, err.Error())
+			return
+		}
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, data)...)
@@ -740,21 +747,17 @@ func (r *privilegeResource) Delete(ctx context.Context, req resource.DeleteReque
 
 // ImportState restores required and optional permission identity fields from JSON.
 func (r *privilegeResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	var values map[string]string
-	if err := json.Unmarshal([]byte(req.ID), &values); err != nil {
-		resp.Diagnostics.AddError("Invalid import identity", err.Error())
-		return
-	}
-
-	var required []string
+	contract := importContract{canonical: r.canonical}
 
 	for _, field := range r.fields {
-		if !r.attributes[field].IsOptional() {
-			required = append(required, field)
+		if r.attributes[field].IsOptional() {
+			contract.optional = append(contract.optional, field)
+		} else {
+			contract.required = append(contract.required, field)
 		}
 	}
 
-	importIdentity(ctx, req, resp, required...)
+	values := importFields(ctx, req, resp, contract)
 
 	if resp.Diagnostics.HasError() {
 		return
@@ -778,7 +781,7 @@ func (r *privilegeResource) ImportState(ctx context.Context, req resource.Import
 func privilegeAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"id":         idAttribute(),
-		"privileges": schema.SetAttribute{Required: true, ElementType: types.StringType, MarkdownDescription: "Exact explicit privilege set. An empty set revokes owned privileges."},
+		"privileges": schema.SetAttribute{Required: true, ElementType: types.StringType, Validators: []validator.Set{setvalidator.NoNullValues()}, MarkdownDescription: "Exact explicit privilege set. An empty set revokes owned privileges."},
 	}
 }
 

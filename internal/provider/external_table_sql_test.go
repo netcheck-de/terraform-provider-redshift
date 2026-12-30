@@ -224,10 +224,10 @@ func TestExternalTableSQL(t *testing.T) {
 	})
 }
 
-// TestExternalTableAlterCoverage keeps an alter step for every in-place attribute; partition keys stay in place
-// only for equivalent spellings, which need no statement.
+// TestExternalTableAlterCoverage keeps an alter step for every in-place attribute; names and partition keys stay
+// in place only for equivalent spellings, which need no statement.
 func TestExternalTableAlterCoverage(t *testing.T) {
-	assertAlterCoverage(t, newExternalTableResource(), externalTableAlterSteps, "partition_key")
+	assertAlterCoverage(t, newExternalTableResource(), externalTableAlterSteps, "schema", "name", "partition_key")
 }
 
 // TestExternalTableTypes checks validation, canonical spelling and the Hive translation of catalog types.

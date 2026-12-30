@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -25,7 +27,7 @@ var _ = registerResource(newPolicyGrantResource)
 // newPolicyGrantResource defines SELECT on a lookup table for a row-level security or masking policy.
 func newPolicyGrantResource() resource.Resource {
 	attributes := privilegeAttributes()
-	attributes["privileges"] = schema.SetAttribute{Required: true, ElementType: types.StringType, MarkdownDescription: "Privileges Terraform grants: `[\"SELECT\"]`, the only permission a policy can hold, or empty to revoke it. Redshift does not report grants to policies, so this records what Terraform applied and does not detect changes made outside Terraform."}
+	attributes["privileges"] = schema.SetAttribute{Required: true, ElementType: types.StringType, Validators: []validator.Set{setvalidator.NoNullValues()}, MarkdownDescription: "Privileges Terraform grants: `[\"SELECT\"]`, the only permission a policy can hold, or empty to revoke it. Redshift does not report grants to policies, so this records what Terraform applied and does not detect changes made outside Terraform."}
 	attributes["database"] = privilegeString("Local database that holds the lookup table and the policy.", false)
 	attributes["schema"] = privilegeString("Schema of the lookup table.", false)
 	attributes["table"] = privilegeString("Lookup table that the policy's expression reads.", false)

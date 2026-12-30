@@ -74,7 +74,7 @@ func TestDroppedParentDatabaseIsNotFound(t *testing.T) {
 			return (&datashareSchemaResource{client}).read(context.Background(), &datashareSchemaModel{Database: database, Datashare: types.StringValue("share"), Schema: types.StringValue("serving")})
 		},
 		"datashare_table": func() (bool, error) {
-			return (&datashareTableResource{client}).read(context.Background(), datashareTableModel{Database: database, Datashare: types.StringValue("share"), Schema: types.StringValue("serving"), Table: types.StringValue("t")})
+			return (&datashareTableResource{client}).read(context.Background(), datashareTableModel{Database: database, Datashare: types.StringValue("share"), Schema: types.StringValue("serving"), Relation: types.StringValue("t")})
 		},
 		"datashare_grant": func() (bool, error) {
 			return (&datashareGrantResource{client}).read(context.Background(), datashareGrantModel{Database: database, Datashare: types.StringValue("share"), ConsumerAccount: types.StringValue("123456789012")})

@@ -138,7 +138,7 @@ func (r *identityProviderResource) Schema(_ context.Context, _ resource.SchemaRe
 			"audience": schema.SetAttribute{
 				Optional: true, ElementType: types.StringType,
 				MarkdownDescription: "Accepted token audiences (`audience` in `PARAMETERS`), for example the Power BI connector. Only for `AZURE`. Updated in place together with `client_secret_wo`.",
-				Validators:          []validator.Set{setvalidator.SizeAtLeast(1)},
+				Validators:          []validator.Set{setvalidator.SizeAtLeast(1), setvalidator.NoNullValues()},
 			},
 			"client_secret_wo": schema.StringAttribute{
 				Optional: true, WriteOnly: true, Sensitive: true,

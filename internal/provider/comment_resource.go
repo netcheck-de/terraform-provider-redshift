@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -236,16 +235,10 @@ func (r *commentResource) Delete(ctx context.Context, req resource.DeleteRequest
 
 // ImportState restores comment target identity; refresh retrieves the current text.
 func (r *commentResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	importIdentity(ctx, req, resp, "database", "object_type", "object")
+	optional := []string{"schema", "column", "constraint"}
+	values := importFields(ctx, req, resp, importContract{required: []string{"database", "object_type", "object"}, optional: optional})
 
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	var values map[string]string
-
-	_ = json.Unmarshal([]byte(req.ID), &values)
-	for _, field := range []string{"schema", "column", "constraint"} {
+	for _, field := range optional {
 		if values[field] != "" {
 			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(field), values[field])...)
 		}

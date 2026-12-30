@@ -89,8 +89,8 @@ override_data {
   target = data.redshift_columns.fixture
   values = {
     columns = [
-      { database = "example_producer", schema = "public", table = "fixture", name = "id", ordinal_position = 1, type = "INTEGER" },
-      { database = "example_producer", schema = "public", table = "fixture", name = "label", ordinal_position = 2, type = "CHARACTER VARYING(64)" },
+      { database = "example_producer", schema = "public", relation = "fixture", name = "id", ordinal_position = 1, type = "INTEGER" },
+      { database = "example_producer", schema = "public", relation = "fixture", name = "label", ordinal_position = 2, type = "CHARACTER VARYING(64)" },
     ]
   }
 }

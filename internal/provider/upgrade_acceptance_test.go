@@ -21,10 +21,12 @@ const upgradeBaseline = "0.7.0"
 var (
 	upgradeRetiredNames = strings.NewReplacer("@database", "database_name", "@schema", "schema_name", "@datashare", "datashare_name",
 		"@policy", "policy_name", "@object", "object_name", "@relation", "object_name", "@table", "object_name",
-		"@language", "language_name", "@member_kind", "kind", "@iam_role", "iam_role", "@no_backup", `"NO"`)
+		"@language", "language_name", "@member_kind", "kind", "@iam_role", "iam_role", "@no_backup", `"NO"`, "@member_relation", "table",
+		"@role_recipient", "role = redshift_role.reader.name", "@int_argument", `"int"`)
 	upgradeCurrentNames = strings.NewReplacer("@database", "database", "@schema", "schema", "@datashare", "datashare",
 		"@policy", "policy", "@object", "object", "@relation", "relation", "@table", "table",
-		"@language", "language", "@member_kind", "object_type", "@iam_role", "iam_role_arn", "@no_backup", "false")
+		"@language", "language", "@member_kind", "object_type", "@iam_role", "iam_role_arn", "@no_backup", "false", "@member_relation", "relation",
+		"@role_recipient", "grantee = redshift_role.reader.name\n  grantee_type = \"ROLE\"", "@int_argument", `["int"]`)
 )
 
 // upgradeConfiguration declares the resources that version 0.8 changed, apart from external models, which need Amazon
@@ -89,7 +91,7 @@ resource "redshift_comment" "events" {
 resource "redshift_grant" "schema" {
   @database  = redshift_schema.local.database
   @schema    = redshift_schema.local.name
-  role       = redshift_role.reader.name
+  @role_recipient
   scope      = "SCHEMA"
   privileges = ["USAGE"]
 }
@@ -174,6 +176,40 @@ resource "redshift_datashare_membership" "tables" {
   all          = true
   depends_on   = [redshift_table.shared]
 }
+resource "redshift_datashare" "single" {
+  database = redshift_database.local.name
+  name     = "%[4]s_single"
+}
+resource "redshift_datashare_schema" "single" {
+  database    = redshift_datashare.single.database
+  datashare   = redshift_datashare.single.name
+  schema      = redshift_schema.shared.name
+  include_new = false
+}
+resource "redshift_datashare_table" "single" {
+  database         = redshift_datashare_schema.single.database
+  datashare        = redshift_datashare_schema.single.datashare
+  schema           = redshift_datashare_schema.single.schema
+  @member_relation = redshift_table.shared.name
+}
+resource "redshift_function" "double" {
+  database    = redshift_schema.local.database
+  schema      = redshift_schema.local.name
+  name        = "f_double"
+  arguments   = ["int"]
+  return_type = "int"
+  body        = "SELECT $1 * 2"
+}
+resource "redshift_object_grant" "double" {
+  @database    = redshift_function.double.database
+  @schema      = redshift_function.double.schema
+  object_type  = "FUNCTION"
+  @object      = redshift_function.double.name
+  arguments    = @int_argument
+  grantee      = redshift_role.reader.name
+  grantee_type = "ROLE"
+  privileges   = ["EXECUTE"]
+}
 # Leaves backup out, which the upgrade must not turn into a replacement.
 resource "redshift_materialized_view" "copied" {
   database = redshift_table.copied.database
@@ -248,7 +284,7 @@ func TestAccUpgradeFromRelease(t *testing.T) {
 	for _, address := range []string{
 		"redshift_database.local", "redshift_schema.local", "redshift_role.reader", "redshift_user.owner", "redshift_view.events", "redshift_grant.schema",
 		"redshift_column_grant.events", "redshift_language_grant.plpgsql", "redshift_policy_grant.events", "redshift_datashare_privilege.producer", "redshift_copy_job.events",
-		"redshift_datashare.producer", "redshift_datashare_membership.tables", "redshift_materialized_view.copied",
+		"redshift_datashare.producer", "redshift_datashare_membership.tables", "redshift_datashare_table.single", "redshift_function.double", "redshift_object_grant.double", "redshift_materialized_view.copied",
 	} {
 		updates = append(updates, plancheck.ExpectResourceAction(address, plancheck.ResourceActionNoop))
 	}

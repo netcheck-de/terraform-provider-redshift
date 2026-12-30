@@ -22,8 +22,8 @@ var _ = registerLifecycleCase(lifecycleCase{
 
 var _ = registerReplacementPolicy("redshift_external_partition", map[string]replaceRule{
 	"database": replaceAlways,
-	"schema":   replaceAlways,
-	"table":    replaceAlways,
+	"schema":   replaceConditional,
+	"table":    replaceConditional,
 	"values":   replaceAlways,
 	"location": replaceNever,
 })

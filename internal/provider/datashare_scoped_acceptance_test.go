@@ -69,14 +69,16 @@ resource "redshift_datashare" "local" {
 resource "redshift_grant" "schema" {
   database = redshift_schema.local.database
   schema = redshift_schema.local.name
-  datashare = redshift_datashare.local.name
+  grantee = redshift_datashare.local.name
+  grantee_type = "DATASHARE"
   scope = "SCHEMA"
   privileges = ["USAGE"]
 }
 resource "redshift_grant" "tables" {
   database = redshift_schema.local.database
   schema = redshift_schema.local.name
-  datashare = redshift_datashare.local.name
+  grantee = redshift_datashare.local.name
+  grantee_type = "DATASHARE"
   scope = "TABLES"
   privileges = ["SELECT"]
   depends_on = [redshift_grant.schema]
@@ -84,7 +86,8 @@ resource "redshift_grant" "tables" {
 data "redshift_grant" "tables" {
   database = redshift_grant.tables.database
   schema = redshift_grant.tables.schema
-  datashare = redshift_grant.tables.datashare
+  grantee = redshift_grant.tables.datashare
+  grantee_type = "DATASHARE"
   scope = "TABLES"
 }
 data "redshift_grants" "share" {

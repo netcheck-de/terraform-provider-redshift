@@ -61,7 +61,7 @@ data "redshift_materialized_views" "acc" {
 data "redshift_columns" "orders" {
   database = redshift_database.local.name
   schema = "public"
-  table = "orders"
+  relation = "orders"
 }
 data "redshift_constraints" "lines" {
   database = redshift_database.local.name

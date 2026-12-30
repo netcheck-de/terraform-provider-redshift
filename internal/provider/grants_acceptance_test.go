@@ -45,27 +45,31 @@ resource "redshift_user" "analyst" {
 resource "redshift_grant" "analyst_tables" {
   database           = redshift_schema.local.database
   schema             = redshift_schema.local.name
-  user                    = redshift_user.analyst.name
+  grantee = redshift_user.analyst.name
+  grantee_type = "USER"
   scope                   = "TABLES"
   privileges              = ["INSERT", "SELECT"]
   grant_option_privileges = [%[5]s]
 }
 resource "redshift_grant" "languages" {
   database = redshift_database.local.name
-  role          = redshift_role.reader.name
+  grantee = redshift_role.reader.name
+  grantee_type = "ROLE"
   scope         = "LANGUAGES"
   privileges    = ["USAGE"]
 }
 resource "redshift_grant" "copy_jobs" {
   database = redshift_database.local.name
-  user          = redshift_user.analyst.name
+  grantee = redshift_user.analyst.name
+  grantee_type = "USER"
   scope         = "COPY JOBS"
   privileges    = ["CREATE"]
 }
 resource "redshift_grant" "templates" {
   database = redshift_schema.local.database
   schema   = redshift_schema.local.name
-  role          = redshift_role.reader.name
+  grantee = redshift_role.reader.name
+  grantee_type = "ROLE"
   scope         = "TEMPLATES"
   privileges    = ["USAGE"]
 }
@@ -84,7 +88,8 @@ data "redshift_grants" "database" {
 data "redshift_grants" "analyst_schema" {
   database = redshift_schema.local.database
   schema   = redshift_schema.local.name
-  user          = redshift_user.analyst.name
+  grantee = redshift_user.analyst.name
+  grantee_type = "USER"
   depends_on    = [redshift_grant.analyst_tables]
 }
 data "redshift_default_privileges" "analyst" {
@@ -102,8 +107,8 @@ data "redshift_default_privileges" "analyst" {
 			{Config: configuration(`"SELECT"`, `"EXECUTE"`), Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr("redshift_grant.analyst_tables", "grant_option_privileges.#", "1"),
 				resource.TestCheckResourceAttr("redshift_default_privilege.public_functions", "privileges.#", "1"),
-				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_grants.database", "grants.*", map[string]string{"scope": "LANGUAGES", "role": "acc_grants_role_" + suffix, "privileges.#": "1"}),
-				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_grants.database", "grants.*", map[string]string{"scope": "COPY JOBS", "user": "acc_grants_user_" + suffix, "privileges.#": "1"}),
+				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_grants.database", "grants.*", map[string]string{"scope": "LANGUAGES", "grantee": "acc_grants_role_" + suffix, "grantee_type": "ROLE", "privileges.#": "1"}),
+				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_grants.database", "grants.*", map[string]string{"scope": "COPY JOBS", "grantee": "acc_grants_user_" + suffix, "grantee_type": "USER", "privileges.#": "1"}),
 				resource.TestCheckResourceAttr("data.redshift_grants.analyst_schema", "grants.#", "1"),
 				resource.TestCheckResourceAttr("data.redshift_grants.analyst_schema", "grants.0.scope", "TABLES"),
 				resource.TestCheckResourceAttr("data.redshift_grants.analyst_schema", "grants.0.privileges.#", "2"),

@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -128,7 +127,7 @@ func (r *externalFunctionResource) Schema(_ context.Context, _ resource.SchemaRe
 				ElementType: types.StringType, Required: true,
 				MarkdownDescription: "Input argument data types in order, at most 32, from the types Lambda UDFs support: `SMALLINT`, `INTEGER`, `BIGINT`, `DECIMAL`, `REAL`, `DOUBLE PRECISION`, `CHAR`, `VARCHAR`, `BOOLEAN`, `DATE`, `TIMESTAMP`, and their aliases. Use `[]` for a function without arguments. With `name` they identify the overload.",
 				PlanModifiers:       []planmodifier.List{listplanmodifier.RequiresReplaceIf(externalFunctionArgumentsChange, argumentsNote, argumentsNote)},
-				Validators:          []validator.List{listvalidator.SizeAtMost(externalFunctionMaxArguments)},
+				Validators:          []validator.List{listvalidator.SizeAtMost(externalFunctionMaxArguments), listvalidator.NoNullValues()},
 			},
 			"return_type": schema.StringAttribute{
 				Required: true, MarkdownDescription: "Result data type, from the same types as `arguments`.",
@@ -455,17 +454,13 @@ func (r *externalFunctionResource) Delete(ctx context.Context, req resource.Dele
 // ImportState restores the overload from the same JSON identity Create records. arguments holds the
 // canonical signature and may be empty for a function without arguments.
 func (r *externalFunctionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	importIdentity(ctx, req, resp, "database", "schema", "name")
+	values := importFields(ctx, req, resp, importContract{required: []string{"database", "schema", "name"}, optional: []string{routineIdentityArguments}})
 
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	var fields map[string]any
-
-	_ = json.Unmarshal([]byte(req.ID), &fields) // importIdentity already parsed the same JSON.
-
-	signature, ok := fields["arguments"].(string)
+	signature, ok := values[routineIdentityArguments]
 	if !ok {
 		resp.Diagnostics.AddError("Invalid import identity", "Missing string field arguments; use \"\" for a function without arguments.")
 		return
