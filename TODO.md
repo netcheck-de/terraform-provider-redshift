@@ -53,6 +53,15 @@ Open work on the provider. Implemented types and their ownership boundaries are 
 
 ## Follow-ups
 
+### 1.0 preparation
+
+- **Provider index (`templates/index.md.tmpl`):** remove the preview notice and the sentence that minor releases before
+  1.0 may contain breaking changes.
+- **Former upgrade guides:** remove `version_0_5_upgrade.md.tmpl` and `version_0_8_upgrade.md.tmpl` from
+  `templates/guides/` and their rows in the index. The Registry keeps them in the documentation of the 0.x releases;
+  link to the 0.8 guide there from the 1.0 upgrade guide, for upgrades from an earlier version. State from any earlier
+  version is converted directly.
+
 ### Testing
 
 - **Terraform nested-attribute mocks:** native `mock_provider` and `override_data` cannot populate nonempty computed
@@ -75,9 +84,14 @@ Open work on the provider. Implemented types and their ownership boundaries are 
 
 - **`redshift_user_lockouts`:** Redshift 1.0.613398 (patch 208) still rejects `SHOW USER LOCKOUT` ("account lockout
   security is not supported") on Serverless; 1.0.485645 also rejected it on provisioned. The complete example gates
-  the listing behind `user_lockouts`. Recheck when it rolls out.
+  the listing behind `user_lockouts`. AWS
+  [announces lockouts](https://docs.aws.amazon.com/redshift/latest/mgmt/behavior-changes.html) for patch 210; recheck
+  when it rolls out.
 
 ### Dependencies
 
 - **`go.yaml.in/yaml/v4` held at v4.0.0-rc.3:** v4.0.0 removes the error types `actionlint` v1.7.12 (the latest
   release) uses, so `go tool actionlint` fails to build. Upgrade once a newer `actionlint` supports yaml v4.0.0.
+- **`github.com/gohugoio/hugo` held at v0.169.0:** v0.170.0 and later require yaml v4.0.0, so they wait for the same
+  `actionlint` release. The two Dependabot alerts fixed in v0.170.0 do not affect the provider: only the Markdown
+  formatter `mdox` uses `hugo`, and only its front matter parser.

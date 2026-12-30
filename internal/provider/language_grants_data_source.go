@@ -18,25 +18,25 @@ var _ = registerDataSource(newLanguageGrantsDataSource)
 func newLanguageGrantsDataSource() datasource.DataSource {
 	return newCollectionDataSource(collectionSpec{
 		name:          "language_grants",
-		databaseField: "database_name",
+		databaseField: "database",
 		description: "Lists explicit `USAGE` grants on the `SQL` and `PLPGSQL` languages of one local database from `SVV_LANGUAGE_PRIVILEGES`, one element per language and grantee, without taking ownership. " +
 			"The view lists only explicit grants, so `PUBLIC`'s built-in `USAGE` may have no element. " +
 			"Superusers and users with the `ACCESS SYSTEM TABLE` permission see every grant; other users see only the identities they have access to or own. " + discoveryLocalScope,
 		filters: map[string]schema.Attribute{
-			"database_name": discoveryDatabaseFilter("language grants"),
-			"grantee":       discoveryFilter("Only grants to this identity name; `public` for `PUBLIC`."),
-			"grantee_type":  discoveryGranteeTypeFilter(),
+			"database":     discoveryDatabaseFilter("language grants"),
+			"grantee":      discoveryFilter("Only grants to this identity name; `public` for `PUBLIC`."),
+			"grantee_type": discoveryGranteeTypeFilter(),
 		},
-		element: describedOutputs(collectionElement(newLanguageGrantResource, "database_name", "language_name", "grantee", "grantee_type", "privileges", "grant_option_privileges"), map[string]string{
-			"database_name":           "Database whose language privileges are listed.",
-			"language_name":           "`SQL` or `PLPGSQL`.",
+		element: describedOutputs(collectionElement(newLanguageGrantResource, "database", "language", "grantee", "grantee_type", "privileges", "grant_option_privileges"), map[string]string{
+			"database":                "Database whose language privileges are listed.",
+			"language":                "`SQL` or `PLPGSQL`.",
 			"grantee":                 "Receiving identity name; `public` for `PUBLIC`.",
 			"grantee_type":            "`USER`, `ROLE`, `GROUP`, or `PUBLIC`.",
 			"privileges":              "Explicit privileges on the language: `USAGE`.",
 			"grant_option_privileges": languageGrantOptionLookupDescription,
 		}),
 		list: func(ctx context.Context, client *resourceClient, data types.Object) ([]map[string]attr.Value, error) {
-			database, local, err := discoveryLocalDatabase(ctx, client, data, "database_name")
+			database, local, err := discoveryLocalDatabase(ctx, client, data, "database")
 			if err != nil || !local {
 				return []map[string]attr.Value{}, err
 			}
@@ -60,7 +60,7 @@ func newLanguageGrantsDataSource() datasource.DataSource {
 			items := make([]map[string]attr.Value, 0, len(groups))
 			for _, group := range groups {
 				items = append(items, map[string]attr.Value{
-					"database_name": types.StringValue(database), "language_name": types.StringValue(group.key[0]),
+					"database": types.StringValue(database), "language": types.StringValue(group.key[0]),
 					"grantee_type": types.StringValue(group.key[1]), "grantee": types.StringValue(group.key[2]),
 					"privileges": group.fold.privilegeSet(), "grant_option_privileges": group.fold.optionSet(),
 				})

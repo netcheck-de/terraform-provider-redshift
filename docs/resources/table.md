@@ -116,7 +116,7 @@ resource "redshift_table" "events" {
 
 ### Optional
 
-- `backup` (String) `YES` or `NO` (defaults to `YES`): whether snapshots include the table. RA3 and Serverless always back up tables. The setting is not read back from the catalog.
+- `backup` (Boolean) Whether snapshots include the table (`BACKUP YES`, the default) or not (`BACKUP NO`). RA3 and Serverless always back up tables. The setting is not read back from the catalog.
 - `column` (Block List) At least one `column` block is required. Column definitions (`1` to `1600`), matched to the catalog by name, so reordering the blocks runs no SQL. In place, a new column is added with `ALTER TABLE ADD COLUMN` wherever its block appears (not an identity column, and a `NOT NULL` column only with a default), although Redshift stores it after the existing ones; a removed column is dropped with `DROP COLUMN`, never `CASCADE`; `ALTER COLUMN ... ENCODE` re-encodes a column (not with an interleaved sort key), and `VARCHAR` or `VARBYTE` columns without a default, constraint, or `BYTEDICT`/`RUNLENGTH`/`TEXT255`/`TEXT32K` encoding can be resized with `ALTER COLUMN ... TYPE`, which Redshift refuses when existing values are longer than a smaller new length. Set `renamed_from` to rename a column without losing its data; without that hint, changing a name drops the old column and adds the new one. New columns are added before removed ones are dropped, so the existing and new columns together must not exceed 1600. (see [below for nested schema](#nestedblock--column))
 - `distribution` (Block, Optional) Declared distribution; omit the block for `AUTO`. Changes use `ALTER TABLE ALTER DISTSTYLE` or `ALTER DISTKEY`. `ALTER DISTSTYLE AUTO` keeps the current key, so a move to `AUTO` that drops the key column, and dropping a key column Redshift chose itself, distribute `EVEN` until the column is dropped. Without the block, a distribution changed outside Terraform is reported here and planned back to `AUTO`. (see [below for nested schema](#nestedblock--distribution))
 - `foreign_key` (Block Set) `FOREIGN KEY` constraint, one block per constraint. Redshift does not enforce it. Changes are applied with `ALTER TABLE ADD FOREIGN KEY` and `DROP CONSTRAINT`. (see [below for nested schema](#nestedblock--foreign_key))
@@ -383,6 +383,9 @@ this order: explicit column renames, dropped constraints (foreign keys first), a
 `ALTER COLUMN ... TYPE` and `ENCODE`, dropped columns, the return to `AUTO` after a detour, added constraints (the
 primary key first, foreign keys last), and `OWNER TO`. The statements share no transaction: when one fails, for example
 a `DROP COLUMN` that a view depends on, the earlier ones stay applied and the next plan shows what is left.
+
+The plan warns about every column that an in-place update drops, because Terraform shows it as an ordinary update. A
+table replacement gets no extra warning.
 
 To preserve a column's data, set `renamed_from` to its old name and `name` to its new name. Update every configured
 primary, unique, foreign, distribution, and sort key reference to the new name in the same change. Redshift updates

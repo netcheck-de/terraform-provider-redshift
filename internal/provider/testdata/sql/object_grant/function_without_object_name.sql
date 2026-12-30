@@ -1,1 +1,1 @@
--- error: object_name is required for FUNCTION
+-- error: object is required for FUNCTION

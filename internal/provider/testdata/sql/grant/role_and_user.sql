@@ -1,1 +1,0 @@
--- error: configure exactly one nonempty role, user, or datashare

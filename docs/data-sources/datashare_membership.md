@@ -16,10 +16,10 @@ Restricted visibility can therefore yield `all = true` without proving that ever
 
 ```terraform
 data "redshift_datashare_membership" "functions" {
-  database  = "analytics"
-  datashare = "reporting"
-  schema    = "reporting"
-  kind      = "FUNCTIONS"
+  database    = "analytics"
+  datashare   = "reporting"
+  schema      = "reporting"
+  object_type = "FUNCTIONS"
 }
 ```
 
@@ -32,7 +32,7 @@ data "redshift_datashare_membership" "functions" {
 
 - `database` (String) Local producer database.
 - `datashare` (String) Producer datashare name.
-- `kind` (String) `TABLES` observes visible tables and views; `FUNCTIONS` observes visible SQL UDF overloads.
+- `object_type` (String) `TABLES` observes visible tables and views; `FUNCTIONS` observes visible SQL UDF overloads.
 - `schema` (String) Producer schema whose visible membership is observed. Periods in schema or visible source member names are unsupported because the catalog does not quote qualification. Future-object inclusion may be enabled or disabled.
 
 ### Read-Only

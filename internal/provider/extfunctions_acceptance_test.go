@@ -41,7 +41,7 @@ resource "redshift_external_function" "upper" {
   return_type     = "varchar"
   volatility      = %q
   lambda_function = %q
-  iam_role        = %q
+  iam_role_arn        = %q
   retry_timeout   = %d
 }
 data "redshift_external_functions" "upper" {
@@ -52,7 +52,7 @@ data "redshift_external_functions" "upper" {
 data "redshift_routine_parameters" "upper" {
   database     = redshift_external_function.upper.database
   schema       = redshift_external_function.upper.schema
-  routine_name = redshift_external_function.upper.name
+  routine = redshift_external_function.upper.name
 }
 `, region, workgroup, database, name, volatility, os.Getenv("REDSHIFT_ACC_LAMBDA_FUNCTION"), role, retryTimeout)
 	}
@@ -75,7 +75,7 @@ data "redshift_routine_parameters" "upper" {
 			{
 				ResourceName: "redshift_external_function.upper", ImportState: true, ImportStateVerify: true,
 				// No documented catalog view reports the Lambda options, and the catalog spells the types canonically.
-				ImportStateVerifyIgnore: []string{"lambda_function", "iam_role", "retry_timeout", "arguments", "return_type"},
+				ImportStateVerifyIgnore: []string{"lambda_function", "iam_role_arn", "retry_timeout", "arguments", "return_type"},
 			},
 		},
 	})

@@ -43,34 +43,38 @@ resource "redshift_user" "analyst" {
   password_wo = "Acc1Grants%[4]s"
 }
 resource "redshift_grant" "analyst_tables" {
-  database_name           = redshift_schema.local.database
-  schema_name             = redshift_schema.local.name
-  user                    = redshift_user.analyst.name
+  database           = redshift_schema.local.database
+  schema             = redshift_schema.local.name
+  grantee = redshift_user.analyst.name
+  grantee_type = "USER"
   scope                   = "TABLES"
   privileges              = ["INSERT", "SELECT"]
   grant_option_privileges = [%[5]s]
 }
 resource "redshift_grant" "languages" {
-  database_name = redshift_database.local.name
-  role          = redshift_role.reader.name
+  database = redshift_database.local.name
+  grantee = redshift_role.reader.name
+  grantee_type = "ROLE"
   scope         = "LANGUAGES"
   privileges    = ["USAGE"]
 }
 resource "redshift_grant" "copy_jobs" {
-  database_name = redshift_database.local.name
-  user          = redshift_user.analyst.name
+  database = redshift_database.local.name
+  grantee = redshift_user.analyst.name
+  grantee_type = "USER"
   scope         = "COPY JOBS"
   privileges    = ["CREATE"]
 }
 resource "redshift_grant" "templates" {
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
-  role          = redshift_role.reader.name
+  database = redshift_schema.local.database
+  schema   = redshift_schema.local.name
+  grantee = redshift_role.reader.name
+  grantee_type = "ROLE"
   scope         = "TEMPLATES"
   privileges    = ["USAGE"]
 }
 resource "redshift_default_privilege" "public_functions" {
-  database_name = redshift_database.local.name
+  database = redshift_database.local.name
   owner         = redshift_user.analyst.name
   object_type   = "FUNCTIONS"
   grantee       = "public"
@@ -78,17 +82,18 @@ resource "redshift_default_privilege" "public_functions" {
   privileges    = [%[6]s]
 }
 data "redshift_grants" "database" {
-  database_name = redshift_database.local.name
+  database = redshift_database.local.name
   depends_on    = [redshift_grant.languages, redshift_grant.copy_jobs]
 }
 data "redshift_grants" "analyst_schema" {
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
-  user          = redshift_user.analyst.name
+  database = redshift_schema.local.database
+  schema   = redshift_schema.local.name
+  grantee = redshift_user.analyst.name
+  grantee_type = "USER"
   depends_on    = [redshift_grant.analyst_tables]
 }
 data "redshift_default_privileges" "analyst" {
-  database_name = redshift_database.local.name
+  database = redshift_database.local.name
   owner         = redshift_user.analyst.name
   object_type   = "FUNCTIONS"
   grantee_type  = "PUBLIC"
@@ -102,8 +107,8 @@ data "redshift_default_privileges" "analyst" {
 			{Config: configuration(`"SELECT"`, `"EXECUTE"`), Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr("redshift_grant.analyst_tables", "grant_option_privileges.#", "1"),
 				resource.TestCheckResourceAttr("redshift_default_privilege.public_functions", "privileges.#", "1"),
-				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_grants.database", "grants.*", map[string]string{"scope": "LANGUAGES", "role": "acc_grants_role_" + suffix, "privileges.#": "1"}),
-				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_grants.database", "grants.*", map[string]string{"scope": "COPY JOBS", "user": "acc_grants_user_" + suffix, "privileges.#": "1"}),
+				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_grants.database", "grants.*", map[string]string{"scope": "LANGUAGES", "grantee": "acc_grants_role_" + suffix, "grantee_type": "ROLE", "privileges.#": "1"}),
+				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_grants.database", "grants.*", map[string]string{"scope": "COPY JOBS", "grantee": "acc_grants_user_" + suffix, "grantee_type": "USER", "privileges.#": "1"}),
 				resource.TestCheckResourceAttr("data.redshift_grants.analyst_schema", "grants.#", "1"),
 				resource.TestCheckResourceAttr("data.redshift_grants.analyst_schema", "grants.0.scope", "TABLES"),
 				resource.TestCheckResourceAttr("data.redshift_grants.analyst_schema", "grants.0.privileges.#", "2"),
@@ -161,19 +166,19 @@ resource "redshift_table" "fixture" {
   }
 }
 resource "redshift_object_grant" "function" {
-  database_name           = redshift_function.fixture.database
-  schema_name             = redshift_function.fixture.schema
-  object_name             = redshift_function.fixture.name
+  database           = redshift_function.fixture.database
+  schema             = redshift_function.fixture.schema
+  object             = redshift_function.fixture.name
   object_type             = "FUNCTION"
-  arguments               = "int4"
+  arguments               = ["int4"]
   grantee                 = redshift_user.analyst.name
   grantee_type            = "USER"
   privileges              = ["EXECUTE"]
   grant_option_privileges = ["EXECUTE"]
 }
 resource "redshift_object_grant" "tables" {
-  database_name = redshift_table.fixture.database
-  schema_name   = redshift_table.fixture.schema
+  database = redshift_table.fixture.database
+  schema   = redshift_table.fixture.schema
   object_type   = "ALL TABLES"
   grantee       = redshift_user.analyst.name
   grantee_type  = "USER"

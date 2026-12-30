@@ -68,6 +68,7 @@ resource "redshift_procedure" "purge" {
 
 ### Read-Only
 
+- `arguments` (List of String) Canonical `IN` and `INOUT` argument types in order, without modifiers, as `arguments` of `redshift_object_grant` and of the `redshift_procedure` data source select the procedure; empty without input arguments.
 - `definition_fingerprint` (String) SHA-256 of the catalog definition with whitespace collapsed outside literals, quoted identifiers, and comments; detects definition changes made outside Terraform.
 - `id` (String) JSON import identity within the configured warehouse; independent of connection method and Data API execution history.
 - `signature` (String) Canonical `IN` and `INOUT` argument types without modifiers, as `ALTER PROCEDURE`, `DROP PROCEDURE`, and `GRANT ... ON PROCEDURE` identify the procedure, for example `INTEGER, CHARACTER VARYING`.
@@ -180,5 +181,5 @@ terraform import redshift_procedure.purge \
 ```
 
 `arguments` holds the `IN` and `INOUT` types as `signature` reports them, comma-separated, and is `""` for a procedure
-without input arguments. They are imported as `argument` blocks, and the refresh after the import reports argument
-names, modes, and `OUT` arguments.
+without input arguments. The read-only `arguments` list holds the same types. They are imported as `argument` blocks,
+and the refresh after the import reports argument names, modes, and `OUT` arguments.

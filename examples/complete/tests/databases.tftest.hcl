@@ -110,7 +110,7 @@ run "databases_apply" {
   assert {
     condition = (
       data.redshift_external_schemas.local.database == redshift_database.local.name &&
-      data.redshift_comments.local.database_name == redshift_database.local.name &&
+      data.redshift_comments.local.database == redshift_database.local.name &&
       data.redshift_comments.local.object_type == null &&
       data.redshift_external_schemas.local.id == "external-schemas-listing-identity" &&
       data.redshift_comments.local.id == "comments-listing-identity" &&

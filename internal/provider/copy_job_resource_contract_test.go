@@ -27,7 +27,7 @@ resource "redshift_copy_job" "events" {
   database = "admin"
   name = "events_load"
   source = %q
-  iam_role = %q
+  iam_role_arn = %q
   format = "CSV"
   parameters = { IGNOREHEADER = "1" }
   auto = %s

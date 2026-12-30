@@ -352,7 +352,7 @@ func TestTablePlanningWithPartialColumns(t *testing.T) {
 	assert.True(t, (&tableSpec{primaryKey: []string{"id"}}).constrained("id"))
 
 	model := tableMinimalModel()
-	model.Backup = types.StringUnknown()
+	model.Backup = types.BoolUnknown()
 	observed, _, err := tableReconcile(model, tableCatalog{owner: "admin", distStyle: "AUTO", columns: []tableCatalogColumn{{name: "payload", dataType: "SUPER", encoding: "RAW"}}})
 	require.NoError(t, err)
 	assert.True(t, observed.Backup.IsNull())
@@ -378,4 +378,71 @@ func TestTableColumnDefaultsKeepUnknownBlocks(t *testing.T) {
 	(tableColumnDefaults{}).PlanModifyList(context.Background(), planmodifier.ListRequest{PlanValue: planned, ConfigValue: planned}, &response)
 	assert.Equal(t, planned, response.PlanValue)
 	assert.Empty(t, response.Diagnostics)
+}
+
+// TestTableDropWarning warns about every in-place column removal, which Terraform shows as an ordinary update, and
+// stays silent when no data is lost or when the plan already shows a replacement.
+func TestTableDropWarning(t *testing.T) {
+	ctx := context.Background()
+	r := newTableResource().(*tableResource)
+	column := func(name string, options ...func(*tableColumnModel)) tableColumnModel {
+		return tableTestColumn(name, "varchar(32)", append([]func(*tableColumnModel){tableEncoded("ZSTD"), tableNullable(true)}, options...)...)
+	}
+	table := func(columns ...tableColumnModel) tableModel {
+		return tableWith(tableNullModel(types.StringValue("sales"), types.StringValue("public"), types.StringValue("customers")), func(m *tableModel) { m.Column = tableTestColumns(columns...) })
+	}
+	prior := table(column("customer_id"), column("name"), column("note"))
+
+	const (
+		drops  = "Updating \"public.customers\" drops these columns and all data stored in them:\n\n  - "
+		rename = "set renamed_from to its old name"
+	)
+
+	for name, test := range map[string]struct {
+		plan     tableModel
+		contains []string
+		excludes []string
+	}{
+		"add":             {plan: table(column("customer_id"), column("name"), column("note"), column("email"))},
+		"reorder":         {plan: table(column("note"), column("customer_id"), column("name"))},
+		"resize":          {plan: table(column("customer_id"), column("name", func(c *tableColumnModel) { c.Type = types.StringValue("varchar(64)") }), column("note"))},
+		"encoding":        {plan: table(column("customer_id"), column("name", tableEncoded("LZO")), column("note"))},
+		"explicit rename": {plan: table(column("client_id", tableRenamedFrom("customer_id")), column("name"), column("note"))},
+		"remove":          {plan: table(column("customer_id")), contains: []string{drops + "name\n  - note", "prevent_destroy", "outside Terraform"}, excludes: []string{rename, "It adds"}},
+		"remove and add": {
+			plan:     table(column("email"), column("client_id"), column("name"), column("note")),
+			contains: []string{drops + "customer_id\n\n", "It adds these columns:\n\n  + email\n  + client_id", rename},
+		},
+		"rename and remove": {
+			plan:     table(column("client_id", tableRenamedFrom("customer_id")), column("name")),
+			contains: []string{drops + "note\n"}, excludes: []string{"customer_id", "client_id", rename},
+		},
+		"replaced column":   {plan: table(tableTestColumn("customer_id", "integer", tableEncoded("AZ64"), tableNullable(true)))},
+		"replaced name":     {plan: tableWith(table(column("customer_id")), func(m *tableModel) { m.Name = types.StringValue("clients") })},
+		"replaced database": {plan: tableWith(table(column("customer_id")), func(m *tableModel) { m.Database = types.StringValue("other") })},
+		"unknown column":    {plan: table(column("customer_id"), tableTestColumn("name", "varchar(32)", func(c *tableColumnModel) { c.Name = types.StringUnknown() }))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			planned := testState(t, r, test.plan)
+			resp := resource.ModifyPlanResponse{Plan: tfsdk.Plan(planned)}
+			r.ModifyPlan(ctx, resource.ModifyPlanRequest{Plan: tfsdk.Plan(planned), State: testState(t, r, prior)}, &resp)
+			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+
+			if test.contains == nil {
+				assert.Empty(t, resp.Diagnostics)
+				return
+			}
+
+			require.Len(t, resp.Diagnostics, 1)
+			assert.Equal(t, "Column removal will cause data loss", resp.Diagnostics[0].Summary())
+
+			for _, text := range test.contains {
+				assert.Contains(t, resp.Diagnostics[0].Detail(), text)
+			}
+
+			for _, text := range test.excludes {
+				assert.NotContains(t, resp.Diagnostics[0].Detail(), text)
+			}
+		})
+	}
 }

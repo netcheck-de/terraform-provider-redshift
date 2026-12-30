@@ -5,7 +5,7 @@ resource "aws_redshiftdata_statement" "verify_shared" {
   database       = aws_redshiftserverless_namespace.consumer.db_name
   secret_arn     = module.reader_secret.secret_arn
   # Incorrect or missing rows cause division by zero, so the Data API statement fails the apply.
-  sql = "SELECT 1 / CASE WHEN COUNT(*) = 2 AND COUNT(CASE WHEN id = 1 AND label = 'first' THEN 1 END) = 1 AND COUNT(CASE WHEN id = 2 AND label = 'second' THEN 1 END) = 1 THEN 1 ELSE 0 END AS verified FROM ${redshift_database.shared.name}.${redshift_datashare_table.source.schema}.${redshift_datashare_table.source.table}"
+  sql = "SELECT 1 / CASE WHEN COUNT(*) = 2 AND COUNT(CASE WHEN id = 1 AND label = 'first' THEN 1 END) = 1 AND COUNT(CASE WHEN id = 2 AND label = 'second' THEN 1 END) = 1 THEN 1 ELSE 0 END AS verified FROM ${redshift_database.shared.name}.${redshift_datashare_table.source.schema}.${redshift_datashare_table.source.relation}"
 
   depends_on = [module.reader_secret, redshift_role_grant.reader, redshift_grant.shared_read]
 }

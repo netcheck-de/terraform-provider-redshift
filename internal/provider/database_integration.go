@@ -88,7 +88,7 @@ func databaseIntegrationBlock() schema.SingleNestedBlock {
 		Attributes: map[string]schema.Attribute{
 			"integration_id": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "Zero-ETL integration identifier, the `integration_id` of `SVV_INTEGRATION`; required in the block.",
+				MarkdownDescription: "Zero-ETL integration identifier, or the ARN that ends with it, such as `aws_redshift_integration.example.arn`; required in the block.",
 				Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"source_database": schema.StringAttribute{
@@ -186,11 +186,26 @@ func databaseIntegrationReplacement(_ context.Context, req planmodifier.ObjectRe
 			return
 		}
 
+		if name == "integration_id" && databaseIntegrationIdentifier(value.(types.String)) == databaseIntegrationIdentifier(prior[name].(types.String)) {
+			continue
+		}
+
 		if !value.Equal(prior[name]) {
 			resp.RequiresReplace = true
 			return
 		}
 	}
+}
+
+// databaseIntegrationIdentifier returns the identifier SVV_INTEGRATION reports for a configured identifier or ARN, whose
+// last segment it is.
+func databaseIntegrationIdentifier(configured types.String) string {
+	value := configured.ValueString()
+	if strings.HasPrefix(value, "arn:") {
+		return value[strings.LastIndexByte(value, ':')+1:]
+	}
+
+	return value
 }
 
 // databaseIntegrationRow decodes one SVV_INTEGRATION row. The character columns are CHAR(128), which pads
@@ -268,7 +283,7 @@ func (r *resourceClient) databaseReadIntegration(ctx context.Context, state *dat
 		return nil
 	}
 
-	if configured := knownString(state.IntegrationID); configured != "" {
+	if configured := databaseIntegrationIdentifier(state.IntegrationID); configured != "" {
 		if !strings.EqualFold(configured, integration.IntegrationID.ValueString()) {
 			return fmt.Errorf("database %q receives integration %q, not %q; migrate it explicitly", name, integration.IntegrationID.ValueString(), configured)
 		}

@@ -126,9 +126,9 @@ run "masking_apply" {
   assert {
     condition = (
       redshift_policy_grant.masking_lookup.policy_type == "MASKING" &&
-      redshift_policy_grant.masking_lookup.policy_name == redshift_masking_policy.email.name &&
-      redshift_policy_grant.masking_lookup.schema_name == redshift_table.masking_exempt.schema &&
-      redshift_policy_grant.masking_lookup.object_name == redshift_table.masking_exempt.name &&
+      redshift_policy_grant.masking_lookup.policy == redshift_masking_policy.email.name &&
+      redshift_policy_grant.masking_lookup.schema == redshift_table.masking_exempt.schema &&
+      redshift_policy_grant.masking_lookup.table == redshift_table.masking_exempt.name &&
       redshift_policy_grant.masking_lookup.privileges == toset(["SELECT"])
     )
     error_message = "The policy must hold SELECT on its own lookup table."

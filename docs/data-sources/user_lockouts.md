@@ -17,11 +17,11 @@ without unlocking anyone. See AWS
 data "redshift_user_lockouts" "all" {}
 
 data "redshift_user_lockouts" "reader" {
-  user_name = "report_reader"
+  user = "report_reader"
 }
 
 output "locked_users" {
-  value = [for user in data.redshift_user_lockouts.all.user_lockouts : user.user_name if user.is_locked]
+  value = [for user in data.redshift_user_lockouts.all.user_lockouts : user.user if user.locked]
 }
 ```
 
@@ -31,7 +31,7 @@ output "locked_users" {
 
 ### Optional
 
-- `user_name` (String) Only the user with exactly this name.
+- `user` (String) Only the user with exactly this name.
 
 ### Read-Only
 
@@ -44,12 +44,12 @@ output "locked_users" {
 Read-Only:
 
 - `failed_login_attempts` (Number) Number of consecutive failed logins.
-- `is_locked` (Boolean) Whether the user is currently locked.
 - `last_failed_at` (String) Time of the most recent failed login, as Redshift reports it; `null` when not reported.
-- `lock_reason` (String) `automatic` after reaching the failed-login threshold, `manual` after `ALTER USER ... NOLOGIN`; `null` when the user is not locked.
+- `lock_reason` (String) `AUTOMATIC` after reaching the failed-login threshold, `MANUAL` after `ALTER USER ... NOLOGIN`; `null` when the user is not locked.
+- `locked` (Boolean) Whether the user is currently locked.
 - `locked_at` (String) Time the user was locked, as Redshift reports it; `null` when not reported.
 - `locked_by` (Number) User ID of the superuser who locked the user; `null` for an automatic lockout.
-- `user_name` (String) Database user name.
+- `user` (String) Database user name.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements
@@ -65,7 +65,7 @@ SHOW USER LOCKOUT;
 
 `SHOW USER LOCKOUT` requires a superuser, so the read fails for any other provider identity. A warehouse without account
 lockout support rejects the command with `account lockout security is not supported`, and the read fails too. Federated
-users are not listed. The command has no filter, so `user_name` keeps the exact name after reading every row;
+users are not listed. The command has no filter, so `user` keeps the exact name after reading every row;
 `user_lockouts` is ordered by user name and is empty when nothing matches. `locked_at` and `last_failed_at` are the
 timestamps as Redshift reports them, and they, `lock_reason`, and `locked_by` are `null` when not reported.
 

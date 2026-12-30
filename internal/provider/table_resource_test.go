@@ -227,7 +227,7 @@ func tableEventsModel() tableModel {
 	model.PrimaryKey = tableTestKey("id")
 	model.Distribution = tableTestDistribution("KEY", "id")
 	model.SortKey = tableTestSortKey("COMPOUND", "id")
-	model.Backup = types.StringValue("YES")
+	model.Backup = types.BoolValue(true)
 	model.EffectiveDistribution = tableEffectiveDistributionValue("KEY", "id", false)
 	model.EffectiveSortKey = tableEffectiveSortKeyValue("COMPOUND", []string{"id"}, false)
 
@@ -371,8 +371,8 @@ func TestTableConditionalReplacement(t *testing.T) {
 		{"interleaved sort key columns", tableWith(withNote, interleaved), tableWith(withNote, func(m *tableModel) {
 			m.SortKey = tableTestSortKey("INTERLEAVED", "id", "note")
 		}), "sort_key", true},
-		{"backup after import", tableWith(base, func(m *tableModel) { m.Backup = types.StringNull() }), tableWith(base, func(m *tableModel) { m.Backup = types.StringValue("NO") }), "backup", false},
-		{"backup change", base, tableWith(base, func(m *tableModel) { m.Backup = types.StringValue("NO") }), "backup", true},
+		{"backup after import", tableWith(base, func(m *tableModel) { m.Backup = types.BoolNull() }), tableWith(base, func(m *tableModel) { m.Backup = types.BoolValue(false) }), "backup", false},
+		{"backup change", base, tableWith(base, func(m *tableModel) { m.Backup = types.BoolValue(false) }), "backup", true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			reasons := tableReplacements(tableSpecMust(t, test.prev), tableSpecMust(t, test.plan))
@@ -551,7 +551,6 @@ func TestTableSpecValidation(t *testing.T) {
 			noKeys(m)
 			m.Column, m.SortKey = tableTestColumns(many...), tableTestSortKey("INTERLEAVED", names...)
 		}, "at most 8"},
-		{"bad backup", func(m *tableModel) { m.Backup = types.StringValue("MAYBE") }, "backup"},
 		{"uppercase schema", func(m *tableModel) { m.Schema = types.StringValue("Serving") }, "folds to lowercase"},
 		{"uppercase name", func(m *tableModel) { m.Name = types.StringValue(`Odd"Events`) }, "folds to lowercase"},
 		{"uppercase column", columns(tableTestColumn("Id", "int")), "folds to lowercase"},

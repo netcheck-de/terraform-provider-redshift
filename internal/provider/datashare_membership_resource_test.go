@@ -18,12 +18,20 @@ import (
 // datashareMembershipFixture builds a membership covering every object of one kind in schema serving of datashare
 // producer.
 func datashareMembershipFixture(kind string) datashareMembershipModel {
-	return datashareMembershipModel{Database: types.StringValue("admin"), Datashare: types.StringValue("producer"), Schema: types.StringValue("serving"), Kind: types.StringValue(kind), All: types.BoolValue(true)}
+	return datashareMembershipModel{Database: types.StringValue("admin"), Datashare: types.StringValue("producer"), Schema: types.StringValue("serving"), ObjectType: types.StringValue(kind), All: types.BoolValue(true)}
+}
+
+// datashareMembershipIncomplete is the refreshed state of the same membership while an object is not shared.
+func datashareMembershipIncomplete(kind string) datashareMembershipModel {
+	data := datashareMembershipFixture(kind)
+	data.All = types.BoolValue(false)
+
+	return data
 }
 
 var (
-	_ = registerReplacementPolicy("redshift_datashare_membership", map[string]replaceRule{"database": replaceAlways, "datashare": replaceAlways, "schema": replaceAlways, "kind": replaceAlways, "all": replaceNever})
-	_ = registerLifecycleCase(lifecycleCase{name: "share all tables", new: newDatashareMembershipResource, kind: lifecyclePermission, model: datashareMembershipFixture("TABLES"), setup: func(c *catalog) { c.includeNew = false }, absent: func(c *catalog) { fakeState[*fakeDatashares](c, "datashare").bulkMembers["TABLES"] = nil }, missingRows: func(_ string, sql string) []sqlclient.Row {
+	_ = registerReplacementPolicy("redshift_datashare_membership", map[string]replaceRule{"database": replaceAlways, "datashare": replaceAlways, "schema": replaceAlways, "object_type": replaceAlways, "all": replaceNever})
+	_ = registerLifecycleCase(lifecycleCase{name: "share all tables", new: newDatashareMembershipResource, kind: lifecyclePermission, model: datashareMembershipFixture("TABLES"), prior: datashareMembershipIncomplete("TABLES"), setup: func(c *catalog) { c.includeNew = false }, absent: func(c *catalog) { fakeState[*fakeDatashares](c, "datashare").bulkMembers["TABLES"] = nil }, missingRows: func(_ string, sql string) []sqlclient.Row {
 		if sql == "SELECT usesuper FROM pg_user WHERE usename = current_user" {
 			return []sqlclient.Row{{"usesuper": "true"}}
 		}
@@ -34,7 +42,7 @@ var (
 
 // TestDatashareMembershipFunctionTranscripts pins the SQL of the standard lifecycle for a FUNCTIONS membership.
 func TestDatashareMembershipFunctionTranscripts(t *testing.T) {
-	fixture := lifecycleCase{name: "share all functions", new: newDatashareMembershipResource, kind: lifecyclePermission, model: datashareMembershipFixture("FUNCTIONS"), setup: func(c *catalog) { c.includeNew = false }, absent: func(c *catalog) { fakeState[*fakeDatashares](c, "datashare").bulkMembers["FUNCTIONS"] = nil }}
+	fixture := lifecycleCase{name: "share all functions", new: newDatashareMembershipResource, kind: lifecyclePermission, model: datashareMembershipFixture("FUNCTIONS"), prior: datashareMembershipIncomplete("FUNCTIONS"), setup: func(c *catalog) { c.includeNew = false }, absent: func(c *catalog) { fakeState[*fakeDatashares](c, "datashare").bulkMembers["FUNCTIONS"] = nil }}
 	runTranscripts(t, "datashare_membership_functions_lifecycle", newDatashareMembershipResource, standardTranscripts(fixture))
 }
 
@@ -107,7 +115,7 @@ func TestDatashareMembershipRejectsIncludeNewAndAmbiguousNames(t *testing.T) {
 		c := fullCatalog()
 		c.includeNew = true
 		r := &datashareMembershipResource{testResourceClient(c)}
-		diagnostics := invoke(t, r, operation, datashareMembershipFixture("TABLES"))
+		_, diagnostics := applyOperation(t, r, operation, datashareMembershipIncomplete("TABLES"), datashareMembershipFixture("TABLES"), nil)
 		assert.True(t, diagnostics.HasError(), "%s: %v", operation, diagnostics)
 		assert.Empty(t, c.writes)
 	}
@@ -150,7 +158,7 @@ func TestDatashareMembershipPartialKnownValidation(t *testing.T) {
 	}{
 		{"unresolved database", func(data *datashareMembershipModel) { data.Database = types.StringUnknown() }, false},
 		{"ambiguous known schema", func(data *datashareMembershipModel) { data.Schema = types.StringValue("ambiguous.schema") }, true},
-		{"invalid known kind", func(data *datashareMembershipModel) { data.Kind = types.StringValue("PROCEDURES") }, true},
+		{"invalid known kind", func(data *datashareMembershipModel) { data.ObjectType = types.StringValue("PROCEDURES") }, true},
 		{"missing acknowledgement", func(data *datashareMembershipModel) { data.All = types.BoolValue(false) }, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -194,7 +202,9 @@ func TestDatashareMembershipRestrictedLifecycleRetainsState(t *testing.T) {
 	assert.Equal(t, 1, calls)
 
 	for _, operation := range []string{"create", "update", "delete"} {
-		diagnostics := invoke(t, r, operation, data)
+		prior := data
+		prior.All = types.BoolValue(false)
+		_, diagnostics := applyOperation(t, r, operation, prior, data, nil)
 		assert.True(t, diagnostics.HasError(), "%s: %v", operation, diagnostics)
 	}
 

@@ -71,11 +71,11 @@ run "tables_apply" {
   assert {
     condition = (
       redshift_comment.orders_key.object_type == "CONSTRAINT" &&
-      redshift_comment.orders_key.database_name == redshift_table.orders.database &&
-      redshift_comment.orders_key.schema_name == redshift_table.orders.schema &&
-      redshift_comment.orders_key.object_name == redshift_table.orders.name &&
-      redshift_comment.orders_key.constraint_name == "example_orders_pkey" &&
-      redshift_comment.orders_key.column_name == null
+      redshift_comment.orders_key.database == redshift_table.orders.database &&
+      redshift_comment.orders_key.schema == redshift_table.orders.schema &&
+      redshift_comment.orders_key.object == redshift_table.orders.name &&
+      redshift_comment.orders_key.constraint == "example_orders_pkey" &&
+      redshift_comment.orders_key.column == null
     )
     error_message = "The constraint comment must annotate the primary key Redshift names after the managed orders table."
   }

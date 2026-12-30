@@ -46,19 +46,19 @@ resource "redshift_schema" "local" {
 		for _, kind := range []string{"DATABASE", "SCHEMA", "TABLE", "VIEW", "COLUMN"} {
 			base += fmt.Sprintf(`
 resource "redshift_comment" %q {
-  database_name = redshift_database.local.name
+  database = redshift_database.local.name
   object_type = %[2]q
-  object_name = %[2]q == "DATABASE" ? redshift_database.local.name : %[2]q == "SCHEMA" ? redshift_schema.local.name : %[2]q == "VIEW" ? "fixture_view" : "fixture_table"
-  schema_name = contains(["TABLE", "VIEW", "COLUMN"], %[2]q) ? redshift_schema.local.name : null
-  column_name = %[2]q == "COLUMN" ? "id" : null
+  object = %[2]q == "DATABASE" ? redshift_database.local.name : %[2]q == "SCHEMA" ? redshift_schema.local.name : %[2]q == "VIEW" ? "fixture_view" : "fixture_table"
+  schema = contains(["TABLE", "VIEW", "COLUMN"], %[2]q) ? redshift_schema.local.name : null
+  column = %[2]q == "COLUMN" ? "id" : null
   text = %[3]q
 }
 data "redshift_comment" %[1]q {
-  database_name = redshift_comment.%[1]s.database_name
+  database = redshift_comment.%[1]s.database
   object_type = redshift_comment.%[1]s.object_type
-  object_name = redshift_comment.%[1]s.object_name
-  schema_name = redshift_comment.%[1]s.schema_name
-  column_name = redshift_comment.%[1]s.column_name
+  object = redshift_comment.%[1]s.object
+  schema = redshift_comment.%[1]s.schema
+  column = redshift_comment.%[1]s.column
 }`, strings.ToLower(kind), kind, text)
 		}
 
@@ -103,22 +103,22 @@ data "redshift_comment" %[1]q {
 		resource.TestStep{Config: configuration("updated", true)},
 		resource.TestStep{Config: configuration("", false), Check: func(*terraform.State) error {
 			for _, kind := range []string{"DATABASE", "SCHEMA", "TABLE", "VIEW", "COLUMN"} {
-				data := commentModel{DatabaseName: types.StringValue(name), ObjectType: types.StringValue(kind), ObjectName: types.StringValue("fixture_table")}
+				data := commentModel{Database: types.StringValue(name), ObjectType: types.StringValue(kind), Object: types.StringValue("fixture_table")}
 				switch kind {
 				case "DATABASE":
-					data.ObjectName = types.StringValue(name)
+					data.Object = types.StringValue(name)
 				case "SCHEMA":
-					data.ObjectName = types.StringValue("serving")
+					data.Object = types.StringValue("serving")
 				default:
-					data.SchemaName = types.StringValue("serving")
+					data.Schema = types.StringValue("serving")
 				}
 
 				if kind == "VIEW" {
-					data.ObjectName = types.StringValue("fixture_view")
+					data.Object = types.StringValue("fixture_view")
 				}
 
 				if kind == "COLUMN" {
-					data.ColumnName = types.StringValue("id")
+					data.Column = types.StringValue("id")
 				}
 
 				query, err := readCommentQuery(data)

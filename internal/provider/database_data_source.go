@@ -38,7 +38,7 @@ func (d *databaseDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 			"datashare_arn":      schema.StringAttribute{Computed: true, MarkdownDescription: "Backing producer datashare ARN; `null` for local databases. Shared lookups require `redshift:DescribeDataShares`."},
 			"database_type":      schema.StringAttribute{Computed: true, MarkdownDescription: databaseTypeDescription},
 			"with_permissions":   schema.BoolAttribute{Computed: true, MarkdownDescription: "Whether the shared database requires object grants."},
-			"share_name":         schema.StringAttribute{Computed: true, MarkdownDescription: "Producer share name; `null` for local databases."},
+			"datashare":          schema.StringAttribute{Computed: true, MarkdownDescription: "Producer share name; `null` for local databases."},
 			"producer_account":   schema.StringAttribute{Computed: true, MarkdownDescription: "Producer account ID; `null` for local databases."},
 			"producer_namespace": schema.StringAttribute{Computed: true, MarkdownDescription: "Producer namespace ID; `null` for local databases."},
 			"owner":              schema.StringAttribute{Computed: true, MarkdownDescription: "SQL user owning a local database; `null` for shared databases."},
@@ -104,7 +104,7 @@ func (d *databaseDataSource) Read(ctx context.Context, req datasource.ReadReques
 			return
 		}
 
-		source := shareSource{Account: data.ProducerAccount.ValueString(), Namespace: data.ProducerNamespace.ValueString(), Name: data.ShareName.ValueString()}
+		source := shareSource{Account: data.ProducerAccount.ValueString(), Namespace: data.ProducerNamespace.ValueString(), Name: data.Datashare.ValueString()}
 
 		value, err := d.datashareARN(ctx, source)
 		if err != nil {

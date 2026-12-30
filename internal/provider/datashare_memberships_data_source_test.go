@@ -18,7 +18,7 @@ var _ = registerParity(parityCase{source: newDatashareMembershipsDataSource, res
 func datashareMembershipItem(schema, kind string, all bool) map[string]attr.Value {
 	return map[string]attr.Value{
 		"database": types.StringValue("admin"), "datashare": types.StringValue("producer"), "schema": types.StringValue(schema),
-		"kind": types.StringValue(kind), "all": types.BoolValue(all),
+		"object_type": types.StringValue(kind), "all": types.BoolValue(all),
 	}
 }
 
@@ -57,7 +57,7 @@ func TestDatashareMembershipsList(t *testing.T) {
 		assert.Equal(t, 3, queries, "members and both candidate kinds are read once each")
 
 		for _, item := range items {
-			lookup := map[string]string{"database": "admin", "datashare": "producer", "schema": "serving", "kind": item["kind"].(types.String).ValueString()}
+			lookup := map[string]string{"database": "admin", "datashare": "producer", "schema": "serving", "object_type": item["object_type"].(types.String).ValueString()}
 			exerciseCatalogLookup(t, newDatashareMembershipDataSource, lookup, map[string]attr.Value{"all": item["all"], "exists": types.BoolValue(true)}, membershipCatalog())
 		}
 	}

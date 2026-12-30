@@ -11,12 +11,12 @@ import (
 var _ = registerLifecycleExemption("redshift_object_grant", "TestObjectGrantLifecycle uses exercisePrivilege and privilegeCatalog.")
 
 var _ = registerReplacementPolicy("redshift_object_grant", map[string]replaceRule{
-	"database_type":           replaceAlways,
-	"database_name":           replaceAlways,
-	"schema_name":             replaceAlways,
-	"object_name":             replaceAlways,
+	"database_type":           replaceConditional,
+	"database":                replaceAlways,
+	"schema":                  replaceAlways,
+	"object":                  replaceAlways,
 	"object_type":             replaceAlways,
-	"arguments":               replaceAlways,
+	"arguments":               replaceConditional,
 	"grantee":                 replaceAlways,
 	"grantee_type":            replaceAlways,
 	"privileges":              replaceNever,
@@ -25,7 +25,7 @@ var _ = registerReplacementPolicy("redshift_object_grant", map[string]replaceRul
 
 // TestObjectGrantLifecycle exercises explicit group privileges on a local table.
 func TestObjectGrantLifecycle(t *testing.T) {
-	exercisePrivilege(t, newObjectGrantResource, map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_name": "table", "object_type": "TABLE", "grantee_type": "GROUP", "grantee": "readers"}, []string{"SELECT", "INSERT"})
+	exercisePrivilege(t, newObjectGrantResource, map[string]string{"database": "warehouse", "schema": "serving", "object": "table", "object_type": "TABLE", "grantee_type": "GROUP", "grantee": "readers"}, []string{"SELECT", "INSERT"})
 }
 
 // TestObjectGrantScopeValidation rejects incompatible object/schema/name combinations.
@@ -37,7 +37,7 @@ func TestObjectGrantScopeValidation(t *testing.T) {
 	}{
 		{"DATABASE", "", "", true}, {"DATABASE", "serving", "", false}, {"SCHEMA", "serving", "", true}, {"SCHEMA", "", "", false}, {"SCHEMA", "serving", "table", false}, {"TABLE", "serving", "", false}, {"invalid", "", "", false},
 	} {
-		target, err := r.prepare(privilegeObject(t, r, map[string]string{"database_name": "warehouse", "schema_name": test.schema, "object_name": test.name, "object_type": test.kind, "grantee_type": "USER", "grantee": "reader"}))
+		target, err := r.prepare(privilegeObject(t, r, map[string]string{"database": "warehouse", "schema": test.schema, "object": test.name, "object_type": test.kind, "grantee_type": "USER", "grantee": "reader"}))
 		assert.Equal(t, test.valid, err == nil)
 
 		if test.valid {

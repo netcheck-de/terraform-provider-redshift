@@ -50,13 +50,13 @@ resource "redshift_rls_policy" "own_region" {
 
 # Without SELECT on its lookup table the policy cannot evaluate its predicate, so the grant exists before RLS applies.
 resource "redshift_policy_grant" "rls_regions" {
-  provider      = redshift.consumer
-  database_name = redshift_table.rls_regions.database
-  schema_name   = redshift_table.rls_regions.schema
-  object_name   = redshift_table.rls_regions.name
-  policy_type   = "RLS"
-  policy_name   = redshift_rls_policy.own_region.name
-  privileges    = ["SELECT"]
+  provider    = redshift.consumer
+  database    = redshift_table.rls_regions.database
+  schema      = redshift_table.rls_regions.schema
+  table       = redshift_table.rls_regions.name
+  policy_type = "RLS"
+  policy      = redshift_rls_policy.own_region.name
+  privileges  = ["SELECT"]
 
   # A replaced policy is a new catalog object without this grant, and Redshift does not report policy grants, so only a
   # replacement of the grant gives it back.

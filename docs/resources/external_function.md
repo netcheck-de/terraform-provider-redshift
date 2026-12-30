@@ -27,7 +27,7 @@ resource "redshift_external_function" "upper" {
   return_type     = "VARCHAR"
   volatility      = "STABLE"
   lambda_function = aws_lambda_function.upper.function_name
-  iam_role        = aws_iam_role.lambda_invoker.arn
+  iam_role_arn    = aws_iam_role.lambda_invoker.arn
   retry_timeout   = 3000
   max_batch_rows  = 500
 }
@@ -41,7 +41,7 @@ resource "redshift_external_function" "upper" {
 
 - `arguments` (List of String) Input argument data types in order, at most 32, from the types Lambda UDFs support: `SMALLINT`, `INTEGER`, `BIGINT`, `DECIMAL`, `REAL`, `DOUBLE PRECISION`, `CHAR`, `VARCHAR`, `BOOLEAN`, `DATE`, `TIMESTAMP`, and their aliases. Use `[]` for a function without arguments. With `name` they identify the overload.
 - `database` (String) Local database containing the function.
-- `iam_role` (String) `DEFAULT`, in any case, for the warehouse's default IAM role, or the ARN of an associated IAM role allowed to invoke the Lambda function; chain roles with commas and no spaces. Applied in place with `CREATE OR REPLACE`. Redshift does not expose it in a documented catalog view, so changes made outside Terraform are not detected and import leaves it unset until the next apply restates the function.
+- `iam_role_arn` (String) `DEFAULT`, in any case, for the warehouse's default IAM role, or the ARN of an associated IAM role allowed to invoke the Lambda function; chain roles with commas and no spaces. Applied in place with `CREATE OR REPLACE`. Redshift does not expose it in a documented catalog view, so changes made outside Terraform are not detected and import leaves it unset until the next apply restates the function.
 - `lambda_function` (String) Name or ARN of the Lambda function Redshift invokes. Applied in place with `CREATE OR REPLACE`, which requires a superuser. Redshift does not expose it in a documented catalog view, so changes made outside Terraform are not detected and import leaves it unset until the next apply restates the function.
 - `name` (String) Function name; AWS recommends the reserved `f_` prefix to avoid conflicts with built-in functions.
 - `return_type` (String) Result data type, from the same types as `arguments`.
@@ -82,14 +82,14 @@ DROP FUNCTION schema.name(arguments);
 ## Lifecycle and Ownership
 
 The Lambda function, its execution role, and the IAM role that lets the warehouse invoke it belong to the AWS
-provider; associate that role with the cluster or namespace, or use `iam_role = "default"`. Creating the function
+provider; associate that role with the cluster or namespace, or use `iam_role_arn = "default"`. Creating the function
 requires superuser or the `CREATE [ OR REPLACE ] EXTERNAL FUNCTION` privilege and `USAGE ON LANGUAGE exfunc`.
 
 `name` and the canonical `arguments`, the argument types without length or precision, identify the overload.
 `CREATE OR REPLACE EXTERNAL FUNCTION` and `ALTER FUNCTION ... OWNER TO` require a superuser. `DROP FUNCTION` does
 **not** cascade; remove dependent views first.
 
-No documented catalog view reports `lambda_function`, `iam_role`, or the retry and batch options, so there is no
+No documented catalog view reports `lambda_function`, `iam_role_arn`, or the retry and batch options, so there is no
 `redshift_external_function` data source: a lookup could not report the Lambda options. `redshift_external_functions`
 lists Lambda UDFs with their signature, return type, volatility, and owner, and `redshift_routine_parameters` lists their
 parameters.
@@ -113,7 +113,7 @@ arguments share one statement, and an option removed from the configuration fall
 | `return_type` given another length or precision                                                | `CREATE OR REPLACE EXTERNAL FUNCTION`                                                                                                 |
 | `return_type` changed to another base type, or known only during apply                         | replaces the function: `OR REPLACE` requires the same data types                                                                      |
 | `volatility` changed, or removed while `STABLE`                                                | `CREATE OR REPLACE EXTERNAL FUNCTION`; an omitted `volatility` is `VOLATILE`                                                          |
-| `lambda_function` or `iam_role`                                                                | `CREATE OR REPLACE EXTERNAL FUNCTION`                                                                                                 |
+| `lambda_function` or `iam_role_arn`                                                            | `CREATE OR REPLACE EXTERNAL FUNCTION`                                                                                                 |
 | `retry_timeout`, `max_batch_rows`, `max_batch_size`, or `max_batch_size_unit` set or changed   | `CREATE OR REPLACE EXTERNAL FUNCTION` with the new option                                                                             |
 | `retry_timeout`, `max_batch_rows`, `max_batch_size`, or `max_batch_size_unit` removed          | `CREATE OR REPLACE EXTERNAL FUNCTION` without the option, so the Redshift default applies; without a unit, `max_batch_size` counts KB |
 | `owner` set to a value other than the current owner, or changed                                | `ALTER FUNCTION ... OWNER TO`, after any `CREATE OR REPLACE EXTERNAL FUNCTION`                                                        |
@@ -124,7 +124,7 @@ Terraform is restored with `CREATE OR REPLACE EXTERNAL FUNCTION`. A configured `
 back with `ALTER FUNCTION ... OWNER TO`, and an omitted one follows the catalog. A result type with another base type
 replaces the function; `pg_proc` reports types without length or precision, so a change to those alone is not
 detected. A dropped overload, including one re-created outside Terraform with other argument types, is removed from
-state, and the next plan creates it again. `lambda_function`, `iam_role`, `retry_timeout`, `max_batch_rows`,
+state, and the next plan creates it again. `lambda_function`, `iam_role_arn`, `retry_timeout`, `max_batch_rows`,
 `max_batch_size`, and `max_batch_size_unit` are never read back: Terraform keeps the configured values, so changes made
 outside Terraform are not detected, and an import leaves them unset until the first apply restates the definition with
 `CREATE OR REPLACE EXTERNAL FUNCTION`.

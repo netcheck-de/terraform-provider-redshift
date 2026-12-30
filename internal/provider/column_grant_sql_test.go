@@ -21,13 +21,13 @@ func columnGrantTestModel(fields map[string]string, columns map[string][]string)
 	}
 
 	return columnGrantModel{
-		ID: types.StringNull(), DatabaseName: value("database_name"), SchemaName: value("schema_name"), ObjectName: value("object_name"),
+		ID: types.StringNull(), Database: value("database"), Schema: value("schema"), Relation: value("relation"),
 		Grantee: value("grantee"), GranteeType: value("grantee_type"), Privileges: columnGrantValue(columns),
 	}
 }
 
 // columnGrantBaseFields is a role tuple on the fixture relation.
-var columnGrantBaseFields = map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_name": "events", "grantee": "example:readers", "grantee_type": "ROLE"}
+var columnGrantBaseFields = map[string]string{"database": "warehouse", "schema": "serving", "relation": "events", "grantee": "example:readers", "grantee_type": "ROLE"}
 
 // TestColumnGrantSQL pins the checks, catalog read, and column GRANT/REVOKE statements of every grantee form.
 func TestColumnGrantSQL(t *testing.T) {
@@ -70,10 +70,10 @@ func TestColumnGrantSQL(t *testing.T) {
 		{"user", render(map[string]string{"grantee_type": "USER", "grantee": "analyst"}, nil, map[string][]string{"UPDATE": {"label"}})},
 		{"group", render(map[string]string{"grantee_type": "GROUP", "grantee": "readers"}, nil, map[string][]string{"SELECT": {"id"}})},
 		{"public", render(map[string]string{"grantee_type": "PUBLIC", "grantee": "public"}, map[string][]string{"SELECT": {"label"}}, map[string][]string{"SELECT": {"id"}})},
-		{"quoted_identifiers", render(map[string]string{"database_name": `Odd"Database`, "schema_name": `Odd"Schema`, "object_name": `Odd"Table`, "grantee": `Odd"Role`}, nil, map[string][]string{"SELECT": {`Odd"Column`, "UPPER"}})},
+		{"quoted_identifiers", render(map[string]string{"database": `Odd"Database`, "schema": `Odd"Schema`, "relation": `Odd"Table`, "grantee": `Odd"Role`}, nil, map[string][]string{"SELECT": {`Odd"Column`, "UPPER"}})},
 		{"public_other_name", render(map[string]string{"grantee_type": "PUBLIC", "grantee": "readers"}, nil, both)},
 		{"unsupported_grantee_type", render(map[string]string{"grantee_type": "DATASHARE"}, nil, both)},
-		{"missing_schema_name", render(map[string]string{"schema_name": ""}, nil, both)},
+		{"missing_schema_name", render(map[string]string{"schema": ""}, nil, both)},
 		{"unsupported_privilege", render(nil, nil, map[string][]string{"DELETE": {"id"}})},
 		{"empty_column_set", render(nil, nil, map[string][]string{"SELECT": {}})},
 		{"empty_column_name", render(nil, nil, map[string][]string{"SELECT": {""}})},

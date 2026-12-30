@@ -22,12 +22,12 @@ For SQL syntax, see AWS
 ```terraform
 # The masking expression reads a lookup table, which the policy itself needs SELECT on.
 resource "redshift_policy_grant" "exempt_lookup" {
-  database_name = redshift_masking_policy.email.database
-  schema_name   = "public"
-  object_name   = "masking_exempt_emails"
-  policy_type   = "MASKING"
-  policy_name   = redshift_masking_policy.email.name
-  privileges    = ["SELECT"]
+  database    = redshift_masking_policy.email.database
+  schema      = "public"
+  table       = "masking_exempt_emails"
+  policy_type = "MASKING"
+  policy      = redshift_masking_policy.email.name
+  privileges  = ["SELECT"]
 }
 ```
 
@@ -37,12 +37,12 @@ resource "redshift_policy_grant" "exempt_lookup" {
 
 ### Required
 
-- `database_name` (String) Local database that holds the lookup table and the policy.
-- `object_name` (String) Lookup table that the policy's expression reads.
-- `policy_name` (String) Policy that receives the permission.
+- `database` (String) Local database that holds the lookup table and the policy.
+- `policy` (String) Policy that receives the permission.
 - `policy_type` (String) `RLS` for a row-level security policy or `MASKING` for a dynamic data masking policy.
 - `privileges` (Set of String) Privileges Terraform grants: `["SELECT"]`, the only permission a policy can hold, or empty to revoke it. Redshift does not report grants to policies, so this records what Terraform applied and does not detect changes made outside Terraform.
-- `schema_name` (String) Schema of the lookup table.
+- `schema` (String) Schema of the lookup table.
+- `table` (String) Lookup table that the policy's expression reads.
 
 ### Read-Only
 
@@ -55,10 +55,10 @@ Simplified SQL used by the provider to manage this resource.
 
 ```sql
 -- Allow a policy to read a lookup table.
-GRANT SELECT ON TABLE ... TO { RLS | MASKING } POLICY policy_name;
+GRANT SELECT ON TABLE ... TO { RLS | MASKING } POLICY policy;
 
 -- Revoke a policy's access to a lookup table.
-REVOKE SELECT ON TABLE ... FROM { RLS | MASKING } POLICY policy_name;
+REVOKE SELECT ON TABLE ... FROM { RLS | MASKING } POLICY policy;
 ```
 
 ## Lifecycle and Ownership
@@ -79,12 +79,12 @@ Refresh checks only that the database, schema, lookup table, and policy exist an
 update runs `GRANT` or `REVOKE` for the difference between the recorded and the configured `privileges` and cannot
 re-read the result; every change to the tuple itself replaces the grant.
 
-| Change                                           | Result                                                                                                                                                       |
-|--------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `database_name`, `schema_name`, or `object_name` | replaces the grant: they name another lookup table, so the recorded privileges on the old table are revoked and the configured ones granted on the new table |
-| `policy_type` or `policy_name`                   | replaces the grant: they name another policy                                                                                                                 |
-| `privileges` set to `["SELECT"]`                 | `GRANT SELECT ON TABLE ... TO RLS POLICY ...` or `TO MASKING POLICY ...`                                                                                     |
-| `privileges` set to `[]`                         | `REVOKE SELECT ON TABLE ... FROM RLS POLICY ...` or `FROM MASKING POLICY ...`                                                                                |
+| Change                           | Result                                                                                                                                                       |
+|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `database`, `schema`, or `table` | replaces the grant: they name another lookup table, so the recorded privileges on the old table are revoked and the configured ones granted on the new table |
+| `policy_type` or `policy`        | replaces the grant: they name another policy                                                                                                                 |
+| `privileges` set to `["SELECT"]` | `GRANT SELECT ON TABLE ... TO RLS POLICY ...` or `TO MASKING POLICY ...`                                                                                     |
+| `privileges` set to `[]`         | `REVOKE SELECT ON TABLE ... FROM RLS POLICY ...` or `FROM MASKING POLICY ...`                                                                                |
 
 A create grants the configured `privileges` without comparing them with anything, and a deletion revokes the recorded
 ones; see [Import](#import) for imported grants.
@@ -101,11 +101,11 @@ Use an `import` block with a JSON identity:
 import {
   to = redshift_policy_grant.exempt_lookup
   id = jsonencode({
-    database_name = "warehouse"
-    schema_name   = "public"
-    object_name   = "masking_exempt_emails"
-    policy_type   = "MASKING"
-    policy_name   = "mask_email"
+    database    = "warehouse"
+    schema      = "public"
+    table       = "masking_exempt_emails"
+    policy_type = "MASKING"
+    policy      = "mask_email"
   })
 }
 ```
@@ -114,7 +114,7 @@ Alternatively, use `terraform import`:
 
 ```shell
 terraform import redshift_policy_grant.exempt_lookup \
-  '{"database_name":"warehouse","schema_name":"public","object_name":"masking_exempt_emails","policy_type":"MASKING","policy_name":"mask_email"}'
+  '{"database":"warehouse","schema":"public","table":"masking_exempt_emails","policy_type":"MASKING","policy":"mask_email"}'
 ```
 
 Import cannot read the grant, so the imported state records no privileges and the next apply runs `GRANT` for the

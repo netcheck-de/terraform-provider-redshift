@@ -23,12 +23,12 @@ type columnGrantResource struct {
 type columnGrantModel struct {
 	// ID records the permission tuple within the configured warehouse.
 	ID types.String `tfsdk:"id"`
-	// DatabaseName is the local database holding the relation.
-	DatabaseName types.String `tfsdk:"database_name"`
-	// SchemaName is the relation's schema.
-	SchemaName types.String `tfsdk:"schema_name"`
-	// ObjectName is the table or view.
-	ObjectName types.String `tfsdk:"object_name"`
+	// Database is the local database holding the relation.
+	Database types.String `tfsdk:"database"`
+	// Schema is the relation's schema.
+	Schema types.String `tfsdk:"schema"`
+	// Relation is the table or view.
+	Relation types.String `tfsdk:"relation"`
 	// Grantee is the receiving identity; public for PUBLIC.
 	Grantee types.String `tfsdk:"grantee"`
 	// GranteeType is ROLE, USER, GROUP, or PUBLIC.
@@ -37,8 +37,11 @@ type columnGrantModel struct {
 	Privileges types.Map `tfsdk:"privileges"`
 }
 
+// columnGrantRenamed maps retired attribute names; object_name always named a table or view.
+var columnGrantRenamed = renamedAttributesWithObject("relation")
+
 // columnGrantFields are the identity attributes persisted in the JSON import ID.
-var columnGrantFields = []string{"database_name", "schema_name", "object_name", "grantee", "grantee_type"}
+var columnGrantFields = []string{"database", "schema", "relation", "grantee", "grantee_type"}
 
 var _ = registerResource(newColumnGrantResource)
 
@@ -53,36 +56,33 @@ func (r *columnGrantResource) Metadata(_ context.Context, req resource.MetadataR
 // Schema defines the relation/grantee identity and the privilege-to-columns map.
 func (r *columnGrantResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	attributes := map[string]schema.Attribute{
-		"id":            idAttribute(),
-		"database_name": privilegeString("Local database containing the table or view.", false),
-		"schema_name":   privilegeString("Schema containing the table or view.", false),
-		"object_name":   privilegeString("Table, view, or materialized view whose columns are granted; late-binding views do not support column privileges.", false),
+		"id":       idAttribute(),
+		"database": privilegeString("Local database containing the table or view.", false),
+		"schema":   privilegeString("Schema containing the table or view.", false),
+		"relation": privilegeString("Table, view, or materialized view whose columns are granted; late-binding views do not support column privileges.", false),
 		"privileges": schema.MapAttribute{
 			Required: true, ElementType: types.SetType{ElemType: types.StringType},
 			MarkdownDescription: "Exact explicit column privileges: a map from `SELECT` or `UPDATE` to the set of column names that hold it. " +
 				"Views accept only `SELECT`. Column names are quoted; write them as the catalog stores them, which is lower case unless `enable_case_sensitive_identifier` is on. An empty map revokes every column privilege of this tuple; updated in place.",
 			Validators: []validator.Map{
 				mapvalidator.KeysAre(stringvalidator.OneOf(privilegeNames(columnGrantPrivileges)...)),
-				mapvalidator.ValueSetsAre(setvalidator.SizeAtLeast(1), setvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1))),
+				mapvalidator.ValueSetsAre(setvalidator.SizeAtLeast(1), setvalidator.NoNullValues(), setvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1))),
 			},
 		},
 	}
 	attributes["grantee"] = privilegeString("Receiving identity name; use `public` for `PUBLIC`.", false)
 	attributes["grantee_type"] = privilegeString("`ROLE`, `USER`, `GROUP`, or `PUBLIC`.", false, "ROLE", "USER", "GROUP", "PUBLIC")
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Owns the exact column-level `SELECT` and `UPDATE` privileges of one grantee on one table or view. Table-level grants, other grantees, and other relations are independent.",
 		Attributes:          attributes,
 	}
-	foldNames(&resp.Schema, "database_name", "schema_name", "object_name")
+	foldNames(&resp.Schema, "database", "schema", "relation")
 }
 
 // read refreshes the tuple's column privileges, reporting false when the grantee, database, or relation is gone.
 // managed reads reject privilege names the resource cannot reconcile; lookups observe them instead.
 func (r *columnGrantResource) read(ctx context.Context, data *columnGrantModel, managed bool) (columnGrantTarget, bool, error) {
-	if err := r.bound(data.ID, r.database.ValueString()); err != nil {
-		return columnGrantTarget{}, false, err
-	}
-
 	target, err := prepareColumnGrant(*data)
 	if err != nil {
 		return target, false, err
@@ -110,7 +110,6 @@ func (r *columnGrantResource) read(ctx context.Context, data *columnGrantModel, 
 	}
 
 	data.Privileges = columnGrantValue(columns)
-	data.ID = normalizeLegacyIdentity(data.ID, false)
 
 	return target, true, nil
 }
@@ -198,7 +197,7 @@ func (r *columnGrantResource) Create(ctx context.Context, req resource.CreateReq
 // columnGrantField returns one identity attribute by its JSON key.
 func columnGrantField(data columnGrantModel, field string) string {
 	return map[string]types.String{
-		"database_name": data.DatabaseName, "schema_name": data.SchemaName, "object_name": data.ObjectName,
+		"database": data.Database, "schema": data.Schema, "relation": data.Relation,
 		"grantee": data.Grantee, "grantee_type": data.GranteeType,
 	}[field].ValueString()
 }
@@ -285,4 +284,9 @@ func (r *columnGrantResource) Delete(ctx context.Context, req resource.DeleteReq
 // ImportState restores the tuple from its JSON identity; Read then fills the privileges.
 func (r *columnGrantResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	importIdentity(ctx, req, resp, columnGrantFields...)
+}
+
+// UpgradeState renames the attributes and ID keys of state written before version 0.8.
+func (r *columnGrantResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return stateUpgraders(columnGrantRenamed, nil)
 }

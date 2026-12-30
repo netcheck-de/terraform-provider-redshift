@@ -12,7 +12,7 @@ var _ = registerDataSource(newCopyJobDataSource)
 // newCopyJobDataSource reads one copy job's definition, AUTO setting and IAM role without owning it.
 func newCopyJobDataSource() datasource.DataSource {
 	return lookupDescriptions(newCatalogDataSource(catalogSpec{
-		name: "copy_job", factory: newCopyJobResource, computed: []string{"iam_role", "auto", "source", "format", "format_argument", "parameters"},
+		name: "copy_job", factory: newCopyJobResource, computed: []string{"iam_role_arn", "auto", "source", "format", "format_argument", "parameters"},
 		identityFields: []string{"name"}, identityDatabase: "database",
 		lookup: func(ctx context.Context, client *resourceClient, data *types.Object) (bool, error) {
 			attributes := data.Attributes()
@@ -20,7 +20,7 @@ func newCopyJobDataSource() datasource.DataSource {
 
 			found, err := readCopyJob(ctx, client, &model)
 			if err == nil && found {
-				lookupValue(data, "iam_role", model.IAMRole)
+				lookupValue(data, "iam_role_arn", model.IAMRole)
 				lookupValue(data, "auto", model.Auto)
 				lookupValue(data, "table", model.Table)
 				lookupValue(data, "source", model.Source)
@@ -40,7 +40,7 @@ const copyJobDefinitionReadback = " Read from `SYS_COPY_JOB.copy_query`; unavail
 // copyJobOutputDescriptions describe what the lookup can observe instead of the resource's apply-time behavior.
 var copyJobOutputDescriptions = map[string]string{
 	"name":            "Job name.",
-	"iam_role":        "IAM role ARN the job's `COPY` command uses, as `SYS_COPY_JOB` reports it.",
+	"iam_role_arn":    "IAM role ARN the job's `COPY` command uses, as `SYS_COPY_JOB` reports it.",
 	"auto":            "Whether Redshift loads new files automatically (`AUTO ON`).",
 	"source":          "Amazon S3 prefix the job monitors." + copyJobDefinitionReadback,
 	"format":          "Data format of the `COPY` command." + copyJobDefinitionReadback,

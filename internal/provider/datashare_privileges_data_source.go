@@ -20,16 +20,16 @@ func newDatasharePrivilegesDataSource() datasource.DataSource {
 		name:        "datashare_privileges",
 		description: "Lists the explicit `ALTER` and `SHARE` permissions on the outbound datashares of every producer database of the provider's namespace from `SVV_DATASHARE_PRIVILEGES`, one element per share and grantee, without taking ownership. Superusers and users with the `ACCESS SYSTEM TABLE` permission see every grant; other users see only the identities they have access to or own.",
 		filters: map[string]schema.Attribute{
-			"datashare_name": discoveryFilter("Only permissions on this outbound datashare; all visible shares when omitted."),
-			"grantee":        discoveryFilter("Only permissions of this user, role, or group; `public` selects `PUBLIC`. All grantees when omitted."),
-			"grantee_type":   discoveryGranteeTypeFilter(),
+			"datashare":    discoveryFilter("Only permissions on this outbound datashare; all visible shares when omitted."),
+			"grantee":      discoveryFilter("Only permissions of this user, role, or group; `public` selects `PUBLIC`. All grantees when omitted."),
+			"grantee_type": discoveryGranteeTypeFilter(),
 		},
-		element: describedOutputs(collectionElement(newDatasharePrivilegeResource, "database_name", "datashare_name", "grantee", "grantee_type", "privileges"), map[string]string{
-			"database_name": "Producer database owning the datashare.",
-			"privileges":    "Explicit permissions of the grantee on the share: `ALTER`, `SHARE`, or both.",
+		element: describedOutputs(collectionElement(newDatasharePrivilegeResource, "database", "datashare", "grantee", "grantee_type", "privileges"), map[string]string{
+			"database":   "Producer database owning the datashare.",
+			"privileges": "Explicit permissions of the grantee on the share: `ALTER`, `SHARE`, or both.",
 		}),
 		list: func(ctx context.Context, client *resourceClient, filters types.Object) ([]map[string]attr.Value, error) {
-			rows, err := client.selectRows(ctx, client.database.ValueString(), listDatasharePrivilegesQuery(objectString(filters, "datashare_name"), objectString(filters, "grantee")))
+			rows, err := client.selectRows(ctx, client.database.ValueString(), listDatasharePrivilegesQuery(objectString(filters, "datashare"), objectString(filters, "grantee")))
 			if err != nil {
 				return nil, err
 			}
@@ -72,7 +72,7 @@ func newDatasharePrivilegesDataSource() datasource.DataSource {
 				}
 
 				items = append(items, map[string]attr.Value{
-					"database_name": types.StringValue(item.database), "datashare_name": types.StringValue(item.share),
+					"database": types.StringValue(item.database), "datashare": types.StringValue(item.share),
 					"grantee": types.StringValue(item.grantee), "grantee_type": types.StringValue(item.granteeType),
 					"privileges": types.SetValueMust(types.StringType, values),
 				})

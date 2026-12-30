@@ -165,6 +165,9 @@ this order: explicit column renames, dropped constraints (foreign keys first), a
 primary key first, foreign keys last), and `OWNER TO`. The statements share no transaction: when one fails, for example
 a `DROP COLUMN` that a view depends on, the earlier ones stay applied and the next plan shows what is left.
 
+The plan warns about every column that an in-place update drops, because Terraform shows it as an ordinary update. A
+table replacement gets no extra warning.
+
 To preserve a column's data, set `renamed_from` to its old name and `name` to its new name. Update every configured
 primary, unique, foreign, distribution, and sort key reference to the new name in the same change. Redshift updates
 existing catalog references in place; the provider does not drop and recreate otherwise unchanged constraints or keys.

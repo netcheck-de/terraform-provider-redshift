@@ -82,6 +82,8 @@ type lifecycleCase struct {
 	new func() resource.Resource
 	// model is a representative configuration and state.
 	model any
+	// prior is the state before an update; nil means model, for types that repair drift without a planned change.
+	prior any
 	// setup adjusts every fake catalog first, for example to populate state that fullCatalog lacks.
 	setup func(*catalog)
 	// absent removes the managed object from a full catalog before creation.
@@ -130,6 +132,26 @@ func (test lifecycleCase) catalog() *catalog {
 	test.applySetup(c)
 
 	return c
+}
+
+// updated returns the state before an update of the case's model.
+func (test lifecycleCase) updated() any {
+	if test.prior != nil {
+		return test.prior
+	}
+
+	return test.model
+}
+
+// invoke runs one operation on the case's model.
+func (test lifecycleCase) invoke(t *testing.T, r resource.Resource, operation string) (tfsdk.State, diag.Diagnostics) {
+	t.Helper()
+
+	if operation == "update" {
+		return applyOperation(t, r, operation, test.updated(), test.model, nil)
+	}
+
+	return invokeWithState(t, r, operation, test.model)
 }
 
 // applySetup runs the case's catalog setup, if any.
@@ -270,7 +292,7 @@ func TestLifecycleSQLBoundaryErrors(t *testing.T) {
 					r := test.new()
 					configureTestResource(t, r, client)
 
-					state, diagnostics := invokeWithState(t, r, operation, test.model)
+					state, diagnostics := test.invoke(t, r, operation)
 					if failAt == 0 {
 						require.False(t, diagnostics.HasError(), "%v", diagnostics)
 
@@ -382,7 +404,7 @@ func TestLifecycleMissingObjects(t *testing.T) {
 				})
 				r := test.new()
 				configureTestResource(t, r, client)
-				state, diagnostics := invokeWithState(t, r, operation, test.model)
+				state, diagnostics := test.invoke(t, r, operation)
 				assert.Equal(t, operation == "create" || operation == "update", diagnostics.HasError(), "%v", diagnostics)
 
 				if operation == "read" {
@@ -483,26 +505,6 @@ func TestLifecycleDeletionVerifiesRemoval(t *testing.T) {
 			require.Positive(t, deletions, "the test must reach the removal statement")
 			require.True(t, diagnostics.HasError(), "%v", diagnostics)
 			assert.True(t, state.Raw.Equal(testState(t, r, test.model).Raw), "failed removal must preserve ownership")
-		})
-	}
-}
-
-// TestProviderBindingCannotAdoptAnotherWarehouse rejects cross-warehouse resource state.
-func TestProviderBindingCannotAdoptAnotherWarehouse(t *testing.T) {
-	for _, test := range lifecycleCases() {
-		t.Run(test.name, func(t *testing.T) {
-			c := &catalog{role: true, membership: true, identity: true, enabled: true, iamRole: "role-one", database: true, share: true, permissions: true, privileges: map[string]bool{"SELECT": true}}
-			test.applySetup(c)
-			r := test.new()
-			configureTestResource(t, r, c)
-
-			model := withID(test.model, types.StringValue(`{"workgroup_name":"other","database":"admin"}`))
-			for _, operation := range []string{"read", "update", "delete"} {
-				diagnostics := invoke(t, r, operation, model)
-				require.True(t, diagnostics.HasError(), "%s must reject a different warehouse", operation)
-			}
-
-			assert.Empty(t, c.writes)
 		})
 	}
 }

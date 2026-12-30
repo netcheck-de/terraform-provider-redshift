@@ -10,7 +10,7 @@ Reads explicit local database, schema, table (including views), function, proced
 privileges, or the privileges common to all current tables, functions, or procedures of a schema. See AWS
 [GRANT](https://docs.aws.amazon.com/redshift/latest/dg/r_GRANT.html).
 
-Set `database_type = "shared"` to read a consumer database's `DATABASE`, `SCHEMA`, `TABLE`, or name-wide routine
+Set `database_type = "SHARED"` to read a consumer database's `DATABASE`, `SCHEMA`, `TABLE`, or name-wide routine
 grants through qualified `SHOW GRANTS` from the administration database. Shared `FUNCTION` and `PROCEDURE` select
 the corresponding producer routine kind, omit `arguments`, and use the consumer's `FUNCTION` ACL readback. Shared
 `ALL TABLES`, `ALL FUNCTIONS`, and `ALL PROCEDURES` list distinct members and intersect their individual
@@ -57,10 +57,9 @@ SELECT DISTINCT ... FROM svv_redshift_functions WHERE database_name = '...' AND 
 
 ## Read Behavior
 
-`id` (String, computed) is the permission tuple's JSON identity, using the paired resource's warehouse, provider
-database, `database_name`, `database_type`, `schema_name`, `object_name`, `object_type`, `arguments`, `grantee`, and
-`grantee_type` keys
-that are set. An existing tuple with no explicit privileges still has an ID.
+`id` (String, computed) is the permission tuple's JSON identity, using the paired resource's `database`,
+`database_type`, `schema`, `object`, `object_type`, `arguments`, `grantee`, and `grantee_type` keys that are set.
+An existing tuple with no explicit privileges still has an ID.
 
 No explicit grants returns an empty set; a missing target or grantee raises an error. Unlike resource reconciliation,
 observational reads can include newly introduced privilege names. `grant_option_privileges` lists the privileges a user

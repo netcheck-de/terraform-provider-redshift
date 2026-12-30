@@ -21,7 +21,6 @@ var (
 	tableEncodings     = []sqlclient.Keyword{"AZ64", "BYTEDICT", "DELTA", "DELTA32K", "LZO", "MOSTLY8", "MOSTLY16", "MOSTLY32", "RAW", "RUNLENGTH", "TEXT255", "TEXT32K", "ZSTD"}
 	tableDistStyles    = []sqlclient.Keyword{"AUTO", "EVEN", "KEY", "ALL"}
 	tableSortKeyStyles = []sqlclient.Keyword{"AUTO", "COMPOUND", "INTERLEAVED", "NONE"}
-	tableBackupModes   = []sqlclient.Keyword{"YES", "NO"}
 	// tableEncodingsBlockingResize are the encodings whose columns ALTER COLUMN TYPE refuses to resize.
 	tableEncodingsBlockingResize = []sqlclient.Keyword{"BYTEDICT", "RUNLENGTH", "TEXT255", "TEXT32K"}
 	// tableKeyTypes are the canonical spellings, without modifiers, of the types CREATE TABLE allows for
@@ -103,8 +102,8 @@ type tableSpec struct {
 	sortStyle sqlclient.Keyword
 	// sortKey lists the sort key columns in order; empty for AUTO and NONE.
 	sortKey []string
-	// backup is "" when not configured.
-	backup sqlclient.Keyword
+	// backup is nil when not configured.
+	backup *bool
 	// effectiveDistKey is the column Redshift distributes on: the declared key, or under AUTO the key Redshift
 	// chose, as far as it is known; "" otherwise.
 	effectiveDistKey string
@@ -333,9 +332,7 @@ func tableDefinitionSpec(data tableModel, migrationHints bool) (tableSpec, error
 		return spec, err
 	}
 
-	if spec.backup, err = tableKeyword(data.Backup, "backup", tableBackupModes...); err != nil {
-		return spec, err
-	}
+	spec.backup = knownBool(data.Backup)
 
 	spec.resolveEffective(data)
 
@@ -767,7 +764,7 @@ func createTableStatements(spec tableSpec) ([]string, error) {
 	}
 
 	create := sqlclient.Stmt("CREATE TABLE").Qualified(spec.schema, spec.name).Paren(items...).
-		When(spec.backup != "", func(s sqlclient.Statement) sqlclient.Statement { return s.Kw("BACKUP", spec.backup) }).
+		OptToggle(spec.backup, "BACKUP YES", "BACKUP NO").
 		Kw("DISTSTYLE", spec.distStyle).
 		When(spec.distStyle == "KEY", func(s sqlclient.Statement) sqlclient.Statement {
 			return s.Kw("DISTKEY").Paren(sqlclient.Ident(spec.distKey))
@@ -1126,7 +1123,7 @@ func tableReplacements(prev, plan tableSpec) map[string]string {
 		}
 	}
 
-	if prev.backup != "" && plan.backup != "" && prev.backup != plan.backup {
+	if prev.backup != nil && plan.backup != nil && *prev.backup != *plan.backup {
 		reasons["backup"] = "ALTER TABLE cannot change BACKUP"
 	}
 

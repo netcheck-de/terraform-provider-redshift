@@ -14,9 +14,9 @@ See AWS [SVV_COLUMN_PRIVILEGES](https://docs.aws.amazon.com/redshift/latest/dg/r
 
 ```terraform
 data "redshift_column_grants" "events" {
-  database_name = "analytics"
-  schema_name   = "reporting"
-  object_name   = "events"
+  database = "analytics"
+  schema   = "reporting"
+  relation = "events"
 }
 
 output "events_column_grants" {
@@ -30,11 +30,11 @@ output "events_column_grants" {
 
 ### Optional
 
-- `database_name` (String) Database whose grants are listed; defaults to the provider's `database`.
+- `database` (String) Database whose grants are listed; defaults to the provider's `database`.
 - `grantee` (String) Only grants to this identity name; `public` for `PUBLIC`.
 - `grantee_type` (String) Only grants to `USER`, `ROLE`, `GROUP`, or `PUBLIC` identities.
-- `object_name` (String) Only grants on this table or view.
-- `schema_name` (String) Only grants on objects in this schema.
+- `relation` (String) Only grants on this table or view.
+- `schema` (String) Only grants on objects in this schema.
 
 ### Read-Only
 
@@ -46,12 +46,12 @@ output "events_column_grants" {
 
 Read-Only:
 
-- `database_name` (String) Database containing the relation.
+- `database` (String) Database containing the relation.
 - `grantee` (String) Receiving identity name; `public` for `PUBLIC`.
 - `grantee_type` (String) `USER`, `ROLE`, `GROUP`, or `PUBLIC`.
-- `object_name` (String) Table, view, or materialized view.
 - `privileges` (Map of Set of String) Map from `SELECT` or `UPDATE` to the set of columns that hold it.
-- `schema_name` (String) Schema containing the relation.
+- `relation` (String) Table, view, or materialized view.
+- `schema` (String) Schema containing the relation.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements
@@ -70,6 +70,6 @@ SELECT ... FROM svv_column_privileges WHERE ...;
 All filters are optional and combine with `AND`; an empty result is an empty list. `privileges` maps `SELECT` and
 `UPDATE` to the columns that hold them. Superusers and users with the `ACCESS SYSTEM TABLE` permission see every grant;
 other users see only the identities they have access to or own. Column grants have no grant option. `id` is the
-listing's provider-relative JSON identity: the target `database_name` and the configured filters.
+listing's provider-relative JSON identity: the target `database` and the configured filters.
 
 A database that does not exist or is not local, such as a datashare consumer database, lists nothing.

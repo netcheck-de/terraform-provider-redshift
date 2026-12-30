@@ -51,6 +51,7 @@ func (r *roleGrantResource) Metadata(_ context.Context, req resource.MetadataReq
 // Schema defines one granted role, exactly one recipient type, and the user-only admin option.
 func (r *roleGrantResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Grants one role to a receiving role or database user, including sys: roles, optionally WITH ADMIN OPTION for a user.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -77,10 +78,6 @@ func (r *roleGrantResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 
 // read validates recipient selection, checks explicit role membership, and refreshes a user's admin option.
 func (r *roleGrantResource) read(ctx context.Context, data *roleGrantModel) (bool, error) {
-	if err := r.bound(data.ID, r.database.ValueString()); err != nil {
-		return false, err
-	}
-
 	rows, err := r.selectRows(ctx, r.database.ValueString(), readRoleGrantQuery(*data))
 	if err != nil || len(rows) == 0 {
 		return false, err
@@ -201,7 +198,6 @@ func (r *roleGrantResource) Read(ctx context.Context, req resource.ReadRequest, 
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -212,11 +208,6 @@ func (r *roleGrantResource) Update(ctx context.Context, req resource.UpdateReque
 	resp.Diagnostics.Append(req.State.Get(ctx, &previous)...)
 
 	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.bound(previous.ID, r.database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update Redshift role membership", err.Error())
 		return
 	}
 

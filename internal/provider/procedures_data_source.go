@@ -24,7 +24,7 @@ func newProceduresDataSource() datasource.DataSource {
 		description: "Lists stored procedures in one database from `PG_PROC_INFO`, one element per overload, as `redshift_procedure` manages them. " +
 			"`redshift_routine_parameters` reports every argument with its name and mode, and `redshift_procedure` the body. " + discoveryLocalScope,
 		filters: routineCollectionFilters("name", "procedures"),
-		element: routineCollectionElement(newProcedureResource, descriptions, "database", "schema", "name", "signature", "security", "owner"),
+		element: routineCollectionElement(newProcedureResource, descriptions, "database", "schema", "name", "arguments", "signature", "security", "owner"),
 		list: func(ctx context.Context, client *resourceClient, filters types.Object) ([]map[string]attr.Value, error) {
 			database, rows, err := routineListingRows(ctx, client, filters, "name", routineListingProcedures)
 			if err != nil {
@@ -44,7 +44,8 @@ func newProceduresDataSource() datasource.DataSource {
 				}
 
 				item := routineCollectionItem(database, row)
-				item["signature"] = types.StringValue(routineCatalogSignature(row["arguments"]))
+				signature := routineCatalogSignature(row["arguments"])
+				item["signature"], item["arguments"] = types.StringValue(signature), externalFunctionTypeValues(routineSignatureTypes(signature))
 				item["security"] = types.StringValue(security)
 				items = append(items, item)
 			}

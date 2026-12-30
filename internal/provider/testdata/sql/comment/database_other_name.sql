@@ -1,1 +1,1 @@
--- error: DATABASE object_name must equal database_name
+-- error: DATABASE object must equal database

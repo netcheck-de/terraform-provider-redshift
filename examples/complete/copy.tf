@@ -101,14 +101,14 @@ data "redshift_templates" "database" {
 }
 
 resource "redshift_object_grant" "loader_template" {
-  provider      = redshift.consumer
-  database_name = redshift_template.csv_events.database
-  schema_name   = redshift_template.csv_events.schema
-  object_name   = redshift_template.csv_events.name
-  object_type   = "TEMPLATE"
-  grantee       = redshift_user.loader.name
-  grantee_type  = "USER"
-  privileges    = ["USAGE"]
+  provider     = redshift.consumer
+  database     = redshift_template.csv_events.database
+  schema       = redshift_template.csv_events.schema
+  object       = redshift_template.csv_events.name
+  object_type  = "TEMPLATE"
+  grantee      = redshift_user.loader.name
+  grantee_type = "USER"
+  privileges   = ["USAGE"]
 }
 
 data "redshift_template" "csv_events" {
@@ -151,13 +151,13 @@ data "redshift_template" "json_events" {
 }
 
 data "redshift_object_grant" "loader_template" {
-  provider      = redshift.consumer
-  database_name = redshift_object_grant.loader_template.database_name
-  schema_name   = redshift_object_grant.loader_template.schema_name
-  object_name   = redshift_object_grant.loader_template.object_name
-  object_type   = redshift_object_grant.loader_template.object_type
-  grantee       = redshift_object_grant.loader_template.grantee
-  grantee_type  = redshift_object_grant.loader_template.grantee_type
+  provider     = redshift.consumer
+  database     = redshift_object_grant.loader_template.database
+  schema       = redshift_object_grant.loader_template.schema
+  object       = redshift_object_grant.loader_template.object
+  object_type  = redshift_object_grant.loader_template.object_type
+  grantee      = redshift_object_grant.loader_template.grantee
+  grantee_type = redshift_object_grant.loader_template.grantee_type
 
   lifecycle {
     postcondition {
@@ -217,14 +217,14 @@ data "redshift_table" "copy_target" {
 
 # COPY JOB needs an explicit IAM role; the consumer role is attached to the namespace.
 resource "redshift_copy_job" "fixture" {
-  count    = local.copy_job_enabled ? 1 : 0
-  provider = redshift.consumer
-  database = redshift_table.copy_target[0].database
-  name     = "example_fixture_load"
-  source   = "s3://${module.fixture_bucket.s3_bucket_id}/data/"
-  iam_role = aws_iam_role.consumer.arn
-  format   = "CSV"
-  auto     = var.copy_job.auto
+  count        = local.copy_job_enabled ? 1 : 0
+  provider     = redshift.consumer
+  database     = redshift_table.copy_target[0].database
+  name         = "example_fixture_load"
+  source       = "s3://${module.fixture_bucket.s3_bucket_id}/data/"
+  iam_role_arn = aws_iam_role.consumer.arn
+  format       = "CSV"
+  auto         = var.copy_job.auto
 
   parameters = {
     IGNOREHEADER = "1"
@@ -249,7 +249,7 @@ data "redshift_copy_job" "fixture" {
     postcondition {
       condition = try(
         self.auto == redshift_copy_job.fixture[0].auto &&
-        self.iam_role == redshift_copy_job.fixture[0].iam_role &&
+        self.iam_role_arn == redshift_copy_job.fixture[0].iam_role_arn &&
         self.source == redshift_copy_job.fixture[0].source &&
         self.format == redshift_copy_job.fixture[0].format &&
         coalesce(self.format_argument, " ") == coalesce(redshift_copy_job.fixture[0].format_argument, " ") &&

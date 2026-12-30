@@ -21,7 +21,7 @@ resource "redshift_datashare_table" "view" {
   database  = redshift_datashare_schema.serving.database
   datashare = redshift_datashare_schema.serving.datashare
   schema    = redshift_datashare_schema.serving.schema
-  table     = "example_view"
+  relation  = "example_view"
 }
 ```
 
@@ -34,8 +34,8 @@ resource "redshift_datashare_table" "view" {
 
 - `database` (String) Local producer database.
 - `datashare` (String) Producer datashare name.
+- `relation` (String) Existing table or view to include.
 - `schema` (String) Schema already added to the share.
-- `table` (String) Existing table or view to include.
 
 ### Read-Only
 
@@ -72,11 +72,11 @@ Refresh checks that `SVV_DATASHARE_OBJECTS` lists the relation in the share. No 
 replaces the membership with `ALTER DATASHARE ... REMOVE TABLE` for the old relation and `ADD TABLE` for the new one,
 which leaves both relations untouched.
 
-| Change              | Result                                                                                                                                                                                    |
-|---------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `database`          | replaces the membership: a share and its members belong to one producer database, so the relation is removed from the share there and added to the share of that name in the new database |
-| `datashare`         | replaces the membership: the relation is removed from the old share and added to the new one                                                                                              |
-| `schema` or `table` | replaces the membership: the old relation is removed from the share and the new one added                                                                                                 |
+| Change                 | Result                                                                                                                                                                                    |
+|------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `database`             | replaces the membership: a share and its members belong to one producer database, so the relation is removed from the share there and added to the share of that name in the new database |
+| `datashare`            | replaces the membership: the relation is removed from the old share and added to the new one                                                                                              |
+| `schema` or `relation` | replaces the membership: the old relation is removed from the share and the new one added                                                                                                 |
 
 **Drift.** Refresh only checks that the membership exists. A membership removed outside Terraform, for example with its
 relation, share, or database, is removed from state, and the next plan adds the relation again, which fails while the
@@ -93,7 +93,7 @@ import {
     database  = "warehouse"
     datashare = "analytics"
     schema    = "serving"
-    table     = "example_view"
+    relation  = "example_view"
   })
 }
 ```
@@ -102,5 +102,5 @@ Alternatively, use `terraform import`:
 
 ```shell
 terraform import redshift_datashare_table.view \
-  '{"database":"warehouse","datashare":"analytics","schema":"serving","table":"example_view"}'
+  '{"database":"warehouse","datashare":"analytics","schema":"serving","relation":"example_view"}'
 ```

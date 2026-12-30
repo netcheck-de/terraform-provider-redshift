@@ -16,7 +16,7 @@ data "redshift_datashare_table" "report" {
   database  = "analytics"
   datashare = "reports"
   schema    = "reporting"
-  table     = "daily_summary"
+  relation  = "daily_summary"
 }
 ```
 
@@ -28,8 +28,8 @@ data "redshift_datashare_table" "report" {
 
 - `database` (String) Local producer database.
 - `datashare` (String) Producer datashare name.
+- `relation` (String) Existing table or view to include.
 - `schema` (String) Schema already added to the share.
-- `table` (String) Existing table or view to include.
 
 ### Read-Only
 
@@ -48,8 +48,8 @@ SELECT ... FROM svv_datashare_objects WHERE share_name = 'datashare' ...;
 
 ## Read Behavior
 
-`id` (String, computed) is the relationship's JSON identity, using the same warehouse, producer database, datashare,
-schema, and table keys as the paired resource. It is `null` when `exists` is `false`.
+`id` (String, computed) is the relationship's JSON identity, using the same producer database, datashare, schema, and
+table keys as the paired resource. It is `null` when `exists` is `false`.
 
 Missing memberships return `false`; missing databases and catalog errors remain errors. The lookup never modifies the
 source relation or share.

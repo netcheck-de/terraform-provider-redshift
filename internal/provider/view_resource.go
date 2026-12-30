@@ -75,6 +75,7 @@ func viewOwnerAttribute(noun string) schema.StringAttribute {
 // Schema defines the view identity, its definition, and its owner.
 func (r *viewResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages an ordinary or late-binding view in a local Redshift schema.",
 		Attributes: map[string]schema.Attribute{
 			"id":       idAttribute(),
@@ -152,10 +153,6 @@ var errViewIsMaterialized = errors.New("the relation is a materialized view; man
 
 // read checks the binding and reads the view.
 func (r *viewResource) read(ctx context.Context, data viewModel) (viewCatalogEntry, bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return viewCatalogEntry{}, false, err
-	}
-
 	entry, found, err := readViewCatalog(ctx, &r.resourceClient, data.Database.ValueString(), data.Schema.ValueString(), data.Name.ValueString())
 	if err == nil && found && entry.materialized {
 		err = errViewIsMaterialized
@@ -264,7 +261,6 @@ func (r *viewResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 
 	data.Owner, data.LateBinding = types.StringValue(entry.owner), types.BoolValue(entry.lateBinding)
 	data.Query, data.DefinitionFingerprint = reconcileDefinition(data.Query, data.DefinitionFingerprint, entry.definition)
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 

@@ -1,1 +1,1 @@
--- error: SCHEMA does not accept object_name
+-- error: SCHEMA does not accept object

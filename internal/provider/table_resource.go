@@ -2,8 +2,10 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
@@ -15,10 +17,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
@@ -58,8 +60,8 @@ type tableModel struct {
 	Distribution types.Object `tfsdk:"distribution"`
 	// SortKey is the declared sort key; null means AUTO.
 	SortKey types.Object `tfsdk:"sort_key"`
-	// Backup is YES or NO.
-	Backup types.String `tfsdk:"backup"`
+	// Backup records whether snapshots include the table.
+	Backup types.Bool `tfsdk:"backup"`
 	// EffectiveDistribution is the distribution Redshift applies.
 	EffectiveDistribution types.Object `tfsdk:"effective_distribution"`
 	// EffectiveSortKey is the sort key Redshift applies.
@@ -170,7 +172,7 @@ func tableNullModel(database, schemaName, name types.String) tableModel {
 		ForeignKey:            types.SetNull(types.ObjectType{AttrTypes: tableForeignKeyAttributeTypes}),
 		Distribution:          types.ObjectNull(tableDistributionAttributeTypes),
 		SortKey:               types.ObjectNull(tableSortKeyAttributeTypes),
-		Backup:                types.StringNull(),
+		Backup:                types.BoolNull(),
 		EffectiveDistribution: types.ObjectNull(tableEffectiveDistributionAttributeTypes),
 		EffectiveSortKey:      types.ObjectNull(tableEffectiveSortKeyAttributeTypes),
 	}
@@ -201,18 +203,18 @@ func (r *tableResource) Schema(ctx context.Context, _ resource.SchemaRequest, re
 			resp.RequiresReplace = tableRequiresReplace(ctx, req.Config, req.State, req.Plan, attribute)
 		}, tableReplacementDescription, tableReplacementDescription)
 	}
-	replaceString := func(attribute string) planmodifier.String {
-		return stringplanmodifier.RequiresReplaceIf(func(ctx context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+	replaceBool := func(attribute string) planmodifier.Bool {
+		return boolplanmodifier.RequiresReplaceIf(func(ctx context.Context, req planmodifier.BoolRequest, resp *boolplanmodifier.RequiresReplaceIfFuncResponse) {
 			resp.RequiresReplace = tableRequiresReplace(ctx, req.Config, req.State, req.Plan, attribute)
 		}, tableReplacementDescription, tableReplacementDescription)
 	}
 	names := func(description string) schema.ListAttribute {
-		return schema.ListAttribute{Required: true, ElementType: types.StringType, MarkdownDescription: description, Validators: []validator.List{listvalidator.SizeAtLeast(1)}}
+		return schema.ListAttribute{Required: true, ElementType: types.StringType, MarkdownDescription: description, Validators: []validator.List{listvalidator.SizeAtLeast(1), listvalidator.NoNullValues()}}
 	}
 	// The framework validates the attributes of an absent single block as if it were present, so attributes a
 	// single block needs are optional and the block requires them once configured.
 	optionalNames := func(description string) schema.ListAttribute {
-		return schema.ListAttribute{Optional: true, ElementType: types.StringType, MarkdownDescription: description, Validators: []validator.List{listvalidator.SizeAtLeast(1)}}
+		return schema.ListAttribute{Optional: true, ElementType: types.StringType, MarkdownDescription: description, Validators: []validator.List{listvalidator.SizeAtLeast(1), listvalidator.NoNullValues()}}
 	}
 	requires := func(names ...string) []validator.Object {
 		expressions := make([]path.Expression, len(names))
@@ -223,6 +225,7 @@ func (r *tableResource) Schema(ctx context.Context, _ resource.SchemaRequest, re
 		return []validator.Object{objectvalidator.AlsoRequires(expressions...)}
 	}
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages the definition of a local Redshift table: columns, constraints, distribution, sort key, and owner. Rows are never managed; changes that `ALTER TABLE` cannot make replace the table, which drops its data.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -243,11 +246,10 @@ func (r *tableResource) Schema(ctx context.Context, _ resource.SchemaRequest, re
 				MarkdownDescription: "User owning the table, in lowercase. Set it to transfer ownership with `ALTER TABLE ... OWNER TO`; omit it to keep the creating user.",
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
-			"backup": schema.StringAttribute{
-				Optional: true, Computed: true, Default: stringdefault.StaticString("YES"),
-				MarkdownDescription: "`YES` or `NO` (defaults to `YES`): whether snapshots include the table. RA3 and Serverless always back up tables. The setting is not read back from the catalog.",
-				Validators:          []validator.String{stringvalidator.OneOf(tableKeywordStrings(tableBackupModes)...)},
-				PlanModifiers:       []planmodifier.String{replaceString("backup")},
+			"backup": schema.BoolAttribute{
+				Optional: true, Computed: true, Default: booldefault.StaticBool(true),
+				MarkdownDescription: "Whether snapshots include the table (`BACKUP YES`, the default) or not (`BACKUP NO`). RA3 and Serverless always back up tables. The setting is not read back from the catalog.",
+				PlanModifiers:       []planmodifier.Bool{replaceBool("backup")},
 			},
 			"effective_distribution": schema.SingleNestedAttribute{
 				Computed: true,
@@ -300,7 +302,7 @@ func (r *tableResource) Schema(ctx context.Context, _ resource.SchemaRequest, re
 						"encoding": schema.StringAttribute{
 							Optional: true, Computed: true,
 							MarkdownDescription: "Compression encoding: `AZ64`, `BYTEDICT`, `DELTA`, `DELTA32K`, `LZO`, `MOSTLY8`, `MOSTLY16`, `MOSTLY32`, `RAW`, `RUNLENGTH`, `TEXT255`, `TEXT32K`, or `ZSTD`. Omit it to let Redshift choose; the chosen encoding is reported. A sort key change can re-encode columns of the old and new key, for example to `RAW`: their omitted encodings are then known after apply, and configured ones are applied again.",
-							Validators:          []validator.String{stringvalidator.OneOf(tableKeywordStrings(tableEncodings)...)},
+							Validators:          []validator.String{keywordOneOf(tableKeywordStrings(tableEncodings)...)},
 						},
 						"nullable": schema.BoolAttribute{
 							Optional: true, Computed: true,
@@ -370,7 +372,7 @@ func (r *tableResource) Schema(ctx context.Context, _ resource.SchemaRequest, re
 					"style": schema.StringAttribute{
 						Optional: true, Computed: true,
 						MarkdownDescription: "Distribution style: `AUTO`, `EVEN`, `KEY`, or `ALL`. Omitted, it is `KEY` when `key` is set and `AUTO` otherwise. `AUTO` covers whatever `AUTO(ALL)`, `AUTO(EVEN)`, or `AUTO(KEY(column))` Redshift currently applies; see `effective_distribution`.",
-						Validators:          []validator.String{stringvalidator.OneOf(tableKeywordStrings(tableDistStyles)...)},
+						Validators:          []validator.String{keywordOneOf(tableKeywordStrings(tableDistStyles)...)},
 						PlanModifiers:       []planmodifier.String{tableDerivedStyle{source: "key"}},
 					},
 					"key": schema.StringAttribute{
@@ -388,13 +390,13 @@ func (r *tableResource) Schema(ctx context.Context, _ resource.SchemaRequest, re
 						Optional: true, Computed: true,
 						MarkdownDescription: "Sort key style: `AUTO`, `COMPOUND`, `INTERLEAVED`, or `NONE`. Omitted, it is `COMPOUND` when `columns` is set and `AUTO` otherwise. `NONE` removes the sort key with `ALTER SORTKEY NONE`, also right after `CREATE TABLE`. " +
 							"Without sort key columns, `AUTO` and `NONE` differ only in `SVV_TABLE_INFO`, which lists tables with rows; for an empty table the configured one of the two is kept.",
-						Validators:    []validator.String{stringvalidator.OneOf(tableKeywordStrings(tableSortKeyStyles)...)},
+						Validators:    []validator.String{keywordOneOf(tableKeywordStrings(tableSortKeyStyles)...)},
 						PlanModifiers: []planmodifier.String{tableDerivedStyle{source: "columns"}},
 					},
 					"columns": schema.ListAttribute{
 						Optional: true, ElementType: types.StringType,
 						MarkdownDescription: "Sort key columns in order, at most 400 for a compound and 8 for an interleaved key, of the types `distribution.key` allows; omit them for `AUTO` and `NONE`.",
-						Validators:          []validator.List{listvalidator.SizeAtLeast(1)},
+						Validators:          []validator.List{listvalidator.SizeAtLeast(1), listvalidator.NoNullValues()},
 					},
 				},
 			},
@@ -607,7 +609,8 @@ func tableSortKeyBlock(block types.Object) (string, []string, bool) {
 
 	switch {
 	case !model.Style.IsNull():
-		return model.Style.ValueString(), columns, true
+		// Plan modifiers see the configured spelling, which may be in any case.
+		return strings.ToUpper(model.Style.ValueString()), columns, true
 	case len(columns) > 0:
 		return "COMPOUND", columns, true
 	}
@@ -723,10 +726,6 @@ func tableSortKeyMoves(ctx context.Context, config tfsdk.Config, state tfsdk.Sta
 // database is gone, and returns the constraint names an update needs to drop constraints.
 func (r *tableResource) read(ctx context.Context, data *tableModel) (bool, map[string]string, error) {
 	database := data.Database.ValueString()
-	if err := r.bound(data.ID, database); err != nil {
-		return false, nil, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, database); err != nil || !exists {
 		return false, nil, err
 	}
@@ -811,10 +810,12 @@ func tableKnownObject(value types.Object, attributeTypes map[string]attr.Type) t
 // tableKnownState replaces unknown computed values with nulls, so state written before verification is complete
 // and serializable.
 func tableKnownState(data tableModel) tableModel {
-	for _, value := range []*types.String{&data.Owner, &data.Backup} {
-		if value.IsUnknown() {
-			*value = types.StringNull()
-		}
+	if data.Owner.IsUnknown() {
+		data.Owner = types.StringNull()
+	}
+
+	if data.Backup.IsUnknown() {
+		data.Backup = types.BoolNull()
 	}
 
 	data.Distribution = tableKnownObject(data.Distribution, tableDistributionAttributeTypes)
@@ -958,9 +959,16 @@ func (r *tableResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 
 			after, afterErr := tableSpecOf(plan.tableModel)
 			if beforeErr == nil && afterErr == nil {
-				if _, _, err := tableRenameSpec(before, after); err != nil {
+				renamed, _, err := tableRenameSpec(before, after)
+				if err != nil {
 					resp.Diagnostics.AddError("Invalid column rename", err.Error())
 					return
+				}
+
+				replaced := !state.Database.Equal(plan.Database) || tableStyleUnknown(plan.Distribution) || tableStyleUnknown(plan.SortKey) ||
+					before.schema != after.schema || before.name != after.name || len(tableReplacements(before, after)) != 0
+				if warning := tableDropWarning(after, tableColumnChanges(renamed, after)); warning != "" && !replaced {
+					resp.Diagnostics.AddAttributeWarning(path.Root("column"), "Column removal will cause data loss", warning)
 				}
 			}
 
@@ -978,6 +986,37 @@ func (r *tableResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 	distribution, sortKey := tablePlannedEffective(plan.tableModel)
 	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("effective_distribution"), distribution)...)
 	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("effective_sort_key"), sortKey)...)
+}
+
+// tableDropWarning describes the columns an in-place update drops, or returns "" when it drops none. Terraform shows
+// such a plan as an ordinary update, so neither the plan's action nor prevent_destroy points out the lost data.
+func tableDropWarning(plan tableSpec, changes tableColumnDiff) string {
+	if len(changes.dropped) == 0 {
+		return ""
+	}
+
+	var text strings.Builder
+
+	fmt.Fprintf(&text, "Updating %q drops these columns and all data stored in them:\n", plan.schema+"."+plan.name)
+
+	for _, name := range changes.dropped {
+		fmt.Fprintf(&text, "\n  - %s", name)
+	}
+
+	if len(changes.added) != 0 {
+		text.WriteString("\n\nIt adds these columns:\n")
+
+		for _, column := range changes.added {
+			fmt.Fprintf(&text, "\n  + %s", column.name)
+		}
+
+		text.WriteString("\n\nIf an added column is a renamed one, set renamed_from to its old name in the new column block to keep its data.")
+	}
+
+	text.WriteString("\n\nTo keep a column that was added outside Terraform, declare it in a column block. " +
+		"The prevent_destroy lifecycle argument does not stop an in-place column removal.")
+
+	return text.String()
 }
 
 // tablePlannedEffective returns the effective layout a create or update leads to. An explicit layout is what Redshift
@@ -1030,7 +1069,6 @@ func (r *tableResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	case !found:
 		resp.State.RemoveResource(ctx)
 	default:
-		data.ID = normalizeLegacyIdentity(data.ID, true)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	}
 }
@@ -1148,11 +1186,6 @@ func (r *tableResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 	data := state.tableModel
 
 	database := data.Database.ValueString()
-	if err := r.bound(data.ID, database); err != nil {
-		resp.Diagnostics.AddError("Delete table", err.Error())
-		return
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, database); err != nil || !exists {
 		if err != nil {
 			resp.Diagnostics.AddError("Delete table", err.Error())
@@ -1176,4 +1209,25 @@ func (r *tableResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 // ImportState restores the table's database, schema, and name from its JSON identity.
 func (r *tableResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	importIdentity(ctx, req, resp, "database", "schema", "name")
+}
+
+// UpgradeState turns the YES or NO backup of state written before version 0.8 into a Boolean.
+func (r *tableResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return stateUpgraders(renamedAttributes, tableUpgradeBackup)
+}
+
+// tableUpgradeBackup converts the recorded backup keyword; null, as after an import, stays null.
+func tableUpgradeBackup(attributes map[string]json.RawMessage) error {
+	switch recorded := string(attributes["backup"]); recorded {
+	case "", "null":
+		return nil
+	case `"YES"`:
+		attributes["backup"] = json.RawMessage("true")
+	case `"NO"`:
+		attributes["backup"] = json.RawMessage("false")
+	default:
+		return fmt.Errorf("backup is %s, not YES or NO", recorded)
+	}
+
+	return nil
 }

@@ -27,14 +27,16 @@ type datashareData struct {
 	PublicAccessible types.Bool `tfsdk:"publicly_accessible"`
 	// Owner is the owning database user.
 	Owner types.String `tfsdk:"owner"`
-	// ShareID is the catalog's numeric datashare ID.
-	ShareID types.Int64 `tfsdk:"share_id"`
+	// DatashareID is the catalog's numeric datashare ID.
+	DatashareID types.Int64 `tfsdk:"datashare_id"`
 	// ProducerAccount is the AWS account of the producer namespace.
 	ProducerAccount types.String `tfsdk:"producer_account"`
 	// ProducerNamespace is the producer namespace UUID.
 	ProducerNamespace types.String `tfsdk:"producer_namespace"`
 	// CreatedAt is the catalog creation timestamp as text.
 	CreatedAt types.String `tfsdk:"created_at"`
+	// ARN is the AWS identity of the share.
+	ARN types.String `tfsdk:"arn"`
 }
 
 var _ = registerDataSource(newDatashareDataSource)
@@ -83,8 +85,8 @@ func (d *datashareDataSource) Read(ctx context.Context, req datasource.ReadReque
 		return
 	}
 
-	data.Name, data.PublicAccessible, data.Owner, data.ShareID = share.Name, share.PublicAccessible, share.Owner, share.ShareID
-	data.ProducerAccount, data.ProducerNamespace, data.CreatedAt = share.ProducerAccount, share.ProducerNamespace, share.CreatedAt
+	data.Name, data.PublicAccessible, data.Owner, data.DatashareID = share.Name, share.PublicAccessible, share.Owner, share.DatashareID
+	data.ProducerAccount, data.ProducerNamespace, data.CreatedAt, data.ARN = share.ProducerAccount, share.ProducerNamespace, share.CreatedAt, share.ARN
 	data.ID = identity(map[string]string{"database": data.Database.ValueString(), "name": data.Name.ValueString()})
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

@@ -19,17 +19,17 @@ func newConstraintsDataSource() datasource.DataSource {
 		databaseField: "database",
 		description:   "Lists the primary key, unique, and foreign key constraints of one database's tables from `PG_CONSTRAINT`, with key columns in key order. Redshift does not enforce these constraints, but the query planner relies on them. " + discoveryLocalScope,
 		filters: map[string]schema.Attribute{
-			"database":        discoveryDatabaseFilter("constraints"),
-			"schema":          discoveryFilter("Only constraints of tables in this schema."),
-			"table":           discoveryFilter("Only constraints of tables with this name."),
-			"constraint_type": discoveryFilter("Only constraints of this type: `PRIMARY KEY`, `UNIQUE`, or `FOREIGN KEY`.", constraintsNames...),
+			"database": discoveryDatabaseFilter("constraints"),
+			"schema":   discoveryFilter("Only constraints of tables in this schema."),
+			"table":    discoveryFilter("Only constraints of tables with this name."),
+			"type":     discoveryFilter("Only constraints of this type: `PRIMARY KEY`, `UNIQUE`, or `FOREIGN KEY`.", constraintsNames...),
 		},
 		element: map[string]schema.Attribute{
 			"database":           discoveryComputed("string", "Database containing the table."),
 			"schema":             discoveryComputed("string", "Schema containing the table."),
 			"table":              discoveryComputed("string", "Table the constraint belongs to."),
 			"name":               discoveryComputed("string", "Constraint name, as used by `redshift_comment` with `object_type = \"CONSTRAINT\"`."),
-			"constraint_type":    discoveryComputed("string", "`PRIMARY KEY`, `UNIQUE`, or `FOREIGN KEY`."),
+			"type":               discoveryComputed("string", "`PRIMARY KEY`, `UNIQUE`, or `FOREIGN KEY`."),
 			"columns":            discoveryComputed("list", "Constrained columns in key order."),
 			"referenced_schema":  discoveryComputed("string", "Schema of the table a foreign key references; `null` for other constraints."),
 			"referenced_table":   discoveryComputed("string", "Table a foreign key references; `null` for other constraints."),
@@ -47,7 +47,7 @@ func constraintsList(ctx context.Context, client *resourceClient, filters types.
 		return []map[string]attr.Value{}, err
 	}
 
-	query, err := readConstraintsQuery(objectString(filters, "schema"), objectString(filters, "table"), objectString(filters, "constraint_type"))
+	query, err := readConstraintsQuery(objectString(filters, "schema"), objectString(filters, "table"), objectString(filters, "type"))
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +76,7 @@ func constraintsList(ctx context.Context, client *resourceClient, filters types.
 			"schema":             types.StringValue(row["schema_name"]),
 			"table":              types.StringValue(row["table_name"]),
 			"name":               types.StringValue(row["constraint_name"]),
-			"constraint_type":    types.StringValue(kind),
+			"type":               types.StringValue(kind),
 			"columns":            constraintsStrings(columns),
 			"referenced_schema":  types.StringNull(),
 			"referenced_table":   types.StringNull(),

@@ -60,9 +60,9 @@ run "routines_apply" {
   assert {
     condition = (
       redshift_object_grant.loader_label.object_type == "FUNCTION" &&
-      redshift_object_grant.loader_label.schema_name == redshift_function.label.schema &&
-      redshift_object_grant.loader_label.object_name == redshift_function.label.name &&
-      redshift_object_grant.loader_label.arguments == "INT, VARCHAR(64)" &&
+      redshift_object_grant.loader_label.schema == redshift_function.label.schema &&
+      redshift_object_grant.loader_label.object == redshift_function.label.name &&
+      redshift_object_grant.loader_label.arguments == tolist(["INT", "VARCHAR(64)"]) &&
       redshift_object_grant.loader_label.grantee == redshift_user.loader.name &&
       redshift_object_grant.loader_label.privileges == toset(["EXECUTE"]) &&
       redshift_object_grant.loader_label.grant_option_privileges == toset(["EXECUTE"])

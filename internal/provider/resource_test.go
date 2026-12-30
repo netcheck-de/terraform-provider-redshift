@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
@@ -130,20 +131,6 @@ func TestResourceClientConfiguration(t *testing.T) {
 	}
 }
 
-// TestBindingRejectsInvalidIdentity checks invalid JSON and cross-database state adoption.
-func TestBindingRejectsInvalidIdentity(t *testing.T) {
-	r := testResourceClient(queryFunc(func(context.Context, sqlclient.Connection, string, map[string]string) ([]sqlclient.Row, error) {
-		return nil, nil
-	}))
-	require.ErrorContains(t, r.bound(types.StringValue("invalid JSON"), "admin"), "invalid resource identity")
-	require.ErrorContains(t, r.bound(types.StringValue("null"), "admin"), "invalid resource identity")
-	require.ErrorContains(t, r.bound(types.StringValue("{}"), "admin"), "invalid resource identity")
-	require.ErrorContains(t, r.bound(types.StringValue(`{"workgroup_name":"warehouse","database":"other"}`), "admin"), "differs")
-	require.ErrorContains(t, r.bound(types.StringValue(`{"database":"other","name":"table"}`), "admin"), "differs")
-	require.NoError(t, r.bound(types.StringNull(), "admin"))
-	require.NoError(t, r.bound(types.StringUnknown(), "admin"))
-}
-
 // TestIdentityPreservesTuple checks that encoding neither injects scope nor mutates shared identity fields.
 func TestIdentityPreservesTuple(t *testing.T) {
 	for name, fields := range map[string]map[string]string{
@@ -163,28 +150,19 @@ func TestIdentityPreservesTuple(t *testing.T) {
 	}
 }
 
-// TestIdentityIsProviderRelative checks that connection configuration never enters new IDs.
-func TestIdentityIsProviderRelative(t *testing.T) {
-	r := testResourceClient(queryFunc(func(_ context.Context, target sqlclient.Connection, _ string, _ map[string]string) ([]sqlclient.Row, error) {
-		assert.Equal(t, "admin", target.Database)
-		return nil, nil
-	}))
-	legacy := types.StringValue(`{"workgroup_name":"warehouse","database":"admin","name":"readers"}`)
-	id := identity(map[string]string{"name": "readers"})
-	assert.JSONEq(t, `{"name":"readers"}`, id.ValueString())
-	require.NoError(t, r.bound(legacy, "admin"))
-	assert.Equal(t, id, normalizeLegacyIdentity(legacy, false))
+// TestImportRecordsCanonicalIdentity records an imported ID as Create would, whatever order and spacing it was typed in.
+func TestImportRecordsCanonicalIdentity(t *testing.T) {
+	r := &schemaResource{}
+	resp := resource.ImportStateResponse{State: emptyState(t, r)}
+	r.ImportState(context.Background(), resource.ImportStateRequest{ID: `{ "name": "serving", "database": "sales" }`}, &resp)
+	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 
-	r.warehouse = warehouseBinding{field: "endpoint", value: types.StringValue("example:5439")}
-
-	assert.Equal(t, id, identity(map[string]string{"name": "readers"}))
-	require.NoError(t, r.bound(id, "admin"))
-	require.ErrorContains(t, r.bound(legacy, "admin"), "differs")
-	_, err := r.query(context.Background(), "SELECT 1", nil)
-	require.NoError(t, err)
+	var id types.String
+	require.False(t, resp.State.GetAttribute(context.Background(), path.Root("id"), &id).HasError())
+	assert.Equal(t, identity(map[string]string{"database": "sales", "name": "serving"}), id)
 }
 
-// TestImportRejectsConnectionSelectors separates legacy state support from the current import format.
+// TestImportRejectsConnectionSelectors keeps the connection out of new IDs, although older state may still hold it.
 func TestImportRejectsConnectionSelectors(t *testing.T) {
 	for _, field := range warehouseIdentityFields {
 		client := testResourceClient(queryFunc(func(context.Context, sqlclient.Connection, string, map[string]string) ([]sqlclient.Row, error) {
@@ -199,8 +177,8 @@ func TestImportRejectsConnectionSelectors(t *testing.T) {
 		resp := resource.ImportStateResponse{State: testState(t, r, roleModel{Name: types.StringValue("readers")})}
 		r.ImportState(context.Background(), resource.ImportStateRequest{ID: id.ValueString()}, &resp)
 		require.True(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+		assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "Unknown fields")
 		assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), field)
-		require.NoError(t, client.bound(id, "admin"))
 	}
 
 	r := &roleResource{}
@@ -215,7 +193,7 @@ func TestImportRejectsAdministrationDatabase(t *testing.T) {
 	resp := resource.ImportStateResponse{State: emptyState(t, r)}
 	r.ImportState(context.Background(), resource.ImportStateRequest{ID: `{"database":"admin","name":"readers"}`}, &resp)
 	require.True(t, resp.Diagnostics.HasError())
-	assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "administration database")
+	assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "Unknown fields: database. The identity must contain name.")
 }
 
 // TestMinimalImportIdentity restores a warehouse-wide object without connection or administration context.

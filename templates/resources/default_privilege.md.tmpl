@@ -60,7 +60,7 @@ set revokes only its option. Groups, roles, and `PUBLIC` cannot hold grant optio
 
 Redshift grants `EXECUTE` on every new function to `PUBLIC` without being asked; procedures run only for their owner and
 superusers by default. The database-wide tuple `grantee_type = "PUBLIC"`, `object_type = "FUNCTIONS"` without
-`schema_name` reports that implicit grant as `EXECUTE`, reading `PG_DEFAULT_ACL` because the catalog has no row for it
+`schema` reports that implicit grant as `EXECUTE`, reading `PG_DEFAULT_ACL` because the catalog has no row for it
 until the defaults change. Set `privileges = []` to revoke it, as AWS recommends before granting `EXECUTE` to specific
 users or groups. Deleting or replacing that tuple leaves the revocation in place rather than widening access by default.
 Set `restore_default_on_destroy = true` to grant `EXECUTE` back on destroy and verify convergence; this is valid only
@@ -93,7 +93,7 @@ change to the tuple itself replaces the grant. No statement touches objects that
 
 | Change                                                                    | Result                                                                                                                                                                                                     |
 |---------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `database_name`, `schema_name`, or `object_type`                          | replaces the grant: they select other defaults, so the old tuple's defaults are revoked and the new tuple's granted                                                                                        |
+| `database`, `schema`, or `object_type`                                    | replaces the grant: they select other defaults, so the old tuple's defaults are revoked and the new tuple's granted                                                                                        |
 | `owner` set, changed, or removed                                          | replaces the grant: the owner is part of the tuple, also when the new value names the user the provider connects as                                                                                        |
 | `grantee` or `grantee_type`                                               | replaces the grant: the grantee is part of the tuple                                                                                                                                                       |
 | privilege added to `privileges`                                           | `ALTER DEFAULT PRIVILEGES [FOR USER ...] [IN SCHEMA ...] GRANT ... ON TABLES`, `ON FUNCTIONS`, or `ON PROCEDURES`                                                                                          |
@@ -123,9 +123,9 @@ The role `readers` receives `INSERT` instead of `SELECT` on tables that `loader`
 
 ```terraform
 resource "redshift_default_privilege" "loader_tables" {
-  database_name = "warehouse"
+  database = "warehouse"
   owner         = "loader"
-  schema_name   = "serving"
+  schema   = "serving"
   object_type   = "TABLES"
   grantee_type  = "ROLE"
   grantee       = "readers"

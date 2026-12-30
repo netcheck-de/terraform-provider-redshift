@@ -45,9 +45,9 @@ func policyGrantRecipient(data types.Object) (sqlclient.Statement, error) {
 		return sqlclient.Statement{}, fmt.Errorf("policy_type: %w", err)
 	}
 
-	name := objectString(data, "policy_name")
+	name := objectString(data, "policy")
 	if name == "" {
-		return sqlclient.Statement{}, fmt.Errorf("policy_name must not be empty")
+		return sqlclient.Statement{}, fmt.Errorf("policy must not be empty")
 	}
 
 	return sqlclient.Kw(kind, "POLICY").Ident(name), nil
@@ -63,7 +63,7 @@ func policyGrantTarget(data types.Object) (privilegeTarget, error) {
 		return privilegeTarget{}, fmt.Errorf("policy_type: %w", err)
 	}
 
-	database, schemaName, table, policy := objectString(data, "database_name"), objectString(data, "schema_name"), objectString(data, "object_name"), objectString(data, "policy_name")
+	database, schemaName, table, policy := objectString(data, "database"), objectString(data, "schema"), objectString(data, "table"), objectString(data, "policy")
 
 	checks, err := newCatalogChecks(localDatabaseQuery(database), privilegeSchemaQuery(database, schemaName), policyGrantTableQuery(database, schemaName, table), policyGrantPolicyQuery(kind, database, policy))
 	if err != nil {

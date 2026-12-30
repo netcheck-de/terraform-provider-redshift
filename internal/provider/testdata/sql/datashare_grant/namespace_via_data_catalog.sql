@@ -1,1 +1,1 @@
--- error: via_data_catalog requires account_id
+-- error: via_data_catalog requires consumer_account

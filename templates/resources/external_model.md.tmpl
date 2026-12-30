@@ -72,14 +72,14 @@ rows; Redshift has no `ALTER MODEL`, so no change runs SQL in place, and every c
 |-------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
 | `database`, `schema`, or `name`                             | replaces the model: the provider never moves or renames a model                                                                 |
 | `function`                                                  | replaces the model: the inference function is created with the model                                                            |
-| `iam_role` changed                                          | replaces the model, except when adopting an unread value after import                                                           |
-| `iam_role` respelled as another case of `DEFAULT`           | no SQL; the state records the configured spelling                                                                               |
+| `iam_role_arn` changed                                      | replaces the model, except when adopting an unread value after import                                                           |
+| `iam_role_arn` respelled as another case of `DEFAULT`       | no SQL; the state records the configured spelling                                                                               |
 | `model_id`, `prompt`, or `suffix` set, changed, or removed  | replaces the model                                                                                                              |
 | `request_type` or `response_type` changed                   | replaces the model, except when adopting an unread response type after import; omitted values default to `UNIFIED` or `VARCHAR` |
 | `request_type` or `response_type` respelled in another case | no SQL; the state records the configured spelling                                                                               |
 
 **Drift.** `SHOW MODEL` documents the owner and the function name, but not the keys of the Bedrock settings, so refresh
-reads `function`, `iam_role`, `model_id`, `prompt`, `suffix`, `request_type`, and `response_type` only where
+reads `function`, `iam_role_arn`, `model_id`, `prompt`, `suffix`, `request_type`, and `response_type` only where
 `SHOW MODEL` prints a matching key (such as `Function Name`, `IAM Role`, or `Model ID`), and otherwise keeps the
 state. A reported value that differs from the state replaces the model in the next plan. A configured `DEFAULT` role
 matches whichever role the catalog reports, and only the model's owner sees the IAM role. `owner` reports the catalog

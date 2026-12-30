@@ -16,12 +16,12 @@ taking ownership. Each element matches the identity and privileges of one `redsh
 ```terraform
 # Default privileges of objects the loader creates in one database.
 data "redshift_default_privileges" "loader" {
-  database_name = "analytics"
-  owner         = "loader"
+  database = "analytics"
+  owner    = "loader"
 }
 
 output "loader_defaults" {
-  value = [for rule in data.redshift_default_privileges.loader.default_privileges : "${coalesce(rule.schema_name, "*")} ${rule.object_type} -> ${rule.grantee}: ${join(", ", rule.privileges)}"]
+  value = [for rule in data.redshift_default_privileges.loader.default_privileges : "${coalesce(rule.schema, "*")} ${rule.object_type} -> ${rule.grantee}: ${join(", ", rule.privileges)}"]
 }
 ```
 
@@ -31,12 +31,12 @@ output "loader_defaults" {
 
 ### Optional
 
-- `database_name` (String) Database whose default privileges are listed; defaults to the provider's `database`.
+- `database` (String) Database whose default privileges are listed; defaults to the provider's `database`.
 - `grantee` (String) Only defaults granted to this identity name; `public` for `PUBLIC`.
 - `grantee_type` (String) Only grants to `USER`, `ROLE`, `GROUP`, or `PUBLIC` identities.
 - `object_type` (String) Only the defaults of `TABLES` (tables and views), `FUNCTIONS`, or `PROCEDURES`.
 - `owner` (String) Only the defaults of objects this user creates.
-- `schema_name` (String) Only the defaults of this schema; database-wide defaults are left out.
+- `schema` (String) Only the defaults of this schema; database-wide defaults are left out.
 
 ### Read-Only
 
@@ -48,14 +48,14 @@ output "loader_defaults" {
 
 Read-Only:
 
-- `database_name` (String) Database whose default privileges are listed.
+- `database` (String) Database whose default privileges are listed.
 - `grant_option_privileges` (Set of String) Subset of `privileges` the grantee receives `WITH GRANT OPTION`; only users hold grant options.
 - `grantee` (String) Receiving identity name; `public` for `PUBLIC`.
 - `grantee_type` (String) `USER`, `ROLE`, `GROUP`, or `PUBLIC`.
 - `object_type` (String) `TABLES` (tables and views), `FUNCTIONS`, or `PROCEDURES`.
 - `owner` (String) User whose future objects receive the privileges.
 - `privileges` (Set of String) Privileges new objects of the owner grant to the grantee.
-- `schema_name` (String) Schema whose future objects receive the privileges; `null` for database-wide defaults.
+- `schema` (String) Schema whose future objects receive the privileges; `null` for database-wide defaults.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements
@@ -71,9 +71,9 @@ SELECT ... FROM svv_default_privileges UNION ALL SELECT ... FROM pg_user WHERE N
 
 ## Read Behavior
 
-The catalogs report the current database only, so the listing runs in `database_name`. Catalog object types are listed
+The catalogs report the current database only, so the listing runs in `database`. Catalog object types are listed
 as the resource names them: `RELATION` as `TABLES`, `FUNCTION` as `FUNCTIONS`, and `PROCEDURE` as `PROCEDURES`.
-Database-wide defaults have a `null` `schema_name`; a `schema_name` filter leaves them out. `object_type` and
+Database-wide defaults have a `null` `schema`; a `schema` filter leaves them out. `object_type` and
 `grantee_type` narrow the elements to one object type and one grantee type, so a user and a role of the same name can be
 told apart.
 
@@ -83,6 +83,6 @@ listing adds a database-wide `PUBLIC` `FUNCTIONS` element with `EXECUTE` for eve
 [`redshift_default_privilege`](default_privilege.md) lookup reads it.
 
 Superusers and users with the `ACCESS SYSTEM TABLE` permission see every rule; other users see only the defaults granted
-to them. `id` is the listing's provider-relative JSON identity: the target `database_name` and the configured filters.
+to them. `id` is the listing's provider-relative JSON identity: the target `database` and the configured filters.
 
 A database that does not exist or is not local, such as a datashare consumer database, lists nothing.

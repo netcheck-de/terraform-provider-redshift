@@ -1,7 +1,7 @@
 data "redshift_columns" "daily_summary" {
   database = "analytics"
   schema   = "reporting"
-  table    = "daily_summary"
+  relation = "daily_summary"
 }
 
 output "required_columns" {

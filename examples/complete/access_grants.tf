@@ -4,91 +4,96 @@ resource "redshift_grant" "shared_read" {
     SCHEMAS  = ["USAGE"]
     TABLES   = ["SELECT"]
   }
-  provider      = redshift.consumer
-  database_name = redshift_database.shared.name
-  role          = redshift_role.readers.name
-  scope         = each.key
-  privileges    = each.value
+  provider     = redshift.consumer
+  database     = redshift_database.shared.name
+  grantee      = redshift_role.readers.name
+  grantee_type = "ROLE"
+  scope        = each.key
+  privileges   = each.value
 }
 
 resource "redshift_grant" "local_schema" {
-  provider      = redshift.consumer
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
-  role          = redshift_role.readers.name
-  scope         = "SCHEMA"
-  privileges    = ["USAGE"]
+  provider     = redshift.consumer
+  database     = redshift_schema.local.database
+  schema       = redshift_schema.local.name
+  grantee      = redshift_role.readers.name
+  grantee_type = "ROLE"
+  scope        = "SCHEMA"
+  privileges   = ["USAGE"]
 }
 
 # Scoped grants inside one schema. FUNCTIONS and PROCEDURES share one Redshift catalog scope, so each
 # role/schema tuple uses only one of them.
 resource "redshift_grant" "local_schema_tables" {
-  provider      = redshift.consumer
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
-  role          = redshift_role.readers.name
-  scope         = "TABLES"
-  privileges    = ["SELECT"]
+  provider     = redshift.consumer
+  database     = redshift_schema.local.database
+  schema       = redshift_schema.local.name
+  grantee      = redshift_role.readers.name
+  grantee_type = "ROLE"
+  scope        = "TABLES"
+  privileges   = ["SELECT"]
 }
 
 resource "redshift_grant" "local_schema_functions" {
-  provider      = redshift.consumer
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
-  role          = redshift_role.readers.name
-  scope         = "FUNCTIONS"
-  privileges    = ["EXECUTE"]
+  provider     = redshift.consumer
+  database     = redshift_schema.local.database
+  schema       = redshift_schema.local.name
+  grantee      = redshift_role.readers.name
+  grantee_type = "ROLE"
+  scope        = "FUNCTIONS"
+  privileges   = ["EXECUTE"]
 }
 
 resource "redshift_grant" "local_schema_procedures" {
-  provider      = redshift.consumer
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
-  role          = redshift_role.operators.name
-  scope         = "PROCEDURES"
-  privileges    = ["EXECUTE"]
+  provider     = redshift.consumer
+  database     = redshift_schema.local.database
+  schema       = redshift_schema.local.name
+  grantee      = redshift_role.operators.name
+  grantee_type = "ROLE"
+  scope        = "PROCEDURES"
+  privileges   = ["EXECUTE"]
 }
 
 resource "redshift_object_grant" "group_schema" {
-  provider      = redshift.consumer
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
-  object_type   = "SCHEMA"
-  grantee       = redshift_group.readers.name
-  grantee_type  = "GROUP"
-  privileges    = ["USAGE"]
+  provider     = redshift.consumer
+  database     = redshift_schema.local.database
+  schema       = redshift_schema.local.name
+  object_type  = "SCHEMA"
+  grantee      = redshift_group.readers.name
+  grantee_type = "GROUP"
+  privileges   = ["USAGE"]
 }
 
 resource "redshift_object_grant" "loader_events" {
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
-  schema_name   = "public"
-  object_name   = local.local_table_name
-  object_type   = "TABLE"
-  grantee       = redshift_user.loader.name
-  grantee_type  = "USER"
-  privileges    = ["SELECT", "INSERT"]
+  provider     = redshift.consumer
+  database     = redshift_database.local.name
+  schema       = "public"
+  object       = local.local_table_name
+  object_type  = "TABLE"
+  grantee      = redshift_user.loader.name
+  grantee_type = "USER"
+  privileges   = ["SELECT", "INSERT"]
 
   depends_on = [aws_redshiftdata_statement.local_table]
 }
 
 resource "redshift_object_grant" "operators_database" {
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
-  object_type   = "DATABASE"
-  grantee       = redshift_role.operators.name
-  grantee_type  = "ROLE"
-  privileges    = ["TEMPORARY"]
+  provider     = redshift.consumer
+  database     = redshift_database.local.name
+  object_type  = "DATABASE"
+  grantee      = redshift_role.operators.name
+  grantee_type = "ROLE"
+  privileges   = ["TEMPORARY"]
 }
 
 resource "redshift_object_grant" "public_schema_usage" {
-  provider      = redshift.consumer
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
-  object_type   = "SCHEMA"
-  grantee       = "public"
-  grantee_type  = "PUBLIC"
-  privileges    = ["USAGE"]
+  provider     = redshift.consumer
+  database     = redshift_schema.local.database
+  schema       = redshift_schema.local.name
+  object_type  = "SCHEMA"
+  grantee      = "public"
+  grantee_type = "PUBLIC"
+  privileges   = ["USAGE"]
 }
 
 resource "redshift_system_grant" "operators" {
@@ -114,13 +119,13 @@ resource "redshift_assumerole_grant" "reader" {
 }
 
 resource "redshift_default_privilege" "reader_tables" {
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
-  owner         = redshift_user.reader.name
-  object_type   = "TABLES"
-  grantee       = redshift_group.readers.name
-  grantee_type  = "GROUP"
-  privileges    = ["SELECT"]
+  provider     = redshift.consumer
+  database     = redshift_database.local.name
+  owner        = redshift_user.reader.name
+  object_type  = "TABLES"
+  grantee      = redshift_group.readers.name
+  grantee_type = "GROUP"
+  privileges   = ["SELECT"]
 }
 
 # An explicit IAM role ARN can be granted to a single user in addition to the role-wide default grant.
@@ -137,45 +142,46 @@ resource "redshift_assumerole_grant" "loader" {
 
 # Schema-scoped default privileges require the owning user to hold CREATE on that schema.
 resource "redshift_object_grant" "loader_schema" {
-  provider      = redshift.consumer
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
-  object_type   = "SCHEMA"
-  grantee       = redshift_user.loader.name
-  grantee_type  = "USER"
-  privileges    = ["CREATE", "USAGE"]
+  provider     = redshift.consumer
+  database     = redshift_schema.local.database
+  schema       = redshift_schema.local.name
+  object_type  = "SCHEMA"
+  grantee      = redshift_user.loader.name
+  grantee_type = "USER"
+  privileges   = ["CREATE", "USAGE"]
 }
 
 resource "redshift_default_privilege" "reader_schema_tables" {
-  provider      = redshift.consumer
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
-  owner         = redshift_user.loader.name
-  object_type   = "TABLES"
-  grantee       = redshift_role.readers.name
-  grantee_type  = "ROLE"
-  privileges    = ["SELECT"]
+  provider     = redshift.consumer
+  database     = redshift_schema.local.database
+  schema       = redshift_schema.local.name
+  owner        = redshift_user.loader.name
+  object_type  = "TABLES"
+  grantee      = redshift_role.readers.name
+  grantee_type = "ROLE"
+  privileges   = ["SELECT"]
 
   depends_on = [redshift_object_grant.loader_schema]
 }
 
 resource "redshift_default_privilege" "operator_routines" {
-  for_each      = toset(["FUNCTIONS", "PROCEDURES"])
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
-  owner         = redshift_user.loader.name
-  object_type   = each.key
-  grantee       = redshift_role.operators.name
-  grantee_type  = "ROLE"
-  privileges    = ["EXECUTE"]
+  for_each     = toset(["FUNCTIONS", "PROCEDURES"])
+  provider     = redshift.consumer
+  database     = redshift_database.local.name
+  owner        = redshift_user.loader.name
+  object_type  = each.key
+  grantee      = redshift_role.operators.name
+  grantee_type = "ROLE"
+  privileges   = ["EXECUTE"]
 }
 
 data "redshift_grant" "shared_read" {
-  for_each      = redshift_grant.shared_read
-  provider      = redshift.consumer
-  database_name = each.value.database_name
-  role          = each.value.role
-  scope         = each.value.scope
+  for_each     = redshift_grant.shared_read
+  provider     = redshift.consumer
+  database     = each.value.database
+  grantee      = each.value.grantee
+  grantee_type = each.value.grantee_type
+  scope        = each.value.scope
 
   lifecycle {
     postcondition {
@@ -191,11 +197,12 @@ data "redshift_grant" "shared_read" {
 }
 
 data "redshift_grant" "local_schema" {
-  provider      = redshift.consumer
-  database_name = redshift_grant.local_schema.database_name
-  schema_name   = redshift_grant.local_schema.schema_name
-  role          = redshift_grant.local_schema.role
-  scope         = redshift_grant.local_schema.scope
+  provider     = redshift.consumer
+  database     = redshift_grant.local_schema.database
+  schema       = redshift_grant.local_schema.schema
+  grantee      = redshift_grant.local_schema.grantee
+  grantee_type = redshift_grant.local_schema.grantee_type
+  scope        = redshift_grant.local_schema.scope
 
   lifecycle {
     postcondition {
@@ -206,12 +213,12 @@ data "redshift_grant" "local_schema" {
 }
 
 data "redshift_object_grant" "group_schema" {
-  provider      = redshift.consumer
-  database_name = redshift_object_grant.group_schema.database_name
-  schema_name   = redshift_object_grant.group_schema.schema_name
-  object_type   = redshift_object_grant.group_schema.object_type
-  grantee       = redshift_object_grant.group_schema.grantee
-  grantee_type  = redshift_object_grant.group_schema.grantee_type
+  provider     = redshift.consumer
+  database     = redshift_object_grant.group_schema.database
+  schema       = redshift_object_grant.group_schema.schema
+  object_type  = redshift_object_grant.group_schema.object_type
+  grantee      = redshift_object_grant.group_schema.grantee
+  grantee_type = redshift_object_grant.group_schema.grantee_type
 
   lifecycle {
     postcondition {
@@ -248,12 +255,12 @@ data "redshift_assumerole_grant" "reader" {
 }
 
 data "redshift_default_privilege" "reader_tables" {
-  provider      = redshift.consumer
-  database_name = redshift_default_privilege.reader_tables.database_name
-  owner         = redshift_default_privilege.reader_tables.owner
-  object_type   = redshift_default_privilege.reader_tables.object_type
-  grantee       = redshift_default_privilege.reader_tables.grantee
-  grantee_type  = redshift_default_privilege.reader_tables.grantee_type
+  provider     = redshift.consumer
+  database     = redshift_default_privilege.reader_tables.database
+  owner        = redshift_default_privilege.reader_tables.owner
+  object_type  = redshift_default_privilege.reader_tables.object_type
+  grantee      = redshift_default_privilege.reader_tables.grantee
+  grantee_type = redshift_default_privilege.reader_tables.grantee_type
 
   lifecycle {
     postcondition {
@@ -266,48 +273,52 @@ data "redshift_default_privilege" "reader_tables" {
 # A user recipient of scoped grants can pass SELECT on, but not INSERT, to others.
 resource "redshift_grant" "loader_schema_tables" {
   provider                = redshift.consumer
-  database_name           = redshift_schema.local.database
-  schema_name             = redshift_schema.local.name
-  user                    = redshift_user.loader.name
+  database                = redshift_schema.local.database
+  schema                  = redshift_schema.local.name
+  grantee                 = redshift_user.loader.name
+  grantee_type            = "USER"
   scope                   = "TABLES"
   privileges              = ["SELECT", "INSERT"]
   grant_option_privileges = ["SELECT"]
 }
 
 resource "redshift_grant" "operator_languages" {
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
-  role          = redshift_role.operators.name
-  scope         = "LANGUAGES"
-  privileges    = ["USAGE"]
+  provider     = redshift.consumer
+  database     = redshift_database.local.name
+  grantee      = redshift_role.operators.name
+  grantee_type = "ROLE"
+  scope        = "LANGUAGES"
+  privileges   = ["USAGE"]
 }
 
 resource "redshift_grant" "loader_copy_jobs" {
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
-  user          = redshift_user.loader.name
-  scope         = "COPY JOBS"
-  privileges    = ["CREATE", "ALTER", "DROP"]
+  provider     = redshift.consumer
+  database     = redshift_database.local.name
+  grantee      = redshift_user.loader.name
+  grantee_type = "USER"
+  scope        = "COPY JOBS"
+  privileges   = ["CREATE", "ALTER", "DROP"]
 }
 
 resource "redshift_grant" "reader_templates" {
-  provider      = redshift.consumer
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
-  role          = redshift_role.readers.name
-  scope         = "TEMPLATES"
-  privileges    = ["USAGE"]
+  provider     = redshift.consumer
+  database     = redshift_schema.local.database
+  schema       = redshift_schema.local.name
+  grantee      = redshift_role.readers.name
+  grantee_type = "ROLE"
+  scope        = "TEMPLATES"
+  privileges   = ["USAGE"]
 }
 
 # A snapshot covers the table and view that exist in public now; the next apply re-grants objects added later.
 resource "redshift_object_grant" "operators_public_tables" {
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
-  schema_name   = "public"
-  object_type   = "ALL TABLES"
-  grantee       = redshift_role.operators.name
-  grantee_type  = "ROLE"
-  privileges    = ["SELECT"]
+  provider     = redshift.consumer
+  database     = redshift_database.local.name
+  schema       = "public"
+  object_type  = "ALL TABLES"
+  grantee      = redshift_role.operators.name
+  grantee_type = "ROLE"
+  privileges   = ["SELECT"]
 
   depends_on = [aws_redshiftdata_statement.local_table, aws_redshiftdata_statement.local_view]
 }
@@ -315,9 +326,9 @@ resource "redshift_object_grant" "operators_public_tables" {
 # The loader may grant SELECT on the fixture table to others.
 resource "redshift_object_grant" "reader_events_option" {
   provider                = redshift.consumer
-  database_name           = redshift_database.local.name
-  schema_name             = "public"
-  object_name             = local.local_table_name
+  database                = redshift_database.local.name
+  schema                  = "public"
+  object                  = local.local_table_name
   object_type             = "TABLE"
   grantee                 = redshift_user.reader.name
   grantee_type            = "USER"
@@ -331,7 +342,7 @@ resource "redshift_object_grant" "reader_events_option" {
 resource "redshift_default_privilege" "loader_functions_public" {
   restore_default_on_destroy = true
   provider                   = redshift.consumer
-  database_name              = redshift_database.local.name
+  database                   = redshift_database.local.name
   owner                      = redshift_user.loader.name
   object_type                = "FUNCTIONS"
   grantee                    = "public"
@@ -341,7 +352,7 @@ resource "redshift_default_privilege" "loader_functions_public" {
 
 resource "redshift_default_privilege" "loader_tables_reader_option" {
   provider                = redshift.consumer
-  database_name           = redshift_database.local.name
+  database                = redshift_database.local.name
   owner                   = redshift_user.loader.name
   object_type             = "TABLES"
   grantee                 = redshift_user.reader.name
@@ -378,11 +389,12 @@ data "redshift_assumerole_grant" "operators_any_role" {
 }
 
 data "redshift_grant" "loader_schema_tables" {
-  provider      = redshift.consumer
-  database_name = redshift_grant.loader_schema_tables.database_name
-  schema_name   = redshift_grant.loader_schema_tables.schema_name
-  user          = redshift_grant.loader_schema_tables.user
-  scope         = redshift_grant.loader_schema_tables.scope
+  provider     = redshift.consumer
+  database     = redshift_grant.loader_schema_tables.database
+  schema       = redshift_grant.loader_schema_tables.schema
+  grantee      = redshift_grant.loader_schema_tables.grantee
+  grantee_type = redshift_grant.loader_schema_tables.grantee_type
+  scope        = redshift_grant.loader_schema_tables.scope
 
   lifecycle {
     postcondition {
@@ -396,12 +408,12 @@ data "redshift_grant" "loader_schema_tables" {
 }
 
 data "redshift_object_grant" "operators_public_tables" {
-  provider      = redshift.consumer
-  database_name = redshift_object_grant.operators_public_tables.database_name
-  schema_name   = redshift_object_grant.operators_public_tables.schema_name
-  object_type   = redshift_object_grant.operators_public_tables.object_type
-  grantee       = redshift_object_grant.operators_public_tables.grantee
-  grantee_type  = redshift_object_grant.operators_public_tables.grantee_type
+  provider     = redshift.consumer
+  database     = redshift_object_grant.operators_public_tables.database
+  schema       = redshift_object_grant.operators_public_tables.schema
+  object_type  = redshift_object_grant.operators_public_tables.object_type
+  grantee      = redshift_object_grant.operators_public_tables.grantee
+  grantee_type = redshift_object_grant.operators_public_tables.grantee_type
 
   lifecycle {
     postcondition {
@@ -412,12 +424,12 @@ data "redshift_object_grant" "operators_public_tables" {
 }
 
 data "redshift_default_privilege" "loader_functions_public" {
-  provider      = redshift.consumer
-  database_name = redshift_default_privilege.loader_functions_public.database_name
-  owner         = redshift_default_privilege.loader_functions_public.owner
-  object_type   = redshift_default_privilege.loader_functions_public.object_type
-  grantee       = redshift_default_privilege.loader_functions_public.grantee
-  grantee_type  = redshift_default_privilege.loader_functions_public.grantee_type
+  provider     = redshift.consumer
+  database     = redshift_default_privilege.loader_functions_public.database
+  owner        = redshift_default_privilege.loader_functions_public.owner
+  object_type  = redshift_default_privilege.loader_functions_public.object_type
+  grantee      = redshift_default_privilege.loader_functions_public.grantee
+  grantee_type = redshift_default_privilege.loader_functions_public.grantee_type
 
   lifecycle {
     postcondition {
@@ -435,10 +447,10 @@ resource "redshift_object_grant" "shared_reader" {
     TABLE    = { schema = data.redshift_schema.source.name, object = local.fixture_table_name, privileges = ["SELECT"] }
   }
   provider      = redshift.consumer
-  database_name = redshift_database.shared.name
-  database_type = "shared"
-  schema_name   = each.value.schema
-  object_name   = each.value.object
+  database      = redshift_database.shared.name
+  database_type = "SHARED"
+  schema        = each.value.schema
+  object        = each.value.object
   object_type   = each.key
   grantee       = redshift_user.reader.name
   grantee_type  = "USER"
@@ -450,10 +462,10 @@ resource "redshift_object_grant" "shared_reader" {
 data "redshift_object_grant" "shared_reader" {
   for_each      = redshift_object_grant.shared_reader
   provider      = redshift.consumer
-  database_name = each.value.database_name
+  database      = each.value.database
   database_type = each.value.database_type
-  schema_name   = each.value.schema_name
-  object_name   = each.value.object_name
+  schema        = each.value.schema
+  object        = each.value.object
   object_type   = each.value.object_type
   grantee       = each.value.grantee
   grantee_type  = each.value.grantee_type
@@ -468,9 +480,9 @@ data "redshift_object_grant" "shared_reader" {
 
 resource "redshift_object_grant" "shared_bulk_schema" {
   provider      = redshift.consumer
-  database_name = redshift_database.shared.name
-  database_type = "shared"
-  schema_name   = redshift_schema.bulk_share.name
+  database      = redshift_database.shared.name
+  database_type = "SHARED"
+  schema        = redshift_schema.bulk_share.name
   object_type   = "SCHEMA"
   grantee       = redshift_user.reader.name
   grantee_type  = "USER"
@@ -482,10 +494,10 @@ resource "redshift_object_grant" "shared_bulk_schema" {
 # Consumer routine ACLs cover every overload of the shared name, not an argument signature.
 resource "redshift_object_grant" "shared_function" {
   provider                = redshift.consumer
-  database_name           = redshift_database.shared.name
-  database_type           = "shared"
-  schema_name             = redshift_schema.bulk_share.name
-  object_name             = redshift_function.bulk_share["INTEGER"].name
+  database                = redshift_database.shared.name
+  database_type           = "SHARED"
+  schema                  = redshift_schema.bulk_share.name
+  object                  = redshift_function.bulk_share["INTEGER"].name
   object_type             = "FUNCTION"
   grantee                 = redshift_user.reader.name
   grantee_type            = "USER"
@@ -501,9 +513,9 @@ resource "redshift_object_grant" "shared_snapshot_usage" {
     SCHEMA   = redshift_schema.bulk_share.name
   }
   provider      = redshift.consumer
-  database_name = redshift_database.shared.name
-  database_type = "shared"
-  schema_name   = each.value
+  database      = redshift_database.shared.name
+  database_type = "SHARED"
+  schema        = each.value
   object_type   = each.key
   grantee       = redshift_user.loader.name
   grantee_type  = "USER"
@@ -519,9 +531,9 @@ resource "redshift_object_grant" "shared_snapshots" {
     "ALL FUNCTIONS" = ["EXECUTE"]
   }
   provider                = redshift.consumer
-  database_name           = redshift_database.shared.name
-  database_type           = "shared"
-  schema_name             = redshift_schema.bulk_share.name
+  database                = redshift_database.shared.name
+  database_type           = "SHARED"
+  schema                  = redshift_schema.bulk_share.name
   object_type             = each.key
   grantee                 = redshift_user.loader.name
   grantee_type            = "USER"
@@ -533,10 +545,10 @@ resource "redshift_object_grant" "shared_snapshots" {
 
 data "redshift_object_grant" "shared_function" {
   provider      = redshift.consumer
-  database_name = redshift_object_grant.shared_function.database_name
-  database_type = "shared"
-  schema_name   = redshift_object_grant.shared_function.schema_name
-  object_name   = redshift_object_grant.shared_function.object_name
+  database      = redshift_object_grant.shared_function.database
+  database_type = "SHARED"
+  schema        = redshift_object_grant.shared_function.schema
+  object        = redshift_object_grant.shared_function.object
   object_type   = "FUNCTION"
   grantee       = redshift_object_grant.shared_function.grantee
   grantee_type  = "USER"
@@ -555,9 +567,9 @@ data "redshift_object_grant" "shared_function" {
 data "redshift_object_grant" "shared_snapshots" {
   for_each      = redshift_object_grant.shared_snapshots
   provider      = redshift.consumer
-  database_name = each.value.database_name
-  database_type = "shared"
-  schema_name   = each.value.schema_name
+  database      = each.value.database
+  database_type = "SHARED"
+  schema        = each.value.schema
   object_type   = each.value.object_type
   grantee       = each.value.grantee
   grantee_type  = "USER"
@@ -592,10 +604,10 @@ resource "aws_redshiftdata_statement" "share_procedure" {
 
 resource "redshift_object_grant" "shared_procedure" {
   provider      = redshift.consumer
-  database_name = redshift_database.shared.name
-  database_type = "shared"
-  schema_name   = data.redshift_schema.source.name
-  object_name   = "sp_shared_grant_example"
+  database      = redshift_database.shared.name
+  database_type = "SHARED"
+  schema        = data.redshift_schema.source.name
+  object        = "sp_shared_grant_example"
   object_type   = "PROCEDURE"
   grantee       = redshift_user.reader.name
   grantee_type  = "USER"
@@ -610,9 +622,9 @@ resource "redshift_object_grant" "shared_procedure_usage" {
     SCHEMA   = data.redshift_schema.source.name
   }
   provider      = redshift.consumer
-  database_name = redshift_database.shared.name
-  database_type = "shared"
-  schema_name   = each.value
+  database      = redshift_database.shared.name
+  database_type = "SHARED"
+  schema        = each.value
   object_type   = each.key
   grantee       = redshift_role.operators.name
   grantee_type  = "ROLE"
@@ -623,9 +635,9 @@ resource "redshift_object_grant" "shared_procedure_usage" {
 
 resource "redshift_object_grant" "shared_procedure_snapshot" {
   provider      = redshift.consumer
-  database_name = redshift_database.shared.name
-  database_type = "shared"
-  schema_name   = data.redshift_schema.source.name
+  database      = redshift_database.shared.name
+  database_type = "SHARED"
+  schema        = data.redshift_schema.source.name
   object_type   = "ALL PROCEDURES"
   grantee       = redshift_role.operators.name
   grantee_type  = "ROLE"
@@ -636,10 +648,10 @@ resource "redshift_object_grant" "shared_procedure_snapshot" {
 
 data "redshift_object_grant" "shared_procedure" {
   provider      = redshift.consumer
-  database_name = redshift_object_grant.shared_procedure.database_name
-  database_type = "shared"
-  schema_name   = redshift_object_grant.shared_procedure.schema_name
-  object_name   = redshift_object_grant.shared_procedure.object_name
+  database      = redshift_object_grant.shared_procedure.database
+  database_type = "SHARED"
+  schema        = redshift_object_grant.shared_procedure.schema
+  object        = redshift_object_grant.shared_procedure.object
   object_type   = "PROCEDURE"
   grantee       = redshift_object_grant.shared_procedure.grantee
   grantee_type  = "USER"
@@ -654,9 +666,9 @@ data "redshift_object_grant" "shared_procedure" {
 
 data "redshift_object_grant" "shared_procedure_snapshot" {
   provider      = redshift.consumer
-  database_name = redshift_object_grant.shared_procedure_snapshot.database_name
-  database_type = "shared"
-  schema_name   = redshift_object_grant.shared_procedure_snapshot.schema_name
+  database      = redshift_object_grant.shared_procedure_snapshot.database
+  database_type = "SHARED"
+  schema        = redshift_object_grant.shared_procedure_snapshot.schema
   object_type   = "ALL PROCEDURES"
   grantee       = redshift_object_grant.shared_procedure_snapshot.grantee
   grantee_type  = "ROLE"
@@ -672,8 +684,8 @@ data "redshift_object_grant" "shared_procedure_snapshot" {
 # Lock down creation of SQL UDFs while managed, but deliberately restore PUBLIC's default on cleanup.
 resource "redshift_language_grant" "public_sql" {
   provider                   = redshift.consumer
-  database_name              = redshift_database.local.name
-  language_name              = "SQL"
+  database                   = redshift_database.local.name
+  language                   = "SQL"
   grantee                    = "public"
   grantee_type               = "PUBLIC"
   privileges                 = []
@@ -681,11 +693,11 @@ resource "redshift_language_grant" "public_sql" {
 }
 
 data "redshift_language_grant" "public_sql" {
-  provider      = redshift.consumer
-  database_name = redshift_language_grant.public_sql.database_name
-  language_name = redshift_language_grant.public_sql.language_name
-  grantee       = redshift_language_grant.public_sql.grantee
-  grantee_type  = redshift_language_grant.public_sql.grantee_type
+  provider     = redshift.consumer
+  database     = redshift_language_grant.public_sql.database
+  language     = redshift_language_grant.public_sql.language
+  grantee      = redshift_language_grant.public_sql.grantee
+  grantee_type = redshift_language_grant.public_sql.grantee_type
 
   lifecycle {
     postcondition {
@@ -706,12 +718,12 @@ data "redshift_grant" "remaining" {
     copy_jobs         = redshift_grant.loader_copy_jobs
     templates         = redshift_grant.reader_templates
   }
-  provider      = redshift.consumer
-  database_name = each.value.database_name
-  schema_name   = each.value.schema_name
-  role          = each.value.role
-  user          = each.value.user
-  scope         = each.value.scope
+  provider     = redshift.consumer
+  database     = each.value.database
+  schema       = each.value.schema
+  grantee      = each.value.grantee
+  grantee_type = each.value.grantee_type
+  scope        = each.value.scope
 
   lifecycle {
     postcondition {
@@ -734,10 +746,10 @@ data "redshift_object_grant" "remaining" {
     { for scope, grant in redshift_object_grant.shared_procedure_usage : "procedure_${scope}" => grant },
   )
   provider      = redshift.consumer
-  database_name = each.value.database_name
+  database      = each.value.database
   database_type = each.value.database_type
-  schema_name   = each.value.schema_name
-  object_name   = each.value.object_name
+  schema        = each.value.schema
+  object        = each.value.object
   object_type   = each.value.object_type
   grantee       = each.value.grantee
   grantee_type  = each.value.grantee_type
@@ -758,13 +770,13 @@ data "redshift_default_privilege" "remaining" {
     schema_tables = redshift_default_privilege.reader_schema_tables
     reader_option = redshift_default_privilege.loader_tables_reader_option
   }, { for kind, grant in redshift_default_privilege.operator_routines : kind => grant })
-  provider      = redshift.consumer
-  database_name = each.value.database_name
-  schema_name   = each.value.schema_name
-  owner         = each.value.owner
-  object_type   = each.value.object_type
-  grantee       = each.value.grantee
-  grantee_type  = each.value.grantee_type
+  provider     = redshift.consumer
+  database     = each.value.database
+  schema       = each.value.schema
+  owner        = each.value.owner
+  object_type  = each.value.object_type
+  grantee      = each.value.grantee
+  grantee_type = each.value.grantee_type
 
   lifecycle {
     postcondition {
@@ -794,9 +806,9 @@ data "redshift_assumerole_grant" "loader" {
 
 # The schema's own grants and the scoped grants limited to it, after the managed tuples exist.
 data "redshift_grants" "local_schema" {
-  provider      = redshift.consumer
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
+  provider = redshift.consumer
+  database = redshift_schema.local.database
+  schema   = redshift_schema.local.name
 
   depends_on = [
     redshift_grant.local_schema, redshift_grant.local_schema_tables, redshift_grant.local_schema_functions,
@@ -819,9 +831,9 @@ data "redshift_assumerole_grants" "operators" {
 
 # Every default privilege of objects the loader creates in the local database, including the implicit PUBLIC rule.
 data "redshift_default_privileges" "loader" {
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
-  owner         = redshift_user.loader.name
+  provider = redshift.consumer
+  database = redshift_database.local.name
+  owner    = redshift_user.loader.name
 
   depends_on = [
     redshift_default_privilege.reader_schema_tables, redshift_default_privilege.operator_routines,

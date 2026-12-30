@@ -591,7 +591,7 @@ func tableReconcile(prior tableModel, catalog tableCatalog) (tableModel, map[str
 	}
 
 	if observed.Backup.IsUnknown() {
-		observed.Backup = types.StringNull()
+		observed.Backup = types.BoolNull()
 	}
 
 	return observed, names, nil

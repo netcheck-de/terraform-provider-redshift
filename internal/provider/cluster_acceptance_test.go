@@ -60,9 +60,10 @@ resource "redshift_schema" "local" {
 }
 resource "redshift_role" "reader" { name = %q }
 resource "redshift_grant" "schema" {
-  database_name = redshift_schema.local.database
-  schema_name = redshift_schema.local.name
-  role = redshift_role.reader.name
+  database = redshift_schema.local.database
+  schema = redshift_schema.local.name
+  grantee = redshift_role.reader.name
+  grantee_type = "ROLE"
   scope = "SCHEMA"
   privileges = ["USAGE"]
 }`, region, database, selector, name, name+"_reader")
@@ -144,18 +145,18 @@ resource "redshift_user" "lockout" {
   password_wo = %q
 }
 data "redshift_user_lockouts" "user" {
-  user_name = redshift_user.lockout.name
+  user = redshift_user.lockout.name
   depends_on = [redshift_user.lockout]
 }
 data "redshift_user_lockouts" "all" {
   depends_on = [redshift_user.lockout]
 }
 data "redshift_user_lockouts" "missing" {
-  user_name = %q
+  user = %q
   depends_on = [redshift_user.lockout]
 }
 output "fixture_is_listed" {
-  value = contains([for user in data.redshift_user_lockouts.all.user_lockouts : user.user_name], redshift_user.lockout.name)
+  value = contains([for user in data.redshift_user_lockouts.all.user_lockouts : user.user], redshift_user.lockout.name)
 }
 `, region, os.Getenv("REDSHIFT_ACC_CLUSTER"), database, selector, name, password, name+"_missing")
 
@@ -163,8 +164,8 @@ output "fixture_is_listed" {
 
 	unlocked := resource.ComposeAggregateTestCheckFunc(
 		resource.TestCheckResourceAttr(address, "user_lockouts.#", "1"),
-		resource.TestCheckResourceAttr(address, "user_lockouts.0.user_name", name),
-		resource.TestCheckResourceAttr(address, "user_lockouts.0.is_locked", "false"),
+		resource.TestCheckResourceAttr(address, "user_lockouts.0.user", name),
+		resource.TestCheckResourceAttr(address, "user_lockouts.0.locked", "false"),
 		resource.TestCheckResourceAttr(address, "user_lockouts.0.failed_login_attempts", "0"),
 		resource.TestCheckNoResourceAttr(address, "user_lockouts.0.lock_reason"),
 		resource.TestCheckResourceAttr("data.redshift_user_lockouts.missing", "user_lockouts.#", "0"),
@@ -184,8 +185,8 @@ output "fixture_is_listed" {
 				exec(sqlclient.Stmt("ALTER USER").Ident(name).Kw("NOLOGIN"))
 			}, Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr(address, "user_lockouts.#", "1"),
-				resource.TestCheckResourceAttr(address, "user_lockouts.0.user_name", name),
-				resource.TestCheckResourceAttr(address, "user_lockouts.0.is_locked", "true"),
+				resource.TestCheckResourceAttr(address, "user_lockouts.0.user", name),
+				resource.TestCheckResourceAttr(address, "user_lockouts.0.locked", "true"),
 				resource.TestCheckResourceAttr(address, "user_lockouts.0.lock_reason", "manual"),
 				resource.TestCheckResourceAttr(address, "user_lockouts.0.failed_login_attempts", "0"),
 				resource.TestCheckResourceAttrSet(address, "user_lockouts.0.locked_at"),

@@ -13,10 +13,10 @@ grant option. See AWS [SVV_LANGUAGE_PRIVILEGES](https://docs.aws.amazon.com/reds
 
 ```terraform
 data "redshift_language_grant" "developers_plpgsql" {
-  database_name = "analytics"
-  language_name = "PLPGSQL"
-  grantee       = "developers"
-  grantee_type  = "ROLE"
+  database     = "analytics"
+  language     = "PLPGSQL"
+  grantee      = "developers"
+  grantee_type = "ROLE"
 }
 ```
 
@@ -26,10 +26,10 @@ data "redshift_language_grant" "developers_plpgsql" {
 
 ### Required
 
-- `database_name` (String) Local database whose language privileges are managed; language privileges are per database.
+- `database` (String) Local database whose language privileges are managed; language privileges are per database.
 - `grantee` (String) Receiving identity name; use `public` for `PUBLIC`.
 - `grantee_type` (String) `ROLE`, `USER`, `GROUP`, or `PUBLIC`.
-- `language_name` (String) `SQL` (SQL user-defined functions) or `PLPGSQL` (stored procedures), in any case; another case of the same language is recorded in place.
+- `language` (String) `SQL` (SQL user-defined functions) or `PLPGSQL` (stored procedures), in any case; another case of the same language is recorded in place.
 
 ### Read-Only
 
@@ -49,8 +49,8 @@ SELECT ... FROM svv_language_privileges WHERE language_name = '...' AND identity
 
 ## Read Behavior
 
-`id` (String, computed) is the tuple's JSON identity, using the paired resource's warehouse, provider database,
-`database_name`, `language_name`, `grantee`, and `grantee_type` keys.
+`id` (String, computed) is the tuple's JSON identity, using the paired resource's `database`,
+`language`, `grantee`, and `grantee_type` keys.
 
 No explicit grant returns empty sets; a missing database or grantee raises an error. No grants are adopted, revoked,
 or added. The view lists only explicit grants, so Redshift's built-in `USAGE` for `PUBLIC` on `sql` and `plpgsql` may

@@ -57,7 +57,7 @@ override_data {
   target = data.redshift_external_model.summarizer
   values = {
     function      = "f_example_summarize"
-    iam_role      = "DEFAULT"
+    iam_role_arn  = "DEFAULT"
     model_id      = "amazon.nova-lite-v1:0"
     prompt        = "Summarize the following text in one sentence:"
     request_type  = "UNIFIED"

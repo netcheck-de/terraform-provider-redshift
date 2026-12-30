@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -17,25 +16,25 @@ var _ = registerDataSource(newCommentsDataSource)
 func newCommentsDataSource() datasource.DataSource {
 	return newCollectionDataSource(collectionSpec{
 		name:          "comments",
-		databaseField: "database_name",
+		databaseField: "database",
 		description: "Lists the comments on the database itself and on its schemas, tables, views, columns, and constraints, from `PG_DESCRIPTION` joined to the catalog of each object type. " +
 			"Objects without a comment are not listed. With metadata security enabled, objects the connection may not access are hidden from the catalog and their comments are not listed. " + discoveryLocalScope,
 		filters: map[string]schema.Attribute{
-			"database_name": discoveryDatabaseFilter("comments"),
+			"database": discoveryDatabaseFilter("comments"),
 			"object_type": schema.StringAttribute{
-				Optional: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.OneOf(commentListKinds...)},
+				Optional: true, Validators: []validator.String{keywordOneOf(commentListKinds...)},
 				MarkdownDescription: "Only comments on objects of this type: `DATABASE`, `SCHEMA`, `TABLE`, `VIEW`, `COLUMN`, or `CONSTRAINT`; every type when omitted.",
 			},
-			"schema_name": discoveryFilter("Only comments on tables, views, columns, and constraints in this schema; database and schema comments, which have no `schema_name`, are then left out."),
+			"schema": discoveryFilter("Only comments on tables, views, columns, and constraints in this schema; database and schema comments, which have no `schema`, are then left out."),
 		},
-		element: describedOutputs(collectionElement(newCommentResource, "database_name", "object_type", "schema_name", "object_name", "column_name", "constraint_name", "text"), map[string]string{
-			"database_name":   "Database containing the annotated object.",
-			"object_type":     "`DATABASE`, `SCHEMA`, `TABLE`, `VIEW`, `COLUMN`, or `CONSTRAINT`.",
-			"schema_name":     "Schema of the table, view, column, or constraint; `null` for database and schema comments.",
-			"object_name":     "Name of the database or schema itself; for `TABLE` and `VIEW` the relation; for `COLUMN` and `CONSTRAINT` the table that holds it.",
-			"column_name":     "Annotated column of a `COLUMN` comment; `null` otherwise.",
-			"constraint_name": "Annotated constraint of a `CONSTRAINT` comment; `null` otherwise.",
-			"text":            "Comment text.",
+		element: describedOutputs(collectionElement(newCommentResource, "database", "object_type", "schema", "object", "column", "constraint", "text"), map[string]string{
+			"database":    "Database containing the annotated object.",
+			"object_type": "`DATABASE`, `SCHEMA`, `TABLE`, `VIEW`, `COLUMN`, or `CONSTRAINT`.",
+			"schema":      "Schema of the table, view, column, or constraint; `null` for database and schema comments.",
+			"object":      "Name of the database or schema itself; for `TABLE` and `VIEW` the relation; for `COLUMN` and `CONSTRAINT` the table that holds it.",
+			"column":      "Annotated column of a `COLUMN` comment; `null` otherwise.",
+			"constraint":  "Annotated constraint of a `CONSTRAINT` comment; `null` otherwise.",
+			"text":        "Comment text.",
 		}),
 		list: commentsList,
 	})
@@ -44,12 +43,12 @@ func newCommentsDataSource() datasource.DataSource {
 // commentsList runs one query per selected object type in the selected database, at most one per supported type
 // however many objects carry comments, and concatenates the results in type order.
 func commentsList(ctx context.Context, client *resourceClient, filters types.Object) ([]map[string]attr.Value, error) {
-	database, local, err := discoveryLocalDatabase(ctx, client, filters, "database_name")
+	database, local, err := discoveryLocalDatabase(ctx, client, filters, "database")
 	if err != nil || !local {
 		return []map[string]attr.Value{}, err
 	}
 
-	schemaName := objectString(filters, "schema_name")
+	schemaName := objectString(filters, "schema")
 
 	kinds := commentListKinds
 	if kind := objectString(filters, "object_type"); kind != "" {
@@ -76,20 +75,20 @@ func commentsList(ctx context.Context, client *resourceClient, filters types.Obj
 
 		for _, row := range rows {
 			item := map[string]attr.Value{
-				"database_name": types.StringValue(database), "object_type": types.StringValue(kind),
-				"schema_name": types.StringNull(), "object_name": types.StringValue(row["object_name"]),
-				"column_name": types.StringNull(), "constraint_name": types.StringNull(), "text": types.StringValue(row["text"]),
+				"database": types.StringValue(database), "object_type": types.StringValue(kind),
+				"schema": types.StringNull(), "object": types.StringValue(row["object_name"]),
+				"column": types.StringNull(), "constraint": types.StringNull(), "text": types.StringValue(row["text"]),
 			}
 			if kind != "DATABASE" && kind != "SCHEMA" {
-				item["schema_name"] = types.StringValue(row["schema_name"])
+				item["schema"] = types.StringValue(row["schema_name"])
 			}
 
 			if kind == "COLUMN" {
-				item["column_name"] = types.StringValue(row["column_name"])
+				item["column"] = types.StringValue(row["column_name"])
 			}
 
 			if kind == "CONSTRAINT" {
-				item["constraint_name"] = types.StringValue(row["constraint_name"])
+				item["constraint"] = types.StringValue(row["constraint_name"])
 			}
 
 			items = append(items, item)

@@ -37,21 +37,21 @@ run "discovery_apply" {
       data.redshift_databases.example.database_type == "local" && data.redshift_databases.example.name_like == "example_%" &&
       data.redshift_schemas.local.database == redshift_database.local.name &&
       data.redshift_tables.fixture.database == redshift_database.producer.name && data.redshift_tables.fixture.schema == "public" &&
-      data.redshift_columns.fixture.table == "fixture" && data.redshift_columns.fixture.schema == "public" &&
+      data.redshift_columns.fixture.relation == "fixture" && data.redshift_columns.fixture.schema == "public" &&
       data.redshift_constraints.discovery_keys.database == redshift_database.local.name &&
       data.redshift_constraints.discovery_keys.table == "example_discovery_keys" &&
-      data.redshift_constraints.discovery_keys.constraint_type == "PRIMARY KEY"
+      data.redshift_constraints.discovery_keys.type == "PRIMARY KEY"
     )
     error_message = "Listings must be filtered to the example's own databases, schema, fixture table, and keyed table."
   }
   assert {
     condition = (
       redshift_comment.discovery_key.object_type == "CONSTRAINT" &&
-      redshift_comment.discovery_key.database_name == redshift_database.local.name &&
-      redshift_comment.discovery_key.schema_name == "public" &&
-      redshift_comment.discovery_key.object_name == "example_discovery_keys" &&
-      redshift_comment.discovery_key.constraint_name == "example_discovery_keys_pkey" &&
-      redshift_comment.discovery_key.column_name == null &&
+      redshift_comment.discovery_key.database == redshift_database.local.name &&
+      redshift_comment.discovery_key.schema == "public" &&
+      redshift_comment.discovery_key.object == "example_discovery_keys" &&
+      redshift_comment.discovery_key.constraint == "example_discovery_keys_pkey" &&
+      redshift_comment.discovery_key.column == null &&
       strcontains(aws_redshiftdata_statement.discovery_keys.sql, "CONSTRAINT example_discovery_keys_pkey PRIMARY KEY (id)") &&
       aws_redshiftdata_statement.discovery_keys.database == redshift_database.local.name
     )
@@ -84,8 +84,8 @@ run "discovery_readback_rejects_wrong_column_order" {
     target = data.redshift_columns.fixture
     values = {
       columns = [
-        { name = "label", ordinal_position = 1, data_type = "CHARACTER VARYING" },
-        { name = "id", ordinal_position = 2, data_type = "INTEGER" },
+        { name = "label", ordinal_position = 1, type = "CHARACTER VARYING" },
+        { name = "id", ordinal_position = 2, type = "INTEGER" },
       ]
     }
   }

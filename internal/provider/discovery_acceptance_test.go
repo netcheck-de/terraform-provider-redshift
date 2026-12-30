@@ -61,7 +61,7 @@ data "redshift_materialized_views" "acc" {
 data "redshift_columns" "orders" {
   database = redshift_database.local.name
   schema = "public"
-  table = "orders"
+  relation = "orders"
 }
 data "redshift_constraints" "lines" {
   database = redshift_database.local.name
@@ -72,27 +72,27 @@ data "redshift_constraints" "orders" {
   database = redshift_database.local.name
   schema = "public"
   table = "orders"
-  constraint_type = "UNIQUE"
+  type = "UNIQUE"
 }
 resource "redshift_comment" "key" {
-  database_name = redshift_database.local.name
+  database = redshift_database.local.name
   object_type = "CONSTRAINT"
-  schema_name = "public"
-  object_name = "orders"
-  constraint_name = "orders_pkey"
+  schema = "public"
+  object = "orders"
+  constraint = "orders_pkey"
   text = %q
 }
 data "redshift_comment" "key" {
-  database_name = redshift_comment.key.database_name
+  database = redshift_comment.key.database
   object_type = redshift_comment.key.object_type
-  schema_name = redshift_comment.key.schema_name
-  object_name = redshift_comment.key.object_name
-  constraint_name = redshift_comment.key.constraint_name
+  schema = redshift_comment.key.schema
+  object = redshift_comment.key.object
+  constraint = redshift_comment.key.constraint
 }
 data "redshift_comments" "keys" {
-  database_name = redshift_comment.key.database_name
+  database = redshift_comment.key.database
   object_type = "CONSTRAINT"
-  schema_name = redshift_comment.key.schema_name
+  schema = redshift_comment.key.schema
   depends_on = [redshift_comment.key]
 }
 `, text)
@@ -207,7 +207,7 @@ data "redshift_comments" "keys" {
 					resource.TestCheckResourceAttrSet("data.redshift_columns.orders", "columns.2.default"),
 					resource.TestCheckResourceAttr("data.redshift_constraints.lines", "constraints.#", "1"),
 					resource.TestCheckResourceAttr("data.redshift_constraints.lines", "constraints.0.name", "order_lines_order_fkey"),
-					resource.TestCheckResourceAttr("data.redshift_constraints.lines", "constraints.0.constraint_type", "FOREIGN KEY"),
+					resource.TestCheckResourceAttr("data.redshift_constraints.lines", "constraints.0.type", "FOREIGN KEY"),
 					resource.TestCheckResourceAttr("data.redshift_constraints.lines", "constraints.0.columns.0", "order_id"),
 					resource.TestCheckResourceAttr("data.redshift_constraints.lines", "constraints.0.referenced_table", "orders"),
 					resource.TestCheckResourceAttr("data.redshift_constraints.lines", "constraints.0.referenced_columns.0", "id"),
@@ -216,10 +216,10 @@ data "redshift_comments" "keys" {
 					resource.TestCheckResourceAttr("data.redshift_constraints.orders", "constraints.0.columns.1", regionColumn),
 					resource.TestCheckResourceAttr("data.redshift_comment.key", "text", "O'Reilly key"),
 					resource.TestCheckResourceAttr("data.redshift_comments.keys", "comments.#", "1"),
-					resource.TestCheckResourceAttr("data.redshift_comments.keys", "comments.0.object_name", "orders"),
-					resource.TestCheckResourceAttr("data.redshift_comments.keys", "comments.0.constraint_name", "orders_pkey"),
+					resource.TestCheckResourceAttr("data.redshift_comments.keys", "comments.0.object", "orders"),
+					resource.TestCheckResourceAttr("data.redshift_comments.keys", "comments.0.constraint", "orders_pkey"),
 					resource.TestCheckResourceAttr("data.redshift_comments.keys", "comments.0.text", "O'Reilly key"),
-					resource.TestCheckNoResourceAttr("data.redshift_comments.keys", "comments.0.column_name"),
+					resource.TestCheckNoResourceAttr("data.redshift_comments.keys", "comments.0.column"),
 				),
 			},
 			{ResourceName: "redshift_comment.key", ImportState: true, ImportStateVerify: true},

@@ -6,23 +6,23 @@ description: Checks explicit SQL share usage granted to a consumer account or na
 
 # redshift_datashare_grant (Data Source)
 
-Checks SQL account- or namespace-level datashare usage. Specify exactly one of `account_id` and `namespace_id`.
-This does not verify AWS authorization or consumer association. See AWS
+Checks SQL account- or namespace-level datashare usage. Specify exactly one of `consumer_account` and
+`consumer_namespace`. This does not verify AWS authorization or consumer association. See AWS
 [GRANT](https://docs.aws.amazon.com/redshift/latest/dg/r_GRANT.html#grant-datashare-syntax).
 
 ## Example Usage
 
 ```terraform
 data "redshift_datashare_grant" "consumer" {
-  database   = "analytics"
-  datashare  = "reports"
-  account_id = "123456789012"
+  database         = "analytics"
+  datashare        = "reports"
+  consumer_account = "123456789012"
 }
 
 data "redshift_datashare_grant" "namespace" {
-  database     = "analytics"
-  datashare    = "reports"
-  namespace_id = "12345678-1234-1234-1234-123456789abc"
+  database           = "analytics"
+  datashare          = "reports"
+  consumer_namespace = "12345678-1234-1234-1234-123456789abc"
 }
 ```
 
@@ -37,9 +37,9 @@ data "redshift_datashare_grant" "namespace" {
 
 ### Optional
 
-- `account_id` (String) 12-digit consumer AWS account ID. Specify exactly one of `account_id` and `namespace_id`.
-- `namespace_id` (String) Consumer Redshift namespace UUID, not an ARN. Specify exactly one of `account_id` and `namespace_id`.
-- `via_data_catalog` (Boolean) Grants usage `VIA DATA CATALOG`, to a Lake Formation account instead of an account that owns a cluster; requires `account_id`. Defaults to `false`, the plain account form. `SVV_DATASHARE_CONSUMERS` reports both forms alike, so refresh cannot detect a grant re-created in the other form.
+- `consumer_account` (String) 12-digit consumer AWS account ID. Specify exactly one of `consumer_account` and `consumer_namespace`.
+- `consumer_namespace` (String) Consumer Redshift namespace UUID or ARN, such as `aws_redshift_cluster.example.cluster_namespace_arn`. Specify exactly one of `consumer_account` and `consumer_namespace`.
+- `via_data_catalog` (Boolean) Grants usage `VIA DATA CATALOG`, to a Lake Formation account instead of an account that owns a cluster; requires `consumer_account`. Defaults to `false`, the plain account form. `SVV_DATASHARE_CONSUMERS` reports both forms alike, so refresh cannot detect a grant re-created in the other form.
 
 ### Read-Only
 
@@ -61,9 +61,8 @@ SELECT ... FROM svv_datashare_consumers WHERE share_name = 'datashare' ...;
 Exactly one consumer selector is required. A namespace UUID may be unknown during planning; the lookup is deferred
 until its value resolves.
 
-`id` (String, computed) is the relationship's JSON identity, using the same warehouse, producer database, datashare, and
-selected `account_id` or `namespace_id` key as the paired resource, plus `via_data_catalog` when it is `true`. Existing
-account identities retain their format.
+`id` (String, computed) is the relationship's JSON identity, using the same producer database, datashare, and selected
+`consumer_account` or `consumer_namespace` key as the paired resource, plus `via_data_catalog` when it is `true`.
 It is `null` when `exists` is `false`.
 
 Absent SQL grants return `false`. Missing databases and catalog errors raise errors. No SQL grants or AWS resources

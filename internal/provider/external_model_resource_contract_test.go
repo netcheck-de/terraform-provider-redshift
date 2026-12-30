@@ -31,7 +31,7 @@ resource "redshift_external_model" "summarizer" {
   schema = %q
   name = %q
   function = %q
-  iam_role = "default"
+  iam_role_arn = "default"
   model_id = %q
   prompt = %q
   request_type = %q
@@ -95,7 +95,7 @@ resource "redshift_external_model" "summarizer" {
   schema = %q
   name = %q
   function = %q
-  iam_role = %q
+  iam_role_arn = %q
   model_id = %q
   prompt = %q
   response_type = "SUPER"
@@ -146,7 +146,7 @@ resource "redshift_external_model" "summarizer" {
  schema = %q
  name = %q
  function = %q
- iam_role = "DEFAULT"
+ iam_role_arn = "DEFAULT"
  model_id = %q
  prompt = %q
  response_type = "SUPER"

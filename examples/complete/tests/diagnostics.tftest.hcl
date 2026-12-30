@@ -155,7 +155,7 @@ run "diagnostics_user_lockouts" {
   # here the listing must be narrowed to the reader and the output must keep its shape.
   assert {
     condition = (
-      data.redshift_user_lockouts.reader[0].user_name == redshift_user.reader.name &&
+      data.redshift_user_lockouts.reader[0].user == redshift_user.reader.name &&
       output.diagnostics.reader_lockouts == []
     )
     error_message = "The lockout listing must be narrowed to the example reader."

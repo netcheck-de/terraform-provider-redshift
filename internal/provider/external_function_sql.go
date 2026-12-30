@@ -136,7 +136,7 @@ func externalFunctionIAMRole(role string) (sqlclient.Statement, error) {
 
 	for arn := range strings.SplitSeq(role, ",") {
 		if !externalFunctionRolePattern.MatchString(arn) {
-			return sqlclient.Statement{}, fmt.Errorf("iam_role must be DEFAULT or comma-separated IAM role ARNs without spaces, got %q", role)
+			return sqlclient.Statement{}, fmt.Errorf("iam_role_arn must be DEFAULT or comma-separated IAM role ARNs without spaces, got %q", role)
 		}
 	}
 
@@ -314,7 +314,7 @@ var externalFunctionAlterSteps = []alterStep[externalFunctionModel]{
 	{attribute: "return_type", value: func(data externalFunctionModel) attr.Value { return data.ReturnType }, render: externalFunctionRestateIfDeclared(externalFunctionDeclaredReturn)},
 	{attribute: "volatility", value: func(data externalFunctionModel) attr.Value { return data.Volatility }, render: externalFunctionRestate},
 	{attribute: "lambda_function", value: func(data externalFunctionModel) attr.Value { return data.LambdaFunction }, render: externalFunctionRestate},
-	{attribute: "iam_role", value: func(data externalFunctionModel) attr.Value { return data.IAMRole }, render: externalFunctionRestate},
+	{attribute: "iam_role_arn", value: func(data externalFunctionModel) attr.Value { return data.IAMRole }, render: externalFunctionRestate},
 	{attribute: "retry_timeout", value: func(data externalFunctionModel) attr.Value { return data.RetryTimeout }, render: externalFunctionRestate},
 	{attribute: "max_batch_rows", value: func(data externalFunctionModel) attr.Value { return data.MaxBatchRows }, render: externalFunctionRestate},
 	{attribute: "max_batch_size", value: func(data externalFunctionModel) attr.Value { return data.MaxBatchSize }, render: externalFunctionRestate},

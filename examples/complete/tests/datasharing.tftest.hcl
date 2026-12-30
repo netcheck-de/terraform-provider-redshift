@@ -35,7 +35,7 @@ override_data {
   values = {
     publicly_accessible = false
     owner               = "observed_share_owner"
-    share_id            = 100
+    datashare_id        = 100
     producer_namespace  = "11111111-2222-3333-4444-555555555555"
   }
 }
@@ -144,8 +144,8 @@ run "datasharing_apply" {
     condition = (
       redshift_datashare_schema.bulk.include_new == false &&
       redshift_datashare_schema.bulk.schema != redshift_datashare_table.source.schema &&
-      redshift_datashare_membership.bulk["TABLES"].kind == "TABLES" &&
-      redshift_datashare_membership.bulk["FUNCTIONS"].kind == "FUNCTIONS" &&
+      redshift_datashare_membership.bulk["TABLES"].object_type == "TABLES" &&
+      redshift_datashare_membership.bulk["FUNCTIONS"].object_type == "FUNCTIONS" &&
       alltrue([for membership in redshift_datashare_membership.bulk : membership.all]) &&
       alltrue([for membership in data.redshift_datashare_membership.bulk : membership.all && membership.exists]) &&
       output.datasharing.bulk_membership == { TABLES = true, FUNCTIONS = true } &&
@@ -158,12 +158,12 @@ run "datasharing_apply" {
   assert {
     condition = (
       redshift_role.share_operators.name == "example_share_operators" &&
-      redshift_datashare_privilege.share_operators.database_name == redshift_datashare.grants.database &&
-      redshift_datashare_privilege.share_operators.datashare_name == redshift_datashare.grants.name &&
+      redshift_datashare_privilege.share_operators.database == redshift_datashare.grants.database &&
+      redshift_datashare_privilege.share_operators.datashare == redshift_datashare.grants.name &&
       redshift_datashare_privilege.share_operators.grantee_type == "ROLE" &&
       redshift_datashare_privilege.share_operators.grantee == redshift_role.share_operators.name &&
       redshift_datashare_privilege.share_operators.privileges == toset(["ALTER", "SHARE"]) &&
-      data.redshift_datashare_privilege.share_operators.datashare_name == redshift_datashare.grants.name &&
+      data.redshift_datashare_privilege.share_operators.datashare == redshift_datashare.grants.name &&
       data.redshift_datashare_privilege.share_operators.grantee == redshift_role.share_operators.name
     )
     error_message = "The share operator role must hold exactly ALTER and SHARE on the grants share, observed by the lookup."
@@ -198,7 +198,7 @@ run "datasharing_apply" {
       data.redshift_datashare_tables.producer.id == "producer-tables-identity" &&
       data.redshift_datashare_tables.producer.datashare == redshift_datashare.producer.name &&
       data.redshift_datashare_tables.producer.schema == null &&
-      output.datasharing.producer_tables == [for item in data.redshift_datashare_tables.producer.datashare_tables : "${item.schema}.${item.table}"] &&
+      output.datasharing.producer_tables == [for item in data.redshift_datashare_tables.producer.datashare_tables : "${item.schema}.${item.relation}"] &&
       data.redshift_datashare_memberships.producer.id == "producer-memberships-identity" &&
       data.redshift_datashare_memberships.producer.datashare == redshift_datashare.producer.name &&
       length(output.datasharing.membership_coverage) == length(data.redshift_datashare_memberships.producer.datashare_memberships) &&
@@ -206,7 +206,7 @@ run "datasharing_apply" {
       data.redshift_datashare_grants.producer.datashare == redshift_datashare.producer.name &&
       length(output.datasharing.consumers) == length(data.redshift_datashare_grants.producer.datashare_grants) &&
       data.redshift_datashare_privileges.grants.id == "grants-privileges-identity" &&
-      data.redshift_datashare_privileges.grants.datashare_name == redshift_datashare.grants.name &&
+      data.redshift_datashare_privileges.grants.datashare == redshift_datashare.grants.name &&
       data.redshift_datashare_privileges.grants.grantee == null
     )
     error_message = "The member, coverage, consumer, and permission listings must filter the producer shares and reach the datasharing output."
@@ -224,8 +224,8 @@ run "datasharing_lake_formation" {
     condition = (
       length(redshift_datashare_grant.lake_formation) == 1 &&
       redshift_datashare_grant.lake_formation[0].via_data_catalog &&
-      redshift_datashare_grant.lake_formation[0].account_id == "333333333333" &&
-      redshift_datashare_grant.lake_formation[0].namespace_id == null &&
+      redshift_datashare_grant.lake_formation[0].consumer_account == "333333333333" &&
+      redshift_datashare_grant.lake_formation[0].consumer_namespace == null &&
       redshift_datashare_grant.lake_formation[0].datashare == redshift_datashare.grants.name &&
       aws_redshift_data_share_authorization.lake_formation[0].consumer_identifier == "DataCatalog/333333333333" &&
       aws_redshift_data_share_authorization.lake_formation[0].data_share_arn == "arn:aws:redshift:eu-central-1:111111111111:datashare:11111111-2222-3333-4444-555555555555/example_share_grants"

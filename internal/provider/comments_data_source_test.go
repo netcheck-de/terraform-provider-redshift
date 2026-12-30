@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var _ = registerParity(parityCase{source: newCommentsDataSource, resource: newCommentResource, collection: true, filters: []string{"database_name", "object_type", "schema_name"}})
+var _ = registerParity(parityCase{source: newCommentsDataSource, resource: newCommentResource, collection: true, filters: []string{"database", "object_type", "schema"}})
 
 // commentListingCatalog answers each object type's listing query with one annotated object and records the
 // queries, their database, and their parameters.
@@ -77,34 +77,34 @@ func TestCommentsDataSource(t *testing.T) {
 	require.False(t, diagnostics.HasError(), "%v", diagnostics)
 	assert.Equal(t, commentListKinds, c.queries, "one query per supported object type")
 	assert.Equal(t, []string{"admin", "admin", "admin", "admin", "admin", "admin"}, c.databases)
-	assert.Equal(t, map[string]string{"database_name": "admin"}, identity)
+	assert.Equal(t, map[string]string{"database": "admin"}, identity)
 	require.Len(t, items, 6)
 	assert.Equal(t, commentListKinds, discoveryNames(items, "object_type"))
 
 	null := types.StringNull()
 	assert.Equal(t, map[string]attr.Value{
-		"database_name": types.StringValue("admin"), "object_type": types.StringValue("DATABASE"), "schema_name": null,
-		"object_name": types.StringValue("admin"), "column_name": null, "constraint_name": null, "text": types.StringValue("Warehouse."),
+		"database": types.StringValue("admin"), "object_type": types.StringValue("DATABASE"), "schema": null,
+		"object": types.StringValue("admin"), "column": null, "constraint": null, "text": types.StringValue("Warehouse."),
 	}, items[0])
-	assert.True(t, items[1]["schema_name"].IsNull(), "a schema comment has no schema_name")
-	assert.Equal(t, types.StringValue("serving"), items[2]["schema_name"])
-	assert.True(t, items[2]["column_name"].IsNull())
-	assert.Equal(t, types.StringValue("id"), items[4]["column_name"])
-	assert.True(t, items[4]["constraint_name"].IsNull())
-	assert.Equal(t, types.StringValue("orders_pkey"), items[5]["constraint_name"])
+	assert.True(t, items[1]["schema"].IsNull(), "a schema comment has no schema of its own")
+	assert.Equal(t, types.StringValue("serving"), items[2]["schema"])
+	assert.True(t, items[2]["column"].IsNull())
+	assert.Equal(t, types.StringValue("id"), items[4]["column"])
+	assert.True(t, items[4]["constraint"].IsNull())
+	assert.Equal(t, types.StringValue("orders_pkey"), items[5]["constraint"])
 	assert.Equal(t, types.StringValue("It's the key."), items[5]["text"])
 
 	c = &commentListingCatalog{}
-	items, identity, diagnostics = discoveryRead(t, newCommentsDataSource, map[string]string{"database_name": "analytics", "object_type": "COLUMN"}, c)
+	items, identity, diagnostics = discoveryRead(t, newCommentsDataSource, map[string]string{"database": "analytics", "object_type": "COLUMN"}, c)
 	require.False(t, diagnostics.HasError(), "%v", diagnostics)
 	assert.Equal(t, []string{"COLUMN"}, c.queries)
 	assert.Equal(t, []string{"analytics"}, c.databases)
-	assert.Equal(t, map[string]string{"database_name": "analytics", "object_type": "COLUMN"}, identity)
+	assert.Equal(t, map[string]string{"database": "analytics", "object_type": "COLUMN"}, identity)
 	require.Len(t, items, 1)
-	assert.Equal(t, types.StringValue("analytics"), items[0]["database_name"])
+	assert.Equal(t, types.StringValue("analytics"), items[0]["database"])
 
 	c = &commentListingCatalog{}
-	items, _, diagnostics = discoveryRead(t, newCommentsDataSource, map[string]string{"schema_name": "serving"}, c)
+	items, _, diagnostics = discoveryRead(t, newCommentsDataSource, map[string]string{"schema": "serving"}, c)
 	require.False(t, diagnostics.HasError(), "%v", diagnostics)
 	assert.Equal(t, []string{"TABLE", "VIEW", "COLUMN", "CONSTRAINT"}, c.queries, "database and schema comments have no schema")
 	assert.Len(t, items, 4)
@@ -114,9 +114,9 @@ func TestCommentsDataSource(t *testing.T) {
 	}
 
 	c = &commentListingCatalog{}
-	_, _, diagnostics = discoveryRead(t, newCommentsDataSource, map[string]string{"object_type": "SCHEMA", "schema_name": "serving"}, c)
+	_, _, diagnostics = discoveryRead(t, newCommentsDataSource, map[string]string{"object_type": "SCHEMA", "schema": "serving"}, c)
 	require.False(t, diagnostics.HasError(), "%v", diagnostics)
-	assert.Empty(t, c.queries, "no schema comment has a schema_name")
+	assert.Empty(t, c.queries, "no schema comment belongs to a schema")
 
 	_, _, diagnostics = discoveryRead(t, newCommentsDataSource, nil, &commentListingCatalog{fail: "COLUMN"})
 	assert.True(t, diagnostics.HasError(), "a failing query is an error, not a partial listing")

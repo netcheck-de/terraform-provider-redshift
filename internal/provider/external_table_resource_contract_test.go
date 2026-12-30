@@ -1,10 +1,15 @@
 package provider
 
 import (
+	"context"
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	testresource "github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -286,4 +291,74 @@ func TestContractExternalTableColumnOrderPlan(t *testing.T) {
 			},
 		})
 	})
+}
+
+// TestContractExternalNamesKeepCase records another case of an external table's names in place without SQL, because the
+// catalog compares them without case.
+func TestContractExternalNamesKeepCase(t *testing.T) {
+	t.Parallel()
+
+	c := fullCatalog()
+	delete(fakeState[*externalTableFamily](c, "external_table").tables, "events")
+
+	configuration := func(schema, name string) string {
+		table := strings.Replace(externalTableProviderConfig(""), `"events"`+"\n  field", fmt.Sprintf("%q\n  field", name), 1)
+
+		return strings.Replace(table, `"example_external"`, fmt.Sprintf("%q", schema), 1) + `
+resource "redshift_external_partition" "first" {
+  database = redshift_external_table.events.database
+  schema   = redshift_external_table.events.schema
+  table    = redshift_external_table.events.name
+  values   = { event_date = "2024-01-01" }
+  location = "s3://example-bucket/events/event_date=2024-01-01/"
+}`
+	}
+	expect := func(action plancheck.ResourceActionType) testresource.ConfigPlanChecks {
+		return testresource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+			plancheck.ExpectResourceAction("redshift_external_table.events", action), plancheck.ExpectResourceAction("redshift_external_partition.first", action),
+		}}
+	}
+
+	var writes []string
+
+	testresource.UnitTest(t, testresource.TestCase{
+		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){"redshift": providerserver.NewProtocol6WithError(&redshiftProvider{version: "test", client: c})},
+		Steps: []testresource.TestStep{
+			{Config: configuration("example_external", "events")},
+			{
+				PreConfig: func() { writes = slices.Clone(c.writes) },
+				Config:    configuration("Example_External", "Events"), ConfigPlanChecks: expect(plancheck.ResourceActionUpdate),
+				Check: testresource.ComposeAggregateTestCheckFunc(
+					testresource.TestCheckResourceAttr("redshift_external_table.events", "name", "Events"),
+					testresource.TestCheckResourceAttr("redshift_external_partition.first", "table", "Events"),
+				),
+			},
+			{
+				PreConfig: func() { assert.Equal(t, writes, c.writes, "respelling a name must run no SQL") },
+				Config:    configuration("example_external", "events"), ConfigPlanChecks: expect(plancheck.ResourceActionUpdate),
+			},
+		},
+	})
+}
+
+// TestReplaceExternalName replaces the object for another name or one that is not known yet, but not for another case.
+func TestReplaceExternalName(t *testing.T) {
+	for name, test := range map[string]struct {
+		planned  types.String
+		replaces bool
+	}{
+		"same":         {types.StringValue("events"), false},
+		"another case": {types.StringValue("Events"), false},
+		"another name": {types.StringValue("orders"), true},
+		"unknown":      {types.StringUnknown(), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			state := testState(t, newExternalTableResource(), externalTableTestModel())
+			request := planmodifier.StringRequest{State: state, StateValue: types.StringValue("events"), PlanValue: test.planned, ConfigValue: test.planned}
+			request.Plan.Schema, request.Plan.Raw = state.Schema, state.Raw
+			response := planmodifier.StringResponse{PlanValue: test.planned}
+			replaceExternalName()[0].PlanModifyString(context.Background(), request, &response)
+			assert.Equal(t, test.replaces, response.RequiresReplace)
+		})
+	}
 }

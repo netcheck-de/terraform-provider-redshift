@@ -132,7 +132,7 @@ resource "redshift_datashare_membership" "tables" {
   database = redshift_datashare_schema.local.database
   datashare = redshift_datashare_schema.local.datashare
   schema = redshift_datashare_schema.local.schema
-  kind = "TABLES"
+  object_type = "TABLES"
   all = true
   depends_on = [redshift_table.events, redshift_table.audit]
 }
@@ -140,7 +140,7 @@ resource "redshift_datashare_membership" "functions" {
   database = redshift_datashare_schema.local.database
   datashare = redshift_datashare_schema.local.datashare
   schema = redshift_datashare_schema.local.schema
-  kind = "FUNCTIONS"
+  object_type = "FUNCTIONS"
   all = true
   depends_on = [redshift_function.integer, redshift_function.varchar]
 }
@@ -148,13 +148,13 @@ data "redshift_datashare_membership" "tables" {
   database = redshift_datashare_membership.tables.database
   datashare = redshift_datashare_membership.tables.datashare
   schema = redshift_datashare_membership.tables.schema
-  kind = redshift_datashare_membership.tables.kind
+  object_type = redshift_datashare_membership.tables.kind
 }
 data "redshift_datashare_membership" "functions" {
   database = redshift_datashare_membership.functions.database
   datashare = redshift_datashare_membership.functions.datashare
   schema = redshift_datashare_membership.functions.schema
-  kind = redshift_datashare_membership.functions.kind
+  object_type = redshift_datashare_membership.functions.kind
 }
 data "redshift_datashare_schemas" "local" {
   database = redshift_datashare_schema.local.database
@@ -187,8 +187,8 @@ data "redshift_datashare_memberships" "local" {
 		resource.TestCheckResourceAttr("data.redshift_datashare_schemas.local", "datashare_schemas.0.include_new", "false"),
 		resource.TestCheckResourceAttr("data.redshift_datashare_tables.local", "datashare_tables.#", "2"),
 		resource.TestCheckResourceAttr("data.redshift_datashare_tables.local", "datashare_tables.0.schema", name),
-		resource.TestCheckResourceAttr("data.redshift_datashare_tables.local", "datashare_tables.0.table", "audit"),
-		resource.TestCheckResourceAttr("data.redshift_datashare_tables.local", "datashare_tables.1.table", "events"),
+		resource.TestCheckResourceAttr("data.redshift_datashare_tables.local", "datashare_tables.0.relation", "audit"),
+		resource.TestCheckResourceAttr("data.redshift_datashare_tables.local", "datashare_tables.1.relation", "events"),
 		resource.TestCheckResourceAttr("data.redshift_datashare_memberships.local", "datashare_memberships.#", "2"),
 		resource.TestCheckResourceAttr("data.redshift_datashare_memberships.local", "datashare_memberships.0.kind", "FUNCTIONS"),
 		resource.TestCheckResourceAttr("data.redshift_datashare_memberships.local", "datashare_memberships.0.all", "true"),

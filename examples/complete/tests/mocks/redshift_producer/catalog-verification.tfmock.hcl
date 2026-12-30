@@ -6,13 +6,13 @@ override_data {
 override_data {
   target = data.redshift_datashare.producer
   values = {
-    publicly_accessible = false, owner = "observed_share_owner", share_id = 100
+    publicly_accessible = false, owner = "observed_share_owner", datashare_id = 100, arn = "arn:aws:redshift:eu-central-1:111111111111:datashare:11111111-2222-3333-4444-555555555555/example_share"
     producer_namespace  = "11111111-2222-3333-4444-555555555555"
   }
 }
 override_data {
   target = data.redshift_datashare.grants
-  values = { publicly_accessible = false, share_id = 101 }
+  values = { publicly_accessible = false, datashare_id = 101 }
 }
 override_data {
   target = data.redshift_datashare_schema.source
@@ -77,7 +77,7 @@ override_data {
   values = {
     functions = [
       { database = "example_producer", schema = "example_bulk_share", name = "f_shared_identity", signature = "INTEGER", return_type = "INTEGER", volatility = "IMMUTABLE", language = "SQL" },
-      { database = "example_producer", schema = "example_bulk_share", name = "f_shared_identity", signature = "CHARACTER VARYING", return_type = "CHARACTER VARYING", volatility = "IMMUTABLE", language = "SQL" },
+      { database = "example_producer", schema = "example_bulk_share", name = "f_shared_identity", signature = "CHARACTER VARYING", return_type = "CHARACTER VARYING(64)", volatility = "IMMUTABLE", language = "SQL" },
     ]
   }
 }
@@ -89,8 +89,12 @@ override_data {
   target = data.redshift_columns.fixture
   values = {
     columns = [
-      { database = "example_producer", schema = "public", table = "fixture", name = "id", ordinal_position = 1, data_type = "INTEGER" },
-      { database = "example_producer", schema = "public", table = "fixture", name = "label", ordinal_position = 2, data_type = "CHARACTER VARYING" },
+      { database = "example_producer", schema = "public", relation = "fixture", name = "id", ordinal_position = 1, type = "INTEGER" },
+      { database = "example_producer", schema = "public", relation = "fixture", name = "label", ordinal_position = 2, type = "CHARACTER VARYING(64)" },
     ]
   }
+}
+override_resource {
+  target = redshift_datashare.producer
+  values = { arn = "arn:aws:redshift:eu-central-1:111111111111:datashare:11111111-2222-3333-4444-555555555555/example_share" }
 }

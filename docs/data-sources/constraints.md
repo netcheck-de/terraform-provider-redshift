@@ -14,21 +14,21 @@ and [Querying the catalog tables](https://docs.aws.amazon.com/redshift/latest/dg
 
 ```terraform
 data "redshift_constraints" "orders_keys" {
-  database        = "analytics"
-  schema          = "reporting"
-  table           = "orders"
-  constraint_type = "PRIMARY KEY"
+  database = "analytics"
+  schema   = "reporting"
+  table    = "orders"
+  type     = "PRIMARY KEY"
 }
 
 resource "redshift_comment" "orders_key" {
   for_each = { for key in data.redshift_constraints.orders_keys.constraints : key.name => key }
 
-  database_name   = each.value.database
-  object_type     = "CONSTRAINT"
-  schema_name     = each.value.schema
-  object_name     = each.value.table
-  constraint_name = each.value.name
-  text            = "Business key: ${join(", ", each.value.columns)}."
+  database    = each.value.database
+  object_type = "CONSTRAINT"
+  schema      = each.value.schema
+  object      = each.value.table
+  constraint  = each.value.name
+  text        = "Business key: ${join(", ", each.value.columns)}."
 }
 ```
 
@@ -38,10 +38,10 @@ resource "redshift_comment" "orders_key" {
 
 ### Optional
 
-- `constraint_type` (String) Only constraints of this type: `PRIMARY KEY`, `UNIQUE`, or `FOREIGN KEY`.
 - `database` (String) Database whose constraints are listed; defaults to the provider's `database`.
 - `schema` (String) Only constraints of tables in this schema.
 - `table` (String) Only constraints of tables with this name.
+- `type` (String) Only constraints of this type: `PRIMARY KEY`, `UNIQUE`, or `FOREIGN KEY`.
 
 ### Read-Only
 
@@ -54,7 +54,6 @@ resource "redshift_comment" "orders_key" {
 Read-Only:
 
 - `columns` (List of String) Constrained columns in key order.
-- `constraint_type` (String) `PRIMARY KEY`, `UNIQUE`, or `FOREIGN KEY`.
 - `database` (String) Database containing the table.
 - `definition` (String) Constraint definition as `pg_get_constraintdef` renders it, such as `PRIMARY KEY (id)`.
 - `name` (String) Constraint name, as used by `redshift_comment` with `object_type = "CONSTRAINT"`.
@@ -63,6 +62,7 @@ Read-Only:
 - `referenced_table` (String) Table a foreign key references; `null` for other constraints.
 - `schema` (String) Schema containing the table.
 - `table` (String) Table the constraint belongs to.
+- `type` (String) `PRIMARY KEY`, `UNIQUE`, or `FOREIGN KEY`.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements

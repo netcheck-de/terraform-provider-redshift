@@ -39,7 +39,7 @@ func (r *groupMembershipResource) Metadata(_ context.Context, req resource.Metad
 
 // Schema defines the immutable group/user relationship.
 func (r *groupMembershipResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	resp.Schema = schema.Schema{MarkdownDescription: "Owns one user-to-group membership.", Attributes: map[string]schema.Attribute{
+	resp.Schema = schema.Schema{Version: stateVersion, MarkdownDescription: "Owns one user-to-group membership.", Attributes: map[string]schema.Attribute{
 		"id":    idAttribute(),
 		"group": schema.StringAttribute{Required: true, MarkdownDescription: "SQL group name.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 		"user":  schema.StringAttribute{Required: true, MarkdownDescription: "SQL user name.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
@@ -49,10 +49,6 @@ func (r *groupMembershipResource) Schema(_ context.Context, _ resource.SchemaReq
 
 // read checks whether the selected user belongs to the group.
 func (r *groupMembershipResource) read(ctx context.Context, data groupMembershipModel) (bool, error) {
-	if err := r.bound(data.ID, r.database.ValueString()); err != nil {
-		return false, err
-	}
-
 	rows, err := r.selectRows(ctx, r.database.ValueString(), readGroupMembershipQuery(data))
 
 	return len(rows) != 0, err
@@ -119,7 +115,6 @@ func (r *groupMembershipResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 

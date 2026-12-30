@@ -15,7 +15,7 @@ Lists the columns of one database's tables, views, and external tables. See AWS
 data "redshift_columns" "daily_summary" {
   database = "analytics"
   schema   = "reporting"
-  table    = "daily_summary"
+  relation = "daily_summary"
 }
 
 output "required_columns" {
@@ -30,8 +30,8 @@ output "required_columns" {
 ### Optional
 
 - `database` (String) Database whose columns are listed; defaults to the provider's `database`.
+- `relation` (String) Only columns of relations with this name.
 - `schema` (String) Only columns of relations in this schema.
-- `table` (String) Only columns of relations with this name.
 
 ### Read-Only
 
@@ -44,7 +44,7 @@ output "required_columns" {
 Read-Only:
 
 - `character_maximum_length` (Number) Maximum length of a character column; `null` for other types.
-- `data_type` (String) Data type name as the catalog reports it but in uppercase, such as `INTEGER` or `CHARACTER VARYING`, without length or precision.
+- `comment` (String) Comment on the column; `null` when it has none.
 - `database` (String) Database containing the relation.
 - `default` (String) Default expression; `null` when the column has none.
 - `name` (String) Column name.
@@ -52,9 +52,9 @@ Read-Only:
 - `numeric_precision` (Number) Numeric precision as the catalog reports it: decimal digits for `DECIMAL`/`NUMERIC`, bits for integer types (for example 32 for `INTEGER` and 16 for `SMALLINT`); `null` for non-numeric types.
 - `numeric_scale` (Number) Numeric scale as the catalog reports it: digits after the decimal point for `DECIMAL`/`NUMERIC`, 0 for integer types; `null` for non-numeric types.
 - `ordinal_position` (Number) Position of the column in the relation, starting at 1.
-- `remarks` (String) Comment on the column; `null` when it has none.
+- `relation` (String) Relation containing the column.
 - `schema` (String) Schema containing the relation.
-- `table` (String) Relation containing the column.
+- `type` (String) Data type in the form `column.type` of `redshift_table` accepts, such as `INTEGER`, `CHARACTER VARYING(64)`, or `NUMERIC(12,2)`.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements
@@ -70,11 +70,11 @@ SELECT ... FROM svv_all_columns WHERE database_name = '...' AND schema_name = '.
 
 `database` defaults to the provider's `database`; the read runs in the provider's database. `id` combines the listed
 database and configured filters within the warehouse. Items are ordered by schema, table, and `ordinal_position`; no
-match returns an empty `columns` list. Without a `table` filter, the listing covers every relation of the database, so
+match returns an empty `columns` list. Without a `relation` filter, the listing covers every relation of the database, so
 filter as narrowly as possible on large warehouses. A database that does not exist lists nothing; a shared (datashare
 consumer) database is read from the provider database like a local one, because `SVV_ALL_COLUMNS` covers both.
 
-`data_type` is the bare type name; length, precision, and scale are separate attributes. `nullable` is `null` when the
-catalog has no nullability information, for example for some external columns. An empty `column_default` or remarks
-value cannot be told apart from none and is reported as `null`. Superusers see every column; other users see only
-columns of relations they own.
+`type` includes the length, or the precision and scale, as `column.type` of `redshift_table` takes it; they are also
+separate attributes. `nullable` is `null` when the catalog has no nullability information, for example for some external
+columns. An empty `default` or `comment` cannot be told apart from none and is reported as `null`. Superusers see every
+column; other users see only columns of relations they own.

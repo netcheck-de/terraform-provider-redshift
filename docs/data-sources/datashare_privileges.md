@@ -15,7 +15,7 @@ them. See AWS
 
 ```terraform
 data "redshift_datashare_privileges" "reporting" {
-  datashare_name = "reporting"
+  datashare = "reporting"
 }
 
 output "share_administrators" {
@@ -29,7 +29,7 @@ output "share_administrators" {
 
 ### Optional
 
-- `datashare_name` (String) Only permissions on this outbound datashare; all visible shares when omitted.
+- `datashare` (String) Only permissions on this outbound datashare; all visible shares when omitted.
 - `grantee` (String) Only permissions of this user, role, or group; `public` selects `PUBLIC`. All grantees when omitted.
 - `grantee_type` (String) Only grants to `USER`, `ROLE`, `GROUP`, or `PUBLIC` identities.
 
@@ -43,8 +43,8 @@ output "share_administrators" {
 
 Read-Only:
 
-- `database_name` (String) Producer database owning the datashare.
-- `datashare_name` (String) Outbound datashare receiving the permissions.
+- `database` (String) Producer database owning the datashare.
+- `datashare` (String) Outbound datashare receiving the permissions.
 - `grantee` (String) Receiving user, role, or group name; use `public` with `PUBLIC`.
 - `grantee_type` (String) `USER`, `ROLE`, `GROUP`, or `PUBLIC`.
 - `privileges` (Set of String) Explicit permissions of the grantee on the share: `ALTER`, `SHARE`, or both.
@@ -62,7 +62,7 @@ SELECT ... FROM svv_datashare_privileges JOIN svv_datashares ... WHERE share_typ
 ## Read Behavior
 
 `datashare_privileges` is empty when nothing matches; it is ordered by share, grantee type, and grantee. One query in
-the provider database covers the shares of every producer database, each reported with its `database_name`. `PUBLIC` is
+the provider database covers the shares of every producer database, each reported with its `database`. `PUBLIC` is
 reported with `grantee = "public"`; the `grantee` filter `public` selects it, and `grantee_type` tells a user and a role
 of the same name apart. Permissions held with grant option are reported like any other.
 

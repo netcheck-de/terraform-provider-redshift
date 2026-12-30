@@ -1,12 +1,12 @@
 resource "redshift_datashare_grant" "consumer" {
-  database   = redshift_datashare.producer.database
-  datashare  = redshift_datashare.producer.name
-  account_id = var.consumer_account_id
+  database         = redshift_datashare.producer.database
+  datashare        = redshift_datashare.producer.name
+  consumer_account = var.consumer_account_id
 }
 
 resource "aws_redshift_data_share_authorization" "consumer" {
   provider            = aws.producer
-  data_share_arn      = local.datashare_arn
+  data_share_arn      = redshift_datashare.producer.arn
   consumer_identifier = var.consumer_account_id
 
   depends_on = [redshift_datashare_grant.consumer]

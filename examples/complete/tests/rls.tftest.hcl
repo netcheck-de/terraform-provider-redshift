@@ -141,9 +141,9 @@ run "rls_apply" {
   assert {
     condition = (
       redshift_policy_grant.rls_regions.policy_type == "RLS" &&
-      redshift_policy_grant.rls_regions.policy_name == redshift_rls_policy.own_region.name &&
-      redshift_policy_grant.rls_regions.schema_name == redshift_table.rls_regions.schema &&
-      redshift_policy_grant.rls_regions.object_name == redshift_table.rls_regions.name &&
+      redshift_policy_grant.rls_regions.policy == redshift_rls_policy.own_region.name &&
+      redshift_policy_grant.rls_regions.schema == redshift_table.rls_regions.schema &&
+      redshift_policy_grant.rls_regions.table == redshift_table.rls_regions.name &&
       redshift_policy_grant.rls_regions.privileges == toset(["SELECT"])
     )
     error_message = "The policy must hold SELECT on the managed lookup table its predicate reads."

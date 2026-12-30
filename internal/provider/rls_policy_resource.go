@@ -53,6 +53,7 @@ func (r *rlsPolicyResource) Metadata(_ context.Context, req resource.MetadataReq
 // Schema defines the policy identity, its WITH clause, and the predicate that changes in place.
 func (r *rlsPolicyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages one row-level security (RLS) policy. Creating a policy filters nothing until it is attached with `redshift_rls_policy_attachment` and row-level security is turned on for the relation with `redshift_table_security`.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -149,10 +150,6 @@ func (r *rlsPolicyResource) rlsPolicyIdentity(data rlsPolicyModel) types.String 
 // read refreshes the policy's columns and alias and returns the catalog predicate, which callers reconcile with
 // the configured text. Columns keep their configured spelling while they match the catalog.
 func (r *rlsPolicyResource) read(ctx context.Context, data *rlsPolicyModel) (bool, string, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return false, "", err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, data.Database.ValueString()); err != nil || !exists {
 		return false, "", err
 	}
@@ -318,7 +315,6 @@ func (r *rlsPolicyResource) Read(ctx context.Context, req resource.ReadRequest, 
 	}
 
 	data.Predicate, data.DefinitionFingerprint = reconcileDefinition(data.Predicate, data.DefinitionFingerprint, predicate)
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -329,11 +325,6 @@ func (r *rlsPolicyResource) Update(ctx context.Context, req resource.UpdateReque
 	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
 
 	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.bound(prior.ID, prior.Database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update RLS policy", err.Error())
 		return
 	}
 

@@ -26,9 +26,9 @@ func grantSQL(data grantModel, privilege sqlclient.Keyword) ([]string, error) {
 		return nil, err
 	}
 
-	queries := []sqlclient.Query{grantDatabaseTypeQuery(data.DatabaseName.ValueString()), grantRecipientQuery(data)}
-	if schema := knownString(data.SchemaName); schema != "" {
-		queries = append(queries, privilegeSchemaQuery(data.DatabaseName.ValueString(), schema))
+	queries := []sqlclient.Query{grantDatabaseTypeQuery(data.Database.ValueString()), grantRecipientQuery(data)}
+	if schema := knownString(data.Schema); schema != "" {
+		queries = append(queries, privilegeSchemaQuery(data.Database.ValueString(), schema))
 	}
 
 	var statements []string
@@ -43,7 +43,7 @@ func grantSQL(data grantModel, privilege sqlclient.Keyword) ([]string, error) {
 	}
 
 	statements = append(statements, readGrantStatement(data), spec.statement(true, privilege), spec.statement(false, privilege))
-	if knownString(data.User) == "" {
+	if data.GranteeType.ValueString() != grantUser {
 		return statements, nil
 	}
 
@@ -69,17 +69,19 @@ func TestGrantSQL(t *testing.T) {
 		return types.StringValue(value)
 	}
 	model := func(database, schema, scope string) grantModel {
-		return grantModel{DatabaseName: types.StringValue(database), SchemaName: optional(schema), Scope: types.StringValue(scope)}
+		return grantModel{Database: types.StringValue(database), Schema: optional(schema), Scope: types.StringValue(scope)}
 	}
 	render := func(database, schema, role, datashare, scope string, privilege sqlclient.Keyword) func() ([]string, error) {
 		data := model(database, schema, scope)
-		data.Role, data.Datashare = optional(role), optional(datashare)
+		if data.Grantee, data.GranteeType = optional(role), types.StringValue(grantRole); datashare != "" {
+			data.Grantee, data.GranteeType = types.StringValue(datashare), types.StringValue(grantDatashare)
+		}
 
 		return func() ([]string, error) { return grantSQL(data, privilege) }
 	}
 	user := func(database, schema, name, scope string, privilege sqlclient.Keyword) func() ([]string, error) {
 		data := model(database, schema, scope)
-		data.User = optional(name)
+		data.Grantee, data.GranteeType = optional(name), types.StringValue(grantUser)
 
 		return func() ([]string, error) { return grantSQL(data, privilege) }
 	}
@@ -102,9 +104,9 @@ func TestGrantSQL(t *testing.T) {
 		}
 	}
 	analyst := model("analytics", "", "TABLES")
-	analyst.User = types.StringValue("analyst")
+	analyst.Grantee, analyst.GranteeType = types.StringValue("analyst"), types.StringValue(grantUser)
 	readers := model("analytics", "", "TABLES")
-	readers.Role = types.StringValue("readers")
+	readers.Grantee, readers.GranteeType = types.StringValue("readers"), types.StringValue(grantRole)
 	checkSQL(t, "grant", []sqlCase{
 		{"database", render("analytics", "", "readers", "", "DATABASE", "TEMPORARY")},
 		{"schemas", render("analytics", "", "readers", "", "SCHEMAS", "USAGE")},
@@ -130,7 +132,7 @@ func TestGrantSQL(t *testing.T) {
 		{"user_templates_in_schema", user("analytics", "serving", "analyst", "TEMPLATES", "USAGE")},
 		{"quoted_role", render(`Odd"Database`, `Odd"Schema`, `example:Odd"Role`, "", "SCHEMA", "USAGE")},
 		{"quoted_role_scope", render(`Odd"Database`, `Odd"Schema`, `example:Odd"Role`, "", "TABLES", "SELECT")},
-		{"quoted_datashare", render(`Odd"Database`, `Odd"Schema`, "", `Odd"Share`, "TABLES", "SELECT")},
+		{"quoted_datashare", render(`Odd"Database`, `Odd"Schema`, "", `odd"share`, "TABLES", "SELECT")},
 		{"quoted_user_scope", user(`Odd"Database`, `Odd"Schema`, `Odd"User`, "TABLES", "SELECT")},
 		{"quoted_user_database", user(`Odd"Database`, "", `Odd"User`, "DATABASE", "USAGE")},
 		{"schema_without_schema_name", render("analytics", "", "readers", "", "SCHEMA", "USAGE")},
@@ -138,9 +140,9 @@ func TestGrantSQL(t *testing.T) {
 		{"languages_with_schema_name", render("analytics", "serving", "readers", "", "LANGUAGES", "USAGE")},
 		{"copy_jobs_with_schema_name", render("analytics", "serving", "readers", "", "COPY JOBS", "CREATE")},
 		{"without_recipient", render("analytics", "", "", "", "DATABASE", "USAGE")},
-		{"role_and_user", func() ([]string, error) {
+		{"unsupported_recipient", func() ([]string, error) {
 			data := model("analytics", "", "DATABASE")
-			data.Role, data.User = types.StringValue("readers"), types.StringValue("analyst")
+			data.Grantee, data.GranteeType = types.StringValue("readers"), types.StringValue("GROUP")
 
 			return grantSQL(data, "USAGE")
 		}},
@@ -161,7 +163,7 @@ func TestGrantSQL(t *testing.T) {
 func TestGrantSpecOptionRevoke(t *testing.T) {
 	for scope, expected := range map[string]sqlclient.Keyword{"DATABASE": "", "TABLES": scopedOptionRevoke, "SCHEMAS": scopedOptionRevoke, "LANGUAGES": scopedOptionRevoke, "COPY JOBS": scopedOptionRevoke, "TEMPLATES": scopedOptionRevoke} {
 		t.Run(scope, func(t *testing.T) {
-			data := grantModel{DatabaseName: types.StringValue("analytics"), SchemaName: types.StringNull(), Role: types.StringValue("readers"), Datashare: types.StringNull(), Scope: types.StringValue(scope)}
+			data := grantModel{Database: types.StringValue("analytics"), Schema: types.StringNull(), Grantee: types.StringValue("readers"), GranteeType: types.StringValue("ROLE"), Scope: types.StringValue(scope)}
 			spec, err := data.spec()
 			require.NoError(t, err)
 			assert.Equal(t, expected, spec.optionRevoke)

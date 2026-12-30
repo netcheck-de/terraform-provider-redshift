@@ -54,8 +54,8 @@ func TestObjectGrantsItems(t *testing.T) {
 		public := database[0]
 		assert.Equal(t, types.StringValue("PUBLIC"), public["grantee_type"])
 		assert.Equal(t, stringSet("TEMPORARY"), public["privileges"], "catalog abbreviations are normalized")
-		assert.Equal(t, types.StringNull(), public["schema_name"])
-		assert.Equal(t, types.StringNull(), public["object_name"])
+		assert.Equal(t, types.StringNull(), public["schema"])
+		assert.Equal(t, types.StringNull(), public["object"])
 		assert.Equal(t, types.StringValue("DATABASE"), public["object_type"], "the requested kind fills an absent object_type")
 		assert.Equal(t, stringSet(), public["grant_option_privileges"])
 		assert.Equal(t, stringSet("CREATE"), database[1]["grant_option_privileges"])
@@ -73,8 +73,8 @@ func TestObjectGrantsItems(t *testing.T) {
 	users := objectGrantsItems(objectGrantsFilters{database: "warehouse", grantee: "analyst", granteeType: "USER", schema: "serving"}, grantee)
 	if assert.Len(t, users, 2, "routine grants and scoped grants are skipped") {
 		assert.Equal(t, types.StringValue("SCHEMA"), users[0]["object_type"])
-		assert.Equal(t, types.StringNull(), users[0]["object_name"])
-		assert.Equal(t, types.StringValue("events"), users[1]["object_name"])
+		assert.Equal(t, types.StringNull(), users[0]["object"])
+		assert.Equal(t, types.StringValue("events"), users[1]["object"])
 		assert.Equal(t, stringSet("INSERT", "SELECT"), users[1]["privileges"])
 		assert.Equal(t, types.SetNull(types.StringType), users[1]["grant_option_privileges"], "SHOW GRANTS FOR reports no grant options")
 	}
@@ -83,7 +83,7 @@ func TestObjectGrantsItems(t *testing.T) {
 
 	schemas := objectGrantsItems(objectGrantsFilters{database: "warehouse", objectType: "SCHEMA", schema: "serving", granteeType: "ROLE"}, schemaRows)
 	if assert.Len(t, schemas, 1) {
-		assert.Equal(t, types.StringValue("serving"), schemas[0]["schema_name"])
-		assert.Equal(t, types.StringNull(), schemas[0]["object_name"], "SHOW GRANTS ON SCHEMA reports the schema as object_name")
+		assert.Equal(t, types.StringValue("serving"), schemas[0]["schema"])
+		assert.Equal(t, types.StringNull(), schemas[0]["object"], "SHOW GRANTS ON SCHEMA reports the schema as object")
 	}
 }

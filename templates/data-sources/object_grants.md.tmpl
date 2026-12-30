@@ -38,7 +38,7 @@ SHOW GRANTS FOR [ROLE] ... FROM DATABASE ...;
 
 Set `object_type` to list the grants on that object; `grantee` and `grantee_type` then narrow the elements, which also
 covers groups and `PUBLIC`. Without `object_type`, `grantee` and `grantee_type` (`USER` or `ROLE`) select
-`SHOW GRANTS FOR`; `schema_name` and `object_name` then narrow the elements. Other combinations are errors. Local
+`SHOW GRANTS FOR`; `schema` and `object` then narrow the elements. Other combinations are errors. Local
 databases are read in their own database and shared (datashare consumer) databases from the provider database, as
 `redshift_object_grant` reads them; a database that does not exist lists nothing.
 
@@ -50,5 +50,5 @@ read them with the [`redshift_object_grant`](object_grant.md) lookup. `grant_opt
 
 `SHOW GRANTS` documents no column that separates grants inherited through roles from explicit ones, so the listing
 exposes none. Superusers see every grant; other users see only the grants `SHOW GRANTS` shows them. `SHOW GRANTS` fails
-when more than 10,000 rows match. `id` is the listing's provider-relative JSON identity: the target `database_name` and
+when more than 10,000 rows match. `id` is the listing's provider-relative JSON identity: the target `database` and
 the configured filters.

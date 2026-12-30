@@ -10,7 +10,7 @@ import (
 )
 
 // datasharePrivilegeFields is a representative datashare permission tuple for a role.
-var datasharePrivilegeFields = map[string]string{"database_name": "warehouse", "datashare_name": "producer", "grantee_type": "ROLE", "grantee": "share_admins"}
+var datasharePrivilegeFields = map[string]string{"database": "warehouse", "datashare": "producer", "grantee_type": "ROLE", "grantee": "share_admins"}
 
 // TestDatasharePrivilegeSQL pins the share and grantee checks, the SVV_DATASHARE_PRIVILEGES read, and
 // GRANT/REVOKE … ON DATASHARE for every grantee form, including quoting of names with quotes and case.
@@ -26,11 +26,11 @@ func TestDatasharePrivilegeSQL(t *testing.T) {
 		{"user_share", render(map[string]string{"grantee_type": "USER", "grantee": "loader"}, "SHARE")},
 		{"group_alter", render(map[string]string{"grantee_type": "GROUP", "grantee": "readers"}, "ALTER")},
 		{"public_share", render(map[string]string{"grantee_type": "PUBLIC", "grantee": "public"}, "SHARE")},
-		{"quoted_identifiers", render(map[string]string{"datashare_name": `Odd"Share`, "grantee": `Odd"Role`}, "ALTER")},
+		{"quoted_identifiers", render(map[string]string{"datashare": `Odd"Share`, "grantee": `Odd"Role`}, "ALTER")},
 		{"public_with_other_name", render(map[string]string{"grantee_type": "PUBLIC", "grantee": "everyone"}, "SHARE")},
 		{"unsupported_grantee_type", render(map[string]string{"grantee_type": "NAMESPACE"}, "ALTER")},
-		{"empty_database_name", render(map[string]string{"database_name": ""}, "ALTER")},
-		{"empty_datashare_name", render(map[string]string{"datashare_name": ""}, "ALTER")},
+		{"empty_database_name", render(map[string]string{"database": ""}, "ALTER")},
+		{"empty_datashare_name", render(map[string]string{"datashare": ""}, "ALTER")},
 		{"empty_grantee", render(map[string]string{"grantee": ""}, "ALTER")},
 	})
 }
@@ -40,7 +40,7 @@ func TestDatasharePrivilegeSQL(t *testing.T) {
 func TestDatasharePrivilegeBindings(t *testing.T) {
 	r := newDatasharePrivilegeResource().(*privilegeResource)
 	fields := maps.Clone(datasharePrivilegeFields)
-	fields["datashare_name"], fields["grantee"], fields["database_name"] = `It's\"Share`, `O'Brien\x`, "Producer"
+	fields["datashare"], fields["grantee"], fields["database"] = `It's\"Share`, `O'Brien\x`, "Producer"
 	target, err := r.prepare(privilegeObject(t, r, fields))
 	require.NoError(t, err)
 	assert.Equal(t, "Producer", target.database)

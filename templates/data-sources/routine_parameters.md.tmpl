@@ -31,13 +31,13 @@ SELECT ... FROM svv_redshift_databases WHERE database_name = '...' AND database_
 SELECT ... FROM pg_proc_info WHERE prokind IN ('f', 'p') AND nspname = '...' AND proname = '...';
 
 -- Read each overload's parameters.
-SHOW PARAMETERS OF { FUNCTION | PROCEDURE } database.schema.routine_name(arguments);
+SHOW PARAMETERS OF { FUNCTION | PROCEDURE } database.schema.routine(arguments);
 ```
 
 ## Read Behavior
 
 The listing first finds the matching overloads in `pg_proc_info` and then runs `SHOW PARAMETERS` once per overload, so
-narrow it with `schema` and `routine_name`. Functions add a `RETURN` row at position `0` for their result. Viewing a
+narrow it with `schema` and `routine`. Functions add a `RETURN` row at position `0` for their result. Viewing a
 routine requires superuser, ownership, or `USAGE` on its schema and `EXECUTE` on the routine.
 
 A database that does not exist or is not local, such as a datashare consumer database, lists nothing. `id` contains the

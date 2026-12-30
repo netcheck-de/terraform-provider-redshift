@@ -32,5 +32,5 @@ func (d *dataSourceClient) Configure(_ context.Context, req datasource.Configure
 	}
 
 	d.client, d.warehouse, d.database = data.client, data.warehouse, data.database
-	d.datashareARN = data.datashareARN
+	d.datashareARN, d.region = data.datashareARN, data.region
 }

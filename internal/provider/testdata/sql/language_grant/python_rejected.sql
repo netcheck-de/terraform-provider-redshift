@@ -1,1 +1,1 @@
--- error: unsupported language_name: "plpythonu" is not one of SQL, PLPGSQL
+-- error: unsupported language: "plpythonu" is not one of SQL, PLPGSQL

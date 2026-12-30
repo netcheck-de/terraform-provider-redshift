@@ -159,8 +159,8 @@ resource "redshift_table" "t%[1]d" {
 
 	grant := `
 resource "redshift_object_grant" "all_tables" {
-  database_name = redshift_schema.local.database
-  schema_name = redshift_schema.local.name
+  database = redshift_schema.local.database
+  schema = redshift_schema.local.name
   object_type = "ALL TABLES"
   grantee = redshift_role.reader.name
   grantee_type = "ROLE"
@@ -305,7 +305,7 @@ resource "redshift_datashare_table" "source" {
   database = redshift_datashare_schema.source.database
   datashare = redshift_datashare_schema.source.datashare
   schema = redshift_datashare_schema.source.schema
-  table = %q
+  relation = %q
 }
 resource "redshift_datashare_grant" "source" {
   provider = redshiftproducer

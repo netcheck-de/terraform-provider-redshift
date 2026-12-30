@@ -1,1 +1,1 @@
--- error: constraint_name is required only for CONSTRAINT
+-- error: constraint is required only for CONSTRAINT

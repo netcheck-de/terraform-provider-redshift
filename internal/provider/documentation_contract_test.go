@@ -332,3 +332,24 @@ func TestDataSourcesShareTheirResourceSubcategory(t *testing.T) {
 		}
 	}
 }
+
+// providerRequirement matches the documented version constraint of this provider.
+var providerRequirement = regexp.MustCompile(`source\s*=\s*"netcheck-de/redshift"\s+version\s*=\s*"([^"]*)"`)
+
+// TestDocumentedProviderVersionsAgree requires one release series in every place that tells users which provider
+// version to install, so a release cannot update only some of them.
+func TestDocumentedProviderVersionsAgree(t *testing.T) {
+	constraints := map[string]string{}
+
+	for _, file := range []string{"README.md", "docs/index.md", "examples/provider/provider.tf", "examples/complete/versions.tf"} {
+		text, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(file)))
+		require.NoError(t, err)
+
+		match := providerRequirement.FindSubmatch(text)
+		require.NotNil(t, match, "%s must require the provider with a version", file)
+		assert.Regexp(t, `^~> \d+\.\d+$`, string(match[1]), file)
+		constraints[string(match[1])] = file
+	}
+
+	assert.Len(t, constraints, 1, "%v", constraints)
+}

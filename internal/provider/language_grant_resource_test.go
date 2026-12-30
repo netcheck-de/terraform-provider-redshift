@@ -14,8 +14,8 @@ import (
 
 var _ = registerReplacementPolicy("redshift_language_grant", map[string]replaceRule{
 	"restore_default_on_destroy": replaceNever,
-	"database_name":              replaceAlways,
-	"language_name":              replaceAlways,
+	"database":                   replaceAlways,
+	"language":                   replaceAlways,
 	"grantee":                    replaceAlways,
 	"grantee_type":               replaceAlways,
 	"privileges":                 replaceNever,
@@ -30,9 +30,9 @@ type languageGrantTestModel struct {
 	// ID is the JSON import identity.
 	ID types.String `tfsdk:"id"`
 	// DatabaseName is the database whose language privileges are managed.
-	DatabaseName types.String `tfsdk:"database_name"`
-	// LanguageName is sql or plpgsql.
-	LanguageName types.String `tfsdk:"language_name"`
+	DatabaseName types.String `tfsdk:"database"`
+	// Language is sql or plpgsql.
+	Language types.String `tfsdk:"language"`
 	// Grantee is the receiving identity.
 	Grantee types.String `tfsdk:"grantee"`
 	// GranteeType is ROLE, USER, GROUP, or PUBLIC.
@@ -55,7 +55,7 @@ func languageGrantModel(fields map[string]string, privileges, options []string) 
 	}
 
 	return languageGrantTestModel{
-		ID: types.StringNull(), DatabaseName: types.StringValue(fields["database_name"]), LanguageName: types.StringValue(fields["language_name"]),
+		ID: types.StringNull(), DatabaseName: types.StringValue(fields["database"]), Language: types.StringValue(fields["language"]),
 		Grantee: types.StringValue(fields["grantee"]), GranteeType: types.StringValue(fields["grantee_type"]),
 		Privileges: set(privileges), GrantOptionPrivileges: set(options),
 	}
@@ -64,6 +64,7 @@ func languageGrantModel(fields map[string]string, privileges, options []string) 
 var _ = registerLifecycleCase(lifecycleCase{
 	name: "language grant", kind: lifecyclePermission, new: newLanguageGrantResource,
 	model: languageGrantModel(languageGrantBaseFields, []string{"USAGE"}, nil),
+	prior: languageGrantModel(languageGrantBaseFields, nil, nil),
 	// The language privileges live in another local database than admin, so the database check must find it.
 	setup: func(c *catalog) { c.localDB = true },
 	absent: func(c *catalog) {
@@ -74,11 +75,11 @@ var _ = registerLifecycleCase(lifecycleCase{
 // TestLanguageGrantTranscripts records user grant options, quoted names with literal bindings, and every grantee kind.
 func TestLanguageGrantTranscripts(t *testing.T) {
 	user := maps.Clone(languageGrantBaseFields)
-	user["language_name"], user["grantee"], user["grantee_type"] = "sql", `Odd"O'Reilly\User`, "USER"
+	user["language"], user["grantee"], user["grantee_type"] = "sql", `Odd"O'Reilly\User`, "USER"
 	group := maps.Clone(languageGrantBaseFields)
 	group["grantee"], group["grantee_type"] = "readers", "GROUP"
 	public := maps.Clone(languageGrantBaseFields)
-	public["language_name"], public["grantee"], public["grantee_type"] = "sql", "public", "PUBLIC"
+	public["language"], public["grantee"], public["grantee_type"] = "sql", "public", "PUBLIC"
 	fresh := func(option *bool) func() sqlclient.Client {
 		return func() sqlclient.Client {
 			c := fullCatalog()
@@ -110,7 +111,7 @@ func TestLanguageGrantTranscripts(t *testing.T) {
 // TestLanguageGrantPublicDefault revokes PUBLIC's built-in USAGE although SVV_LANGUAGE_PRIVILEGES has no row for it,
 // and sends no REVOKE for other grantees whose catalog shows nothing.
 func TestLanguageGrantPublicDefault(t *testing.T) {
-	public := map[string]string{"database_name": "warehouse", "language_name": "sql", "grantee": "public", "grantee_type": "PUBLIC"}
+	public := map[string]string{"database": "warehouse", "language": "sql", "grantee": "public", "grantee_type": "PUBLIC"}
 	setup := func() (*privilegeResource, *catalog, *languageGrantFake) {
 		c := fullCatalog()
 		c.localDB = true
@@ -160,12 +161,12 @@ func TestLanguageGrantValidation(t *testing.T) {
 		valid               bool
 	}{
 		"role usage":            {languageGrantBaseFields, []string{"USAGE"}, nil, true},
-		"user option":           {map[string]string{"database_name": "warehouse", "language_name": "sql", "grantee": "analyst", "grantee_type": "USER"}, []string{"USAGE"}, []string{"USAGE"}, true},
+		"user option":           {map[string]string{"database": "warehouse", "language": "sql", "grantee": "analyst", "grantee_type": "USER"}, []string{"USAGE"}, []string{"USAGE"}, true},
 		"role option":           {languageGrantBaseFields, []string{"USAGE"}, []string{"USAGE"}, false},
-		"option without usage":  {map[string]string{"database_name": "warehouse", "language_name": "sql", "grantee": "analyst", "grantee_type": "USER"}, nil, []string{"USAGE"}, false},
+		"option without usage":  {map[string]string{"database": "warehouse", "language": "sql", "grantee": "analyst", "grantee_type": "USER"}, nil, []string{"USAGE"}, false},
 		"foreign privilege":     {languageGrantBaseFields, []string{"EXECUTE"}, nil, false},
-		"python":                {map[string]string{"database_name": "warehouse", "language_name": "plpythonu", "grantee": "x", "grantee_type": "ROLE"}, []string{"USAGE"}, nil, false},
-		"missing database name": {map[string]string{"language_name": "sql", "grantee": "x", "grantee_type": "ROLE"}, []string{"USAGE"}, nil, false},
+		"python":                {map[string]string{"database": "warehouse", "language": "plpythonu", "grantee": "x", "grantee_type": "ROLE"}, []string{"USAGE"}, nil, false},
+		"missing database name": {map[string]string{"language": "sql", "grantee": "x", "grantee_type": "ROLE"}, []string{"USAGE"}, nil, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := r.validate(optionObject(t, r, test.fields, test.privileges, test.options))
@@ -176,7 +177,7 @@ func TestLanguageGrantValidation(t *testing.T) {
 
 // TestLanguageGrantOptionReconcile grants USAGE with grant option to a user in one statement and verifies it.
 func TestLanguageGrantOptionReconcile(t *testing.T) {
-	fields := map[string]string{"database_name": "warehouse", "language_name": "sql", "grantee": "analyst", "grantee_type": "USER"}
+	fields := map[string]string{"database": "warehouse", "language": "sql", "grantee": "analyst", "grantee_type": "USER"}
 	r := newLanguageGrantResource().(*privilegeResource)
 	c := &privilegeCatalog{values: map[string]bool{}, grantee: "analyst", kind: "user"}
 	r.resourceClient = testResourceClient(c)

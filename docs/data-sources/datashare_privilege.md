@@ -13,10 +13,10 @@ See AWS [GRANT](https://docs.aws.amazon.com/redshift/latest/dg/r_GRANT.html#gran
 
 ```terraform
 data "redshift_datashare_privilege" "share_admins" {
-  database_name  = "warehouse"
-  datashare_name = "analytics"
-  grantee_type   = "ROLE"
-  grantee        = "share_admins"
+  database     = "warehouse"
+  datashare    = "analytics"
+  grantee_type = "ROLE"
+  grantee      = "share_admins"
 }
 ```
 
@@ -26,8 +26,8 @@ data "redshift_datashare_privilege" "share_admins" {
 
 ### Required
 
-- `database_name` (String) Local producer database that owns the datashare; grants run in it.
-- `datashare_name` (String) Outbound datashare receiving the permissions.
+- `database` (String) Local producer database that owns the datashare; grants run in it.
+- `datashare` (String) Outbound datashare receiving the permissions.
 - `grantee` (String) Receiving user, role, or group name; use `public` with `PUBLIC`.
 - `grantee_type` (String) `USER`, `ROLE`, `GROUP`, or `PUBLIC`.
 
@@ -43,14 +43,13 @@ Simplified SQL used by the provider to read this data source.
 
 ```sql
 -- Read the grantee's explicit datashare permissions.
-SELECT ... FROM svv_datashare_privileges WHERE datashare_name = 'datashare_name' ...;
+SELECT ... FROM svv_datashare_privileges WHERE datashare_name = 'datashare' ...;
 ```
 
 ## Read Behavior
 
-`id` (String, computed) is the permission tuple's JSON identity, using the same warehouse, provider database, producer
-database, datashare, and grantee keys as the paired resource. A share and grantee without explicit permissions still
-have an ID.
+`id` (String, computed) is the permission tuple's JSON identity, using the same producer database, datashare, and
+grantee keys as the paired resource. A share and grantee without explicit permissions still have an ID.
 
 `privileges` is empty when the grantee holds no explicit datashare permissions. A missing share or grantee raises an
 error. Permissions held with grant option are reported like any other, because the lookup only observes; no

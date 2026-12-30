@@ -54,7 +54,7 @@ func readDefaultPrivilegePublicQuery(owner string) sqlclient.Query {
 // Deleting the tuple leaves it revoked unless cleanup explicitly opts into restoring this default.
 // https://docs.aws.amazon.com/redshift/latest/dg/stored-procedure-security-and-privileges.html
 func defaultPrivilegeImplicit(data types.Object) bool {
-	return objectString(data, "grantee_type") == "PUBLIC" && objectString(data, "object_type") == "FUNCTIONS" && objectString(data, "schema_name") == ""
+	return objectString(data, "grantee_type") == "PUBLIC" && objectString(data, "object_type") == "FUNCTIONS" && objectString(data, "schema") == ""
 }
 
 // defaultPrivilegeConfigAllowed returns the privileges ALTER DEFAULT PRIVILEGES accepts for the object type, or nil
@@ -83,7 +83,7 @@ func defaultPrivilegeTarget(data types.Object) (privilegeTarget, error) {
 		return privilegeTarget{}, err
 	}
 
-	database, owner, schemaName, kind := objectString(data, "database_name"), objectString(data, "owner"), objectString(data, "schema_name"), objectString(data, "object_type")
+	database, owner, schemaName, kind := objectString(data, "database"), objectString(data, "owner"), objectString(data, "schema"), objectString(data, "object_type")
 
 	var (
 		keyword     sqlclient.Keyword

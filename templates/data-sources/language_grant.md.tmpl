@@ -28,8 +28,8 @@ SELECT ... FROM svv_language_privileges WHERE language_name = '...' AND identity
 
 ## Read Behavior
 
-`id` (String, computed) is the tuple's JSON identity, using the paired resource's warehouse, provider database,
-`database_name`, `language_name`, `grantee`, and `grantee_type` keys.
+`id` (String, computed) is the tuple's JSON identity, using the paired resource's `database`,
+`language`, `grantee`, and `grantee_type` keys.
 
 No explicit grant returns empty sets; a missing database or grantee raises an error. No grants are adopted, revoked,
 or added. The view lists only explicit grants, so Redshift's built-in `USAGE` for `PUBLIC` on `sql` and `plpgsql` may

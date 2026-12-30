@@ -129,7 +129,7 @@ func TestObjectGrantSharedSnapshots(t *testing.T) {
 				assert.Equal(t, "admin", connection.Database)
 				return c.Query(ctx, connection, statement, parameters)
 			}))
-			data := privilegeObject(t, r, map[string]string{"database_name": "shared_db", "database_type": "shared", "schema_name": "serving", "object_type": kind, "grantee": "reader", "grantee_type": "USER"}, privilege)
+			data := privilegeObject(t, r, map[string]string{"database": "shared_db", "database_type": "SHARED", "schema": "serving", "object_type": kind, "grantee": "reader", "grantee_type": "USER"}, privilege)
 			actual := data
 			_, found, err := r.read(context.Background(), &actual)
 			require.NoError(t, err)
@@ -172,7 +172,7 @@ func TestObjectGrantSharedExtendedSQL(t *testing.T) {
 	for _, test := range []struct{ name, kind, object, privilege string }{{"function", "FUNCTION", "routine", "EXECUTE"}, {"procedure", "PROCEDURE", "routine", "EXECUTE"}, {"all_tables", "ALL TABLES", "", "SELECT"}, {"all_functions", "ALL FUNCTIONS", "", "EXECUTE"}, {"all_procedures", "ALL PROCEDURES", "", "EXECUTE"}} {
 		cases = append(cases, sqlCase{name: test.name, render: func() ([]string, error) {
 			r := newObjectGrantResource().(*privilegeResource)
-			data := privilegeObject(t, r, map[string]string{"database_name": "shared_db", "database_type": "shared", "schema_name": "serving", "object_type": test.kind, "object_name": test.object, "grantee": "reader", "grantee_type": "USER"})
+			data := privilegeObject(t, r, map[string]string{"database": "shared_db", "database_type": "SHARED", "schema": "serving", "object_type": test.kind, "object": test.object, "grantee": "reader", "grantee_type": "USER"})
 
 			target, err := r.target(data)
 			if err != nil {
@@ -236,9 +236,9 @@ func TestObjectGrantSharedExtendedSQL(t *testing.T) {
 // name, even when object_type is unknown.
 func TestObjectGrantSharedFunctionIsNameWide(t *testing.T) {
 	r := newObjectGrantResource().(*privilegeResource)
-	data := privilegeObject(t, r, map[string]string{"database_name": "shared_db", "database_type": "shared", "schema_name": "serving", "object_type": "FUNCTION", "object_name": "routine", "grantee": "reader", "grantee_type": "USER"}, "EXECUTE")
+	data := privilegeObject(t, r, map[string]string{"database": "shared_db", "database_type": "SHARED", "schema": "serving", "object_type": "FUNCTION", "object": "routine", "grantee": "reader", "grantee_type": "USER"}, "EXECUTE")
 	require.NoError(t, r.validate(data))
-	lookupValue(&data, "arguments", types.StringValue("INTEGER"))
+	lookupValue(&data, "arguments", externalFunctionTypeValues([]string{"INTEGER"}))
 	require.ErrorContains(t, r.validate(data), "name-wide")
 	lookupValue(&data, "object_type", types.StringUnknown())
 	require.ErrorContains(t, r.validateConfig(data), "name-wide", "the shared argument rule does not depend on an unknown object kind")
@@ -272,7 +272,7 @@ func TestObjectGrantSharedSnapshotReadErrors(t *testing.T) {
 
 				return []sqlclient.Row{{"name": "exists"}}, nil
 			}))
-			data := privilegeObject(t, r, map[string]string{"database_name": "shared_db", "database_type": "shared", "schema_name": "serving", "object_type": "ALL TABLES", "grantee": "reader", "grantee_type": "USER"})
+			data := privilegeObject(t, r, map[string]string{"database": "shared_db", "database_type": "SHARED", "schema": "serving", "object_type": "ALL TABLES", "grantee": "reader", "grantee_type": "USER"})
 			_, found, err := r.read(context.Background(), &data)
 			require.Error(t, err)
 			assert.False(t, found)
@@ -284,7 +284,7 @@ func TestObjectGrantSharedSnapshotReadErrors(t *testing.T) {
 // members and for deleting privileges held by only some.
 func TestObjectGrantSharedSnapshotTranscripts(t *testing.T) {
 	r := newObjectGrantResource().(*privilegeResource)
-	fields := map[string]string{"database_name": "shared_db", "database_type": "shared", "schema_name": "serving", "object_type": "ALL FUNCTIONS", "grantee": "reader", "grantee_type": "USER"}
+	fields := map[string]string{"database": "shared_db", "database_type": "SHARED", "schema": "serving", "object_type": "ALL FUNCTIONS", "grantee": "reader", "grantee_type": "USER"}
 	plain := privilegeObject(t, r, fields, "EXECUTE")
 	option := withGrantOptions(plain, []string{"EXECUTE"})
 	fresh := func(partial bool) func() sqlclient.Client {
@@ -341,9 +341,9 @@ func TestObjectGrantSharedAmbiguousRoutineNames(t *testing.T) {
 				return nil, nil
 			}))
 
-			fields := map[string]string{"database_name": "shared_db", "database_type": "shared", "schema_name": "serving", "object_type": kind, "grantee": "reader", "grantee_type": "USER"}
+			fields := map[string]string{"database": "shared_db", "database_type": "SHARED", "schema": "serving", "object_type": kind, "grantee": "reader", "grantee_type": "USER"}
 			if kind != "ALL PROCEDURES" {
-				fields["object_name"] = "routine"
+				fields["object"] = "routine"
 			}
 
 			data := privilegeObject(t, r, fields, "EXECUTE")
@@ -382,9 +382,9 @@ func TestObjectGrantSharedCompleteVisibilityRequired(t *testing.T) {
 				return []sqlclient.Row{{"usesuper": "false"}}, nil
 			}))
 
-			fields := map[string]string{"database_name": "shared_db", "database_type": "shared", "schema_name": "serving", "object_type": kind, "grantee": "reader", "grantee_type": "USER"}
+			fields := map[string]string{"database": "shared_db", "database_type": "SHARED", "schema": "serving", "object_type": kind, "grantee": "reader", "grantee_type": "USER"}
 			if kind == "FUNCTION" || kind == "PROCEDURE" {
-				fields["object_name"] = "routine"
+				fields["object"] = "routine"
 			}
 
 			data := privilegeObject(t, r, fields)
@@ -400,7 +400,7 @@ func TestObjectGrantSharedCompleteVisibilityRequired(t *testing.T) {
 func TestSharedGrantSnapshotIgnoresOtherRecipients(t *testing.T) {
 	r := newObjectGrantResource().(*privilegeResource)
 	r.resourceClient = testResourceClient(queryFunc(func(_ context.Context, _ sqlclient.Connection, sql string, _ map[string]string) ([]sqlclient.Row, error) {
-		if strings.Contains(sql, "DISTINCT table_name AS object_name") {
+		if strings.Contains(sql, "DISTINCT table_name AS object") {
 			return []sqlclient.Row{{"object_name": "orders"}}, nil
 		}
 
@@ -408,7 +408,7 @@ func TestSharedGrantSnapshotIgnoresOtherRecipients(t *testing.T) {
 
 		return []sqlclient.Row{{"identity_name": "other", "identity_type": "user", "privilege_scope": "TABLE", "privilege_type": "SELECT"}, {"identity_name": "reader", "identity_type": "user", "privilege_scope": "TABLE", "privilege_type": "SELECT"}}, nil
 	}))
-	data := privilegeObject(t, r, map[string]string{"database_name": "shared_db", "database_type": "shared", "schema_name": "serving", "object_type": "ALL TABLES", "grantee": "reader", "grantee_type": "USER"})
+	data := privilegeObject(t, r, map[string]string{"database": "shared_db", "database_type": "SHARED", "schema": "serving", "object_type": "ALL TABLES", "grantee": "reader", "grantee_type": "USER"})
 	target, err := sharedObjectGrantTarget(data)
 	require.NoError(t, err)
 	rows, found, err := r.privilegeRows(context.Background(), target)

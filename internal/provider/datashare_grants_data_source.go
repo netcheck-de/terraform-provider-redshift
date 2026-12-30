@@ -18,9 +18,9 @@ func newDatashareGrantsDataSource() datasource.DataSource {
 		name:        "datashare_grants",
 		description: "Lists the consumer accounts and namespaces granted `USAGE` on the outbound datashares of every producer database of the provider's namespace from `SVV_DATASHARE_CONSUMERS`, without taking ownership. `SVV_DATASHARE_CONSUMERS` reports an account granted `VIA DATA CATALOG` like a plain account grant, so the form is not listed. Superusers, share owners, and users with `ALTER` or `USAGE` on a share see its consumers; other users see none.",
 		filters:     map[string]schema.Attribute{"datashare": discoveryFilter("Only consumers of this outbound datashare; consumers of all visible shares when omitted.")},
-		element: describedOutputs(collectionElement(newDatashareGrantResource, "database", "datashare", "account_id", "namespace_id"), map[string]string{
-			"account_id":   "Consumer AWS account ID of an account grant; `null` for a namespace grant.",
-			"namespace_id": "Consumer namespace UUID of a namespace grant; `null` for an account grant.",
+		element: describedOutputs(collectionElement(newDatashareGrantResource, "database", "datashare", "consumer_account", "consumer_namespace"), map[string]string{
+			"consumer_account":   "Consumer AWS account ID of an account grant; `null` for a namespace grant.",
+			"consumer_namespace": "Consumer namespace UUID of a namespace grant; `null` for an account grant.",
 		}),
 		list: func(ctx context.Context, client *resourceClient, filters types.Object) ([]map[string]attr.Value, error) {
 			rows, err := client.selectRows(ctx, client.database.ValueString(), listDatashareGrantsQuery(objectString(filters, "datashare")))
@@ -39,7 +39,7 @@ func newDatashareGrantsDataSource() datasource.DataSource {
 
 				items = append(items, map[string]attr.Value{
 					"database": datashareText(row["source_database"]), "datashare": types.StringValue(strings.TrimSpace(row["share_name"])),
-					"account_id": account, "namespace_id": namespace,
+					"consumer_account": account, "consumer_namespace": namespace,
 				})
 			}
 

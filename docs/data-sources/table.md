@@ -39,7 +39,7 @@ output "events_layout" {
 
 ### Read-Only
 
-- `backup` (String) Always `null`: whether snapshots include the table is not observable in a catalog every deployment exposes.
+- `backup` (Boolean) Always `null`: whether snapshots include the table is not observable in a catalog every deployment exposes.
 - `column` (Attributes List) Columns in physical order, as `pg_attribute` and `SVV_REDSHIFT_COLUMNS` report them. (see [below for nested schema](#nestedatt--column))
 - `distribution` (Attributes) Declared distribution, always reported: `style` is `AUTO`, `EVEN`, `KEY`, or `ALL`, and `key` is set for `KEY`. See `effective_distribution` for what Redshift applies under `AUTO`. (see [below for nested schema](#nestedatt--distribution))
 - `effective_distribution` (Attributes) Distribution Redshift currently applies, from `PG_CLASS_INFO.releffectivediststyle` and the distribution key column in `SVV_REDSHIFT_COLUMNS`; under `AUTO` it shows what Redshift picked, for example `{ style = "KEY", key = "account_id", auto = true }`. (see [below for nested schema](#nestedatt--effective_distribution))

@@ -17,7 +17,7 @@ var _ = registerParity(parityCase{source: newDatashareTablesDataSource, resource
 // and filters by schema.
 func TestDatashareTablesList(t *testing.T) {
 	relation := func(schema, table string) map[string]attr.Value {
-		return map[string]attr.Value{"database": types.StringValue("admin"), "datashare": types.StringValue("producer"), "schema": types.StringValue(schema), "table": types.StringValue(table)}
+		return map[string]attr.Value{"database": types.StringValue("admin"), "datashare": types.StringValue("producer"), "schema": types.StringValue(schema), "relation": types.StringValue(table)}
 	}
 
 	for _, test := range []struct {
@@ -45,7 +45,7 @@ func TestDatashareTablesListUnsharedSchema(t *testing.T) {
 	}))
 	require.Len(t, items, 1)
 	assert.Equal(t, types.StringValue("serving"), items[0]["schema"])
-	assert.Equal(t, types.StringValue("events.v2"), items[0]["table"])
+	assert.Equal(t, types.StringValue("events.v2"), items[0]["relation"])
 }
 
 // TestDatashareTablesListFailure reports a catalog error instead of an empty listing.

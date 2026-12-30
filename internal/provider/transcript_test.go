@@ -181,9 +181,16 @@ func standardTranscripts(test lifecycleCase) []transcriptCase {
 
 	cases := []transcriptCase{
 		{name: "create", operation: "create", catalog: catalogWith(setup, absent, prepared("create")), planned: test.model},
-		{name: "update", operation: "update", catalog: catalogWith(setup, prepared("update")), prior: test.model, planned: test.model},
+		{name: "update", operation: "update", catalog: catalogWith(setup, prepared("update")), prior: test.updated(), planned: test.model},
 		{name: "delete", operation: "delete", catalog: catalogWith(setup, test.removable, prepared("delete")), prior: test.model},
 	}
+
+	switch test.model.(type) {
+	case grantModel, columnGrantModel:
+		// Grants always check their database and run in it, so another database shows nothing new.
+		return cases
+	}
+
 	if field := reflect.ValueOf(test.model).FieldByName("Database"); field.IsValid() {
 		// The admin database skips the local-database check, so another database shows that check and routing.
 		copied := reflect.New(reflect.TypeOf(test.model)).Elem()
@@ -262,15 +269,15 @@ func grantTranscripts() []transcriptCase {
 		{"datashare_schema", "local", "serving", "producer", "SCHEMA", "SCHEMA", "USAGE"},
 		{"datashare_tables", "local", "serving", "producer", "TABLES", "TABLES", "SELECT"},
 	} {
-		model := grantModel{DatabaseName: types.StringValue("analytics"), Scope: types.StringValue(shape.scope), Role: types.StringValue("example:readers"), User: types.StringNull(), Datashare: types.StringNull(), SchemaName: types.StringNull(), GrantOptionPrivileges: types.SetValueMust(types.StringType, nil)}
+		model := grantModel{Database: types.StringValue("analytics"), Scope: types.StringValue(shape.scope), Grantee: types.StringValue("example:readers"), GranteeType: types.StringValue("ROLE"), Schema: types.StringNull(), GrantOptionPrivileges: types.SetValueMust(types.StringType, nil)}
 
 		identity := "example:readers"
 		if shape.datashare != "" {
-			model.Role, model.Datashare, identity = types.StringNull(), types.StringValue(shape.datashare), "ds:"+shape.datashare
+			model.Grantee, model.GranteeType, identity = types.StringValue(shape.datashare), types.StringValue(grantDatashare), "ds:"+shape.datashare
 		}
 
 		if shape.schema != "" {
-			model.SchemaName = types.StringValue(shape.schema)
+			model.Schema = types.StringValue(shape.schema)
 		}
 
 		model.Privileges = types.SetValueMust(types.StringType, []attr.Value{types.StringValue(shape.privilege)})
@@ -304,7 +311,7 @@ func lifecycleVariants() map[string][]transcriptCase {
 	isolated := databaseModel{Name: types.StringValue("analytics"), DatashareARN: types.StringValue(shareARN), WithPermissions: types.BoolValue(false)}
 	public := datashareModel{Database: types.StringValue("admin"), Name: types.StringValue("producer"), PublicAccessible: types.BoolValue(true)}
 	includeNew := datashareSchemaModel{Database: types.StringValue("admin"), Datashare: types.StringValue("producer"), Schema: types.StringValue("serving"), IncludeNew: types.BoolValue(true)}
-	namespace := datashareGrantModel{Database: types.StringValue("admin"), Datashare: types.StringValue("producer"), AccountID: types.StringNull(), NamespaceID: types.StringValue("12345678-1234-1234-1234-123456789abc")}
+	namespace := datashareGrantModel{Database: types.StringValue("admin"), Datashare: types.StringValue("producer"), ConsumerAccount: types.StringNull(), ConsumerNamespace: types.StringValue("12345678-1234-1234-1234-123456789abc")}
 	region := externalSchemaModel{Database: types.StringValue("admin"), Name: types.StringValue("example_external"), GlueDatabase: types.StringValue("example_glue"), IAMRoleARN: types.StringValue("arn:aws:iam::123456789012:role/spectrum"), Region: types.StringValue("eu-central-1"), RefreshRevision: types.StringNull()}
 	disabled := identityProviderModel{Name: types.StringValue("identity"), Namespace: types.StringValue("example"), ApplicationARN: types.StringValue("application"), IAMRoleARN: types.StringValue("role-one"), Enabled: types.BoolValue(false)}
 	rotated := disabled
@@ -446,13 +453,13 @@ func TestCommentTranscripts(t *testing.T) {
 		{"VIEW", "serving", "view", ""},
 		{"COLUMN", "serving", "table", "column"},
 	} {
-		model := commentModel{DatabaseName: types.StringValue("analytics"), ObjectType: types.StringValue(target.kind), ObjectName: types.StringValue(target.name), SchemaName: types.StringNull(), ColumnName: types.StringNull(), Text: types.StringValue("note")}
+		model := commentModel{Database: types.StringValue("analytics"), ObjectType: types.StringValue(target.kind), Object: types.StringValue(target.name), Schema: types.StringNull(), Column: types.StringNull(), Text: types.StringValue("note")}
 		if target.schema != "" {
-			model.SchemaName = types.StringValue(target.schema)
+			model.Schema = types.StringValue(target.schema)
 		}
 
 		if target.column != "" {
-			model.ColumnName = types.StringValue(target.column)
+			model.Column = types.StringValue(target.column)
 		}
 
 		revised := model
@@ -508,24 +515,24 @@ func TestPrivilegeTranscripts(t *testing.T) {
 	}{
 		{
 			factory:    newObjectGrantResource,
-			fields:     map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_name": "table", "object_type": "TABLE", "grantee_type": "GROUP", "grantee": "readers"},
+			fields:     map[string]string{"database": "warehouse", "schema": "serving", "object": "table", "object_type": "TABLE", "grantee_type": "GROUP", "grantee": "readers"},
 			privileges: []string{"SELECT", "INSERT"},
 			variants: []privilegeTranscript{
-				{name: "create_database_role", operation: "create", fields: map[string]string{"schema_name": "", "object_name": "", "object_type": "DATABASE", "grantee_type": "ROLE"}, desired: []string{"TEMPORARY"}},
-				{name: "create_schema_user", operation: "create", fields: map[string]string{"object_name": "", "object_type": "SCHEMA", "grantee_type": "USER", "grantee": "loader"}, desired: []string{"USAGE"}},
+				{name: "create_database_role", operation: "create", fields: map[string]string{"schema": "", "object": "", "object_type": "DATABASE", "grantee_type": "ROLE"}, desired: []string{"TEMPORARY"}},
+				{name: "create_schema_user", operation: "create", fields: map[string]string{"object": "", "object_type": "SCHEMA", "grantee_type": "USER", "grantee": "loader"}, desired: []string{"USAGE"}},
 				{name: "create_table_public", operation: "create", fields: map[string]string{"grantee_type": "PUBLIC", "grantee": "public"}, desired: []string{"SELECT"}},
-				{name: "create_quoted_identifiers", operation: "create", fields: map[string]string{"database_name": `odd"database`, "schema_name": `odd"schema`, "object_name": `odd"table`, "grantee": `odd"readers`}, desired: []string{"SELECT"}},
+				{name: "create_quoted_identifiers", operation: "create", fields: map[string]string{"database": `odd"database`, "schema": `odd"schema`, "object": `odd"table`, "grantee": `odd"readers`}, desired: []string{"SELECT"}},
 			},
 		},
 		{
 			factory:    newDefaultPrivilegeResource,
-			fields:     map[string]string{"database_name": "warehouse", "owner": "loader", "schema_name": "serving", "object_type": "TABLES", "grantee_type": "ROLE", "grantee": "readers"},
+			fields:     map[string]string{"database": "warehouse", "owner": "loader", "schema": "serving", "object_type": "TABLES", "grantee_type": "ROLE", "grantee": "readers"},
 			privileges: []string{"SELECT", "INSERT"},
 			variants: []privilegeTranscript{
-				{name: "create_without_schema", operation: "create", fields: map[string]string{"schema_name": ""}, desired: []string{"SELECT"}},
-				{name: "delete_without_schema", operation: "delete", fields: map[string]string{"schema_name": ""}, current: []string{"SELECT"}, prior: []string{"SELECT"}},
+				{name: "create_without_schema", operation: "create", fields: map[string]string{"schema": ""}, desired: []string{"SELECT"}},
+				{name: "delete_without_schema", operation: "delete", fields: map[string]string{"schema": ""}, current: []string{"SELECT"}, prior: []string{"SELECT"}},
 				{name: "create_functions_user", operation: "create", fields: map[string]string{"object_type": "FUNCTIONS", "grantee_type": "USER", "grantee": "analyst"}, desired: []string{"EXECUTE"}},
-				{name: "create_procedures_public", operation: "create", fields: map[string]string{"schema_name": "", "object_type": "PROCEDURES", "grantee_type": "PUBLIC", "grantee": "public"}, desired: []string{"EXECUTE"}},
+				{name: "create_procedures_public", operation: "create", fields: map[string]string{"schema": "", "object_type": "PROCEDURES", "grantee_type": "PUBLIC", "grantee": "public"}, desired: []string{"EXECUTE"}},
 				{name: "create_group", operation: "create", fields: map[string]string{"grantee_type": "GROUP"}, desired: []string{"SELECT"}},
 			},
 		},

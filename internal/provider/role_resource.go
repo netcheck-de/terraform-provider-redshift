@@ -49,6 +49,7 @@ func (r *roleResource) Metadata(_ context.Context, req resource.MetadataRequest,
 // Schema defines the role name, owner, external ID, and stable import identity.
 func (r *roleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages one Redshift role, its owner, and its identity-provider external ID. Grants and memberships are separate resources.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -79,10 +80,6 @@ func (r *roleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 
 // read verifies warehouse ownership and refreshes an existing role.
 func (r *roleResource) read(ctx context.Context, data *roleModel) (bool, error) {
-	if err := r.bound(data.ID, r.database.ValueString()); err != nil {
-		return false, err
-	}
-
 	rows, err := r.selectRows(ctx, r.database.ValueString(), readRoleQuery(*data))
 	if err != nil || len(rows) == 0 {
 		return false, err
@@ -195,7 +192,6 @@ func (r *roleResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -206,11 +202,6 @@ func (r *roleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	resp.Diagnostics.Append(req.State.Get(ctx, &previous)...)
 
 	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.bound(previous.ID, r.database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update Redshift role", err.Error())
 		return
 	}
 

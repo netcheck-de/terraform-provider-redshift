@@ -15,11 +15,11 @@ and grantee, without taking ownership. Each element matches the identity and pri
 
 ```terraform
 data "redshift_language_grants" "analytics" {
-  database_name = "analytics"
+  database = "analytics"
 }
 
 output "language_grants" {
-  value = [for grant in data.redshift_language_grants.analytics.language_grants : "${grant.grantee_type} ${grant.grantee}: ${grant.language_name}"]
+  value = [for grant in data.redshift_language_grants.analytics.language_grants : "${grant.grantee_type} ${grant.grantee}: ${grant.language}"]
 }
 ```
 
@@ -29,7 +29,7 @@ output "language_grants" {
 
 ### Optional
 
-- `database_name` (String) Database whose language grants are listed; defaults to the provider's `database`.
+- `database` (String) Database whose language grants are listed; defaults to the provider's `database`.
 - `grantee` (String) Only grants to this identity name; `public` for `PUBLIC`.
 - `grantee_type` (String) Only grants to `USER`, `ROLE`, `GROUP`, or `PUBLIC` identities.
 
@@ -43,11 +43,11 @@ output "language_grants" {
 
 Read-Only:
 
-- `database_name` (String) Database whose language privileges are listed.
+- `database` (String) Database whose language privileges are listed.
 - `grant_option_privileges` (Set of String) Subset of `privileges` the grantee currently holds `WITH GRANT OPTION`, from `admin_option`. Only users can hold grant options, so it is empty for other grantees.
 - `grantee` (String) Receiving identity name; `public` for `PUBLIC`.
 - `grantee_type` (String) `USER`, `ROLE`, `GROUP`, or `PUBLIC`.
-- `language_name` (String) `SQL` or `PLPGSQL`.
+- `language` (String) `SQL` or `PLPGSQL`.
 - `privileges` (Set of String) Explicit privileges on the language: `USAGE`.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
@@ -64,10 +64,10 @@ SELECT ... FROM svv_language_privileges WHERE language_name IN ('sql', 'plpgsql'
 
 ## Read Behavior
 
-The view reports only the current database, so the listing runs in `database_name`. It lists only explicit grants:
+The view reports only the current database, so the listing runs in `database`. It lists only explicit grants:
 `PUBLIC` holds `USAGE` on both languages by default, which may have no element until it is revoked. Other languages are
 left out. `grantee_type` tells a user and a role of the same name apart. Superusers and users with the
 `ACCESS SYSTEM TABLE` permission see every grant; other users see only the identities they have access to or own. `id`
-is the listing's provider-relative JSON identity: the target `database_name` and the configured filters.
+is the listing's provider-relative JSON identity: the target `database` and the configured filters.
 
 A database that does not exist or is not local, such as a datashare consumer database, lists nothing.

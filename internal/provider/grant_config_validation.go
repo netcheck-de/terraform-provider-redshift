@@ -87,7 +87,7 @@ func (r *privilegeResource) validateConfig(data types.Object) error {
 		}
 	}
 
-	if r.destroyPrivileges != nil && privilegeFieldsKnown(data, "grantee_type", "object_type", "schema_name") {
+	if r.destroyPrivileges != nil && privilegeFieldsKnown(data, "grantee_type", "object_type", "schema") {
 		if _, err := r.destroyPrivileges(data); err != nil {
 			return err
 		}

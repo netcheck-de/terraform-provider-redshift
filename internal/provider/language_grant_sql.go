@@ -29,8 +29,8 @@ func readLanguageGrantQuery(language, grantee, granteeType string) sqlclient.Que
 
 // languageGrantCanonical records the language in its canonical uppercase spelling.
 func languageGrantCanonical(fields map[string]string) {
-	if language, ok := fields["language_name"]; ok {
-		fields["language_name"] = strings.ToUpper(language)
+	if language, ok := fields["language"]; ok {
+		fields["language"] = strings.ToUpper(language)
 	}
 }
 
@@ -42,11 +42,11 @@ func languageGrantTarget(data types.Object) (privilegeTarget, error) {
 		return privilegeTarget{}, err
 	}
 
-	database := objectString(data, "database_name")
+	database := objectString(data, "database")
 
-	language, err := sqlclient.OneOf(objectString(data, "language_name"), languageGrantLanguages...)
+	language, err := sqlclient.OneOf(objectString(data, "language"), languageGrantLanguages...)
 	if err != nil {
-		return privilegeTarget{}, fmt.Errorf("unsupported language_name: %w", err)
+		return privilegeTarget{}, fmt.Errorf("unsupported language: %w", err)
 	}
 
 	checks, err := newCatalogChecks(localDatabaseQuery(database))

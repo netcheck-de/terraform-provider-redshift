@@ -33,8 +33,8 @@ type catalogSpec struct {
 	identityDatabase string
 	// adjust rewrites the identity fields where the paired resource omits or derives some of them.
 	adjust func(map[string]string)
-	// selectors are lookup inputs the paired resource does not have, such as a plain list of argument types that
-	// selects an overload whose arguments the resource configures as blocks.
+	// selectors are lookup inputs the paired resource does not configure, such as the plain list of argument types that
+	// selects an overload whose arguments the resource configures as blocks and only reports as a list.
 	selectors map[string]schema.Attribute
 }
 
@@ -47,6 +47,8 @@ type catalogDataSource struct {
 	spec catalogSpec
 	// attributes contains identity inputs and computed catalog outputs.
 	attributes map[string]schema.Attribute
+	// keywords holds the choices of keyword selectors, which configuration may spell in any case.
+	keywords map[string][]string
 }
 
 // lookupValue replaces one computed output while preserving the data source's object type.
@@ -232,7 +234,15 @@ func newCatalogDataSource(spec catalogSpec) datasource.DataSource {
 	}
 
 	for name, selector := range spec.selectors {
-		if _, ok := attributes[name]; ok || name == "id" {
+		paired, ok := source.Schema.Attributes[name]
+		if ok && paired.IsComputed() && !paired.IsOptional() && name != "id" {
+			// The resource derives this value from other arguments; the lookup takes it as input instead.
+			ok = false
+		} else if !ok {
+			_, ok = attributes[name]
+		}
+
+		if ok || name == "id" {
 			// A selector shadowing a paired output or the lookup's own id would hide that value, or be replaced by it.
 			panic("newCatalogDataSource: selector " + name + " is a resource attribute, block, or lookup output")
 		}
@@ -248,7 +258,7 @@ func newCatalogDataSource(spec catalogSpec) datasource.DataSource {
 		spec.identityFields = r.fields
 	}
 
-	return &catalogDataSource{spec: spec, attributes: attributes}
+	return &catalogDataSource{spec: spec, attributes: attributes, keywords: keywordSelectors(attributes)}
 }
 
 // lookupDescriptions replaces the paired resource's descriptions of the given outputs, named by dotted paths such
@@ -367,7 +377,8 @@ func (d *catalogDataSource) observedID(data types.Object) types.String {
 }
 
 // identityText renders one identity field. A Bool flag is recorded as "true" only when set and omitted otherwise,
-// matching resources that add an opt-in flag to their identity without changing the format of existing IDs.
+// matching resources that add an opt-in flag to their identity without changing the format of existing IDs. A list of
+// argument types is joined into a signature.
 func identityText(data types.Object, field string) string {
 	if flag, ok := data.Attributes()[field].(types.Bool); ok {
 		if flag.ValueBool() {
@@ -375,6 +386,10 @@ func identityText(data types.Object, field string) string {
 		}
 
 		return ""
+	}
+
+	if list, ok := data.Attributes()[field].(types.List); ok {
+		return strings.Join(routineStrings(list), ", ")
 	}
 
 	return objectString(data, field)
@@ -399,6 +414,8 @@ func (d *catalogDataSource) Read(ctx context.Context, req datasource.ReadRequest
 		return
 	}
 
+	configured := canonicalSelectors(&data, d.keywords)
+
 	found, err := d.spec.lookup(ctx, &d.resourceClient, &data)
 	if err != nil {
 		resp.Diagnostics.AddError("Read "+d.spec.name, err.Error())
@@ -415,6 +432,10 @@ func (d *catalogDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	id := types.StringNull()
 	if found {
 		id = d.observedID(data)
+	}
+
+	for name, value := range configured {
+		lookupValue(&data, name, value)
 	}
 
 	lookupValue(&data, "id", id)

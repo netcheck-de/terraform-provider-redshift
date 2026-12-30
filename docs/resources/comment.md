@@ -15,28 +15,28 @@ For SQL syntax, see AWS [COMMENT](https://docs.aws.amazon.com/redshift/latest/dg
 
 ```terraform
 resource "redshift_comment" "schema" {
-  database_name = redshift_schema.reporting.database
-  object_type   = "SCHEMA"
-  object_name   = redshift_schema.reporting.name
-  text          = "Curated reporting objects."
+  database    = redshift_schema.reporting.database
+  object_type = "SCHEMA"
+  object      = redshift_schema.reporting.name
+  text        = "Curated reporting objects."
 }
 
 resource "redshift_comment" "column" {
-  database_name = "analytics"
-  object_type   = "COLUMN"
-  schema_name   = "reporting"
-  object_name   = "daily_summary"
-  column_name   = "day"
-  text          = "UTC reporting date."
+  database    = "analytics"
+  object_type = "COLUMN"
+  schema      = "reporting"
+  object      = "daily_summary"
+  column      = "day"
+  text        = "UTC reporting date."
 }
 
 resource "redshift_comment" "primary_key" {
-  database_name   = "analytics"
-  object_type     = "CONSTRAINT"
-  schema_name     = "reporting"
-  object_name     = "daily_summary"
-  constraint_name = "daily_summary_pkey"
-  text            = "One row per reporting day."
+  database    = "analytics"
+  object_type = "CONSTRAINT"
+  schema      = "reporting"
+  object      = "daily_summary"
+  constraint  = "daily_summary_pkey"
+  text        = "One row per reporting day."
 }
 ```
 
@@ -46,16 +46,16 @@ resource "redshift_comment" "primary_key" {
 
 ### Required
 
-- `database_name` (String) Local database containing the target object.
-- `object_name` (String) Name of the database or schema itself; for `TABLE` and `VIEW` the relation; for `COLUMN` and `CONSTRAINT` the table that holds it.
+- `database` (String) Local database containing the target object.
+- `object` (String) Name of the database or schema itself; for `TABLE` and `VIEW` the relation; for `COLUMN` and `CONSTRAINT` the table that holds it.
 - `object_type` (String) Kind of the annotated object: `DATABASE`, `SCHEMA`, `TABLE`, `VIEW`, `COLUMN`, or `CONSTRAINT`.
 - `text` (String) Comment text. An empty string represents no annotation and clears it with `IS NULL`.
 
 ### Optional
 
-- `column_name` (String) Column within `object_name`; required for `COLUMN` and rejected otherwise.
-- `constraint_name` (String) Primary key, unique, or foreign key constraint on the table `object_name`; required for `CONSTRAINT` and rejected otherwise.
-- `schema_name` (String) Schema of the relation; required for `TABLE`, `VIEW`, `COLUMN`, and `CONSTRAINT`, and rejected for `DATABASE` and `SCHEMA`.
+- `column` (String) Column within `object`; required for `COLUMN` and rejected otherwise.
+- `constraint` (String) Primary key, unique, or foreign key constraint on the table `object`; required for `CONSTRAINT` and rejected otherwise.
+- `schema` (String) Schema of the relation; required for `TABLE`, `VIEW`, `COLUMN`, and `CONSTRAINT`, and rejected for `DATABASE` and `SCHEMA`.
 
 ### Read-Only
 
@@ -71,13 +71,13 @@ Simplified SQL used by the provider to manage this resource.
 COMMENT ON ... IS 'text' | NULL;
 
 -- Set or remove a constraint comment.
-COMMENT ON CONSTRAINT constraint_name ON schema_name.object_name IS 'text' | NULL;
+COMMENT ON CONSTRAINT name ON schema.object IS 'text' | NULL;
 ```
 
 ## Object Selectors
 
-For `DATABASE`, `object_name` must equal `database_name`. For `COLUMN`, `object_name` identifies the relation. For
-`CONSTRAINT`, `object_name` is the table and `constraint_name` the primary key, unique, or foreign key constraint on
+For `DATABASE`, `object` must equal `database`. For `COLUMN`, `object` identifies the relation. For
+`CONSTRAINT`, `object` is the table and `constraint` the primary key, unique, or foreign key constraint on
 it; `redshift_constraints` lists the names. An empty `text` clears the comment using `IS NULL`.
 
 ## Lifecycle and Ownership
@@ -97,11 +97,11 @@ Refresh reads the comment text from `pg_description`; create and update read it 
 statement only when the catalog text differs from `text`, and re-read the catalog to verify the result; every other
 change replaces the comment: `COMMENT ON ... IS NULL` clears the old target's comment, and the new target is annotated.
 
-| Change                                                                                            | Result                                                                                                                   |
-|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
-| `database_name`, `object_type`, `object_name`, `schema_name`, `column_name`, or `constraint_name` | replaces the comment: the old target's comment is cleared, the new target's is set, and neither object changes otherwise |
-| `text` changed to a nonempty value                                                                | `COMMENT ON ... IS 'text'`                                                                                               |
-| `text` changed to `""`                                                                            | `COMMENT ON ... IS NULL`                                                                                                 |
+| Change                                                                   | Result                                                                                                                   |
+|--------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
+| `database`, `object_type`, `object`, `schema`, `column`, or `constraint` | replaces the comment: the old target's comment is cleared, the new target's is set, and neither object changes otherwise |
+| `text` changed to a nonempty value                                       | `COMMENT ON ... IS 'text'`                                                                                               |
+| `text` changed to `""`                                                   | `COMMENT ON ... IS NULL`                                                                                                 |
 
 **Drift.** Refresh compares the catalog text with the state, so text edited or removed outside Terraform shows in the
 next plan and is set back with `COMMENT ON`; a missing annotation reads as an empty `text`. A target object or database
@@ -116,11 +116,11 @@ Use an `import` block with a JSON identity:
 import {
   to = redshift_comment.column
   id = jsonencode({
-    database_name = "analytics"
-    object_type   = "COLUMN"
-    schema_name   = "reporting"
-    object_name   = "daily_summary"
-    column_name   = "day"
+    database    = "analytics"
+    object_type = "COLUMN"
+    schema      = "reporting"
+    object      = "daily_summary"
+    column      = "day"
   })
 }
 ```
@@ -129,9 +129,9 @@ Alternatively, use `terraform import`:
 
 ```shell
 terraform import redshift_comment.column \
-  '{"database_name":"analytics","object_type":"COLUMN","schema_name":"reporting","object_name":"daily_summary","column_name":"day"}'
+  '{"database":"analytics","object_type":"COLUMN","schema":"reporting","object":"daily_summary","column":"day"}'
 ```
 
-For database/schema annotations, omit `schema_name`, `column_name`, and `constraint_name`. For table/view annotations,
-omit `column_name` and `constraint_name`; for constraint annotations, include `constraint_name` and omit `column_name`.
+For database/schema annotations, omit `schema`, `column`, and `constraint`. For table/view annotations,
+omit `column` and `constraint`; for constraint annotations, include `constraint` and omit `column`.
 The first refresh reads existing text; imports do not change annotations.

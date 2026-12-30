@@ -56,7 +56,7 @@ run "extfunctions_apply" {
       redshift_external_function.upper.schema == redshift_schema.local.name &&
       redshift_external_function.upper.arguments == tolist(["VARCHAR"]) &&
       redshift_external_function.upper.lambda_function == aws_lambda_function.extfunctions_upper.function_name &&
-      redshift_external_function.upper.iam_role == aws_iam_role.consumer.arn
+      redshift_external_function.upper.iam_role_arn == aws_iam_role.consumer.arn
     )
     error_message = "The Lambda UDF must live in the consumer schema and invoke the example Lambda function through the consumer role."
   }
@@ -76,7 +76,7 @@ run "extfunctions_apply" {
       data.redshift_external_functions.example.database == redshift_external_function.upper.database &&
       data.redshift_external_functions.example.schema == redshift_external_function.upper.schema &&
       data.redshift_external_functions.example.name == redshift_external_function.upper.name &&
-      data.redshift_routine_parameters.upper.routine_name == redshift_external_function.upper.name &&
+      data.redshift_routine_parameters.upper.routine == redshift_external_function.upper.name &&
       data.redshift_routine_parameters.upper.routine_type == "FUNCTION"
     )
     error_message = "The routine listings must be filtered to the managed function and its schema."

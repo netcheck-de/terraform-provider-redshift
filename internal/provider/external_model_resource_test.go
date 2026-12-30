@@ -26,7 +26,7 @@ var _ = registerReplacementPolicy("redshift_external_model", map[string]replaceR
 	"schema":        replaceAlways,
 	"name":          replaceAlways,
 	"function":      replaceAlways,
-	"iam_role":      replaceAlways,
+	"iam_role_arn":  replaceAlways,
 	"model_id":      replaceAlways,
 	"prompt":        replaceAlways,
 	"suffix":        replaceAlways,

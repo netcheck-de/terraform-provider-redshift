@@ -481,7 +481,7 @@ func TestAccLiveValidationUserLockoutRollout(t *testing.T) {
 	items, err := userLockoutsItems(name, rows)
 	require.NoError(t, err)
 	require.Len(t, items, 1, "a newly created password user should be listed")
-	assert.Equal(t, types.BoolValue(false), items[0]["is_locked"])
+	assert.Equal(t, types.BoolValue(false), items[0]["locked"])
 	assert.Equal(t, types.Int64Value(0), items[0]["failed_login_attempts"])
 }
 

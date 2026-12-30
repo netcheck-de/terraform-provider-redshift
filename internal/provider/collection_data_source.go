@@ -131,6 +131,8 @@ func (d *collectionDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		return
 	}
 
+	configured := canonicalSelectors(&data, keywordSelectors(d.spec.filters))
+
 	rows, err := d.spec.list(ctx, &d.resourceClient, data)
 	if err != nil {
 		resp.Diagnostics.AddError("Read "+d.spec.name, err.Error())
@@ -160,5 +162,10 @@ func (d *collectionDataSource) Read(ctx context.Context, req datasource.ReadRequ
 
 	lookupValue(&data, d.spec.name, list)
 	lookupValue(&data, "id", d.collectionID(data))
+
+	for name, value := range configured {
+		lookupValue(&data, name, value)
+	}
+
 	resp.Diagnostics.Append(resp.State.Set(ctx, data)...)
 }

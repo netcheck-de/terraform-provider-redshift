@@ -1,1 +1,1 @@
--- error: object_name is required for TEMPLATE
+-- error: object is required for TEMPLATE

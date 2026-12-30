@@ -101,7 +101,7 @@ run "models_bedrock" {
       function      = "f_example_summarize"
       model_id      = "amazon.nova-lite-v1:0"
       owner         = "observed_model_owner"
-      iam_role      = "DEFAULT"
+      iam_role_arn  = "DEFAULT"
       prompt        = "Summarize the following text in one sentence:"
       request_type  = "UNIFIED"
       response_type = "VARCHAR"
@@ -140,7 +140,7 @@ run "models_bedrock" {
     condition = (
       redshift_external_model.summarizer[0].database == redshift_schema.local.database &&
       redshift_external_model.summarizer[0].schema == redshift_schema.local.name &&
-      redshift_external_model.summarizer[0].iam_role == "DEFAULT" &&
+      redshift_external_model.summarizer[0].iam_role_arn == "DEFAULT" &&
       redshift_external_model.summarizer[0].model_id == var.bedrock_model_id &&
       redshift_external_model.summarizer[0].request_type == "UNIFIED" &&
       redshift_external_model.summarizer[0].response_type == "VARCHAR"
@@ -160,8 +160,8 @@ run "models_bedrock" {
   assert {
     condition = (
       redshift_object_grant.readers_summarizer[0].object_type == "MODEL" &&
-      redshift_object_grant.readers_summarizer[0].schema_name == redshift_external_model.summarizer[0].schema &&
-      redshift_object_grant.readers_summarizer[0].object_name == redshift_external_model.summarizer[0].name &&
+      redshift_object_grant.readers_summarizer[0].schema == redshift_external_model.summarizer[0].schema &&
+      redshift_object_grant.readers_summarizer[0].object == redshift_external_model.summarizer[0].name &&
       redshift_object_grant.readers_summarizer[0].grantee == redshift_role.readers.name &&
       redshift_object_grant.readers_summarizer[0].privileges == toset(["EXECUTE"])
     )
@@ -191,7 +191,7 @@ run "models_bedrock" {
       redshift_object_grant.model_delegate_schema[0].grantee == redshift_user.model_delegate[0].name &&
       redshift_object_grant.model_delegate_schema[0].privileges == toset(["USAGE"]) &&
       redshift_object_grant.delegate_summarizer[0].object_type == "MODEL" &&
-      redshift_object_grant.delegate_summarizer[0].object_name == redshift_external_model.summarizer[0].name &&
+      redshift_object_grant.delegate_summarizer[0].object == redshift_external_model.summarizer[0].name &&
       redshift_object_grant.delegate_summarizer[0].grantee_type == "USER" &&
       redshift_object_grant.delegate_summarizer[0].grantee == redshift_user.model_delegate[0].name &&
       redshift_object_grant.delegate_summarizer[0].privileges == toset(["EXECUTE"]) &&
@@ -203,13 +203,13 @@ run "models_bedrock" {
   assert {
     condition = (
       redshift_object_grant.group_summarizer[0].object_type == "MODEL" &&
-      redshift_object_grant.group_summarizer[0].object_name == redshift_external_model.summarizer[0].name &&
+      redshift_object_grant.group_summarizer[0].object == redshift_external_model.summarizer[0].name &&
       redshift_object_grant.group_summarizer[0].grantee_type == "GROUP" &&
       redshift_object_grant.group_summarizer[0].grantee == redshift_group.readers.name &&
       redshift_object_grant.group_summarizer[0].privileges == toset(["EXECUTE"]) &&
       length(redshift_object_grant.group_summarizer[0].grant_option_privileges) == 0 &&
       redshift_object_grant.public_summarizer[0].object_type == "MODEL" &&
-      redshift_object_grant.public_summarizer[0].object_name == redshift_external_model.summarizer[0].name &&
+      redshift_object_grant.public_summarizer[0].object == redshift_external_model.summarizer[0].name &&
       redshift_object_grant.public_summarizer[0].grantee_type == "PUBLIC" &&
       redshift_object_grant.public_summarizer[0].grantee == "public" &&
       length(redshift_object_grant.public_summarizer[0].privileges) == 0 &&
@@ -230,7 +230,7 @@ run "models_wrong_bedrock_model_blocks" {
     target = data.redshift_external_model.summarizer[0]
     values = {
       function      = "f_example_summarize"
-      iam_role      = "DEFAULT"
+      iam_role_arn  = "DEFAULT"
       model_id      = "unexpected-model"
       prompt        = "Summarize the following text in one sentence:"
       request_type  = "UNIFIED"

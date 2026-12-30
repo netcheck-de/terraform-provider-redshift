@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -33,10 +34,10 @@ type datashareGrantModel struct {
 	Database types.String `tfsdk:"database"`
 	// Datashare is the share whose usage is granted.
 	Datashare types.String `tfsdk:"datashare"`
-	// AccountID identifies the consumer AWS account.
-	AccountID types.String `tfsdk:"account_id"`
-	// NamespaceID identifies the consumer Redshift namespace UUID.
-	NamespaceID types.String `tfsdk:"namespace_id"`
+	// ConsumerAccount identifies the consumer AWS account.
+	ConsumerAccount types.String `tfsdk:"consumer_account"`
+	// ConsumerNamespace identifies the consumer Redshift namespace UUID.
+	ConsumerNamespace types.String `tfsdk:"consumer_namespace"`
 	// ViaDataCatalog grants an account usage VIA DATA CATALOG, the Lake Formation consumer form.
 	ViaDataCatalog types.Bool `tfsdk:"via_data_catalog"`
 }
@@ -47,6 +48,46 @@ var datashareAccountPattern = regexp.MustCompile(`^[0-9]{12}$`)
 // datashareNamespacePattern validates Redshift namespace UUIDs.
 var datashareNamespacePattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
+// datashareNamespaceARNPattern matches the namespace ARNs of a provisioned cluster and of Redshift Serverless.
+var datashareNamespaceARNPattern = regexp.MustCompile(`^arn:[^:]+:redshift(-serverless)?:[^:]*:[0-9]{12}:namespace[:/]([^:/]+)$`)
+
+// datashareNamespaceID returns the namespace UUID of a configured UUID or namespace ARN.
+func datashareNamespaceID(configured string) string {
+	if match := datashareNamespaceARNPattern.FindStringSubmatch(configured); match != nil {
+		return match[2]
+	}
+
+	return configured
+}
+
+// datashareNamespaceValidator accepts a namespace UUID or ARN.
+type datashareNamespaceValidator struct{}
+
+// Description explains the accepted forms.
+func (datashareNamespaceValidator) Description(context.Context) string {
+	return "must be a namespace UUID or a namespace ARN"
+}
+
+// MarkdownDescription explains the accepted forms.
+func (v datashareNamespaceValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+// ValidateString rejects any other value during planning.
+func (v datashareNamespaceValidator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() || datashareNamespacePattern.MatchString(datashareNamespaceID(req.ConfigValue.ValueString())) {
+		return
+	}
+
+	resp.Diagnostics.AddAttributeError(req.Path, "Invalid consumer namespace", "consumer_namespace "+v.Description(ctx)+".")
+}
+
+// datashareNamespaceChanged replaces the grant unless both values name the same namespace.
+func datashareNamespaceChanged(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+	resp.RequiresReplace = req.PlanValue.IsUnknown() || req.StateValue.IsNull() != req.PlanValue.IsNull() ||
+		!strings.EqualFold(datashareNamespaceID(req.StateValue.ValueString()), datashareNamespaceID(req.PlanValue.ValueString()))
+}
+
 // Consumer kinds as they appear in GRANT USAGE ON DATASHARE … TO ACCOUNT | NAMESPACE.
 const (
 	datashareGrantAccount   sqlclient.Keyword = "ACCOUNT"
@@ -55,32 +96,32 @@ const (
 
 // consumer validates the resolved selector and returns its SQL type, identity key, and value.
 func (data datashareGrantModel) consumer() (sqlclient.Keyword, string, string, error) {
-	if data.AccountID.IsUnknown() || data.NamespaceID.IsUnknown() || data.ViaDataCatalog.IsUnknown() {
+	if data.ConsumerAccount.IsUnknown() || data.ConsumerNamespace.IsUnknown() || data.ViaDataCatalog.IsUnknown() {
 		return "", "", "", fmt.Errorf("consumer identity must be known before executing SQL")
 	}
 
-	account, namespace := data.AccountID.ValueString(), data.NamespaceID.ValueString()
-	if data.AccountID.IsNull() == data.NamespaceID.IsNull() {
-		return "", "", "", fmt.Errorf("specify exactly one of account_id and namespace_id")
+	account, namespace := data.ConsumerAccount.ValueString(), datashareNamespaceID(data.ConsumerNamespace.ValueString())
+	if data.ConsumerAccount.IsNull() == data.ConsumerNamespace.IsNull() {
+		return "", "", "", fmt.Errorf("specify exactly one of consumer_account and consumer_namespace")
 	}
 
 	if account != "" {
 		if !datashareAccountPattern.MatchString(account) {
-			return "", "", "", fmt.Errorf("account_id must contain exactly 12 digits")
+			return "", "", "", fmt.Errorf("consumer_account must contain exactly 12 digits")
 		}
 
-		return datashareGrantAccount, "account_id", account, nil
+		return datashareGrantAccount, "consumer_account", account, nil
 	}
 	// r_GRANT documents VIA DATA CATALOG only after ACCOUNT, because a Lake Formation consumer is an account.
 	if data.ViaDataCatalog.ValueBool() {
-		return "", "", "", fmt.Errorf("via_data_catalog requires account_id")
+		return "", "", "", fmt.Errorf("via_data_catalog requires consumer_account")
 	}
 
 	if !datashareNamespacePattern.MatchString(namespace) {
-		return "", "", "", fmt.Errorf("namespace_id must be a UUID")
+		return "", "", "", fmt.Errorf("consumer_namespace must be a namespace UUID or ARN")
 	}
 
-	return datashareGrantNamespace, "namespace_id", namespace, nil
+	return datashareGrantNamespace, "consumer_namespace", namespace, nil
 }
 
 var _ = registerResource(newDatashareGrantResource)
@@ -96,19 +137,20 @@ func (r *datashareGrantResource) Metadata(_ context.Context, req resource.Metada
 // Schema defines share identity and exactly one receiving account or namespace.
 func (r *datashareGrantResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Grants producer-side datashare USAGE to one consumer AWS account or Redshift namespace.",
 		Attributes: map[string]schema.Attribute{
-			"id":           idAttribute(),
-			"database":     schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, MarkdownDescription: "Local producer database owning the datashare."},
-			"datashare":    schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, MarkdownDescription: "Datashare name."},
-			"account_id":   schema.StringAttribute{Optional: true, Validators: []validator.String{stringvalidator.ExactlyOneOf(path.MatchRoot("namespace_id")), stringvalidator.RegexMatches(datashareAccountPattern, "must contain exactly 12 digits")}, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, MarkdownDescription: "12-digit consumer AWS account ID. Specify exactly one of `account_id` and `namespace_id`."},
-			"namespace_id": schema.StringAttribute{Optional: true, Validators: []validator.String{stringvalidator.RegexMatches(datashareNamespacePattern, "must be a namespace UUID")}, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, MarkdownDescription: "Consumer Redshift namespace UUID, not an ARN. Specify exactly one of `account_id` and `namespace_id`."},
+			"id":                 idAttribute(),
+			"database":           schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, MarkdownDescription: "Local producer database owning the datashare."},
+			"datashare":          schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, MarkdownDescription: "Datashare name."},
+			"consumer_account":   schema.StringAttribute{Optional: true, Validators: []validator.String{stringvalidator.ExactlyOneOf(path.MatchRoot("consumer_namespace")), stringvalidator.RegexMatches(datashareAccountPattern, "must contain exactly 12 digits")}, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, MarkdownDescription: "12-digit consumer AWS account ID. Specify exactly one of `consumer_account` and `consumer_namespace`."},
+			"consumer_namespace": schema.StringAttribute{Optional: true, Validators: []validator.String{datashareNamespaceValidator{}}, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(datashareNamespaceChanged, "Changing the namespace replaces the grant.", "Changing the namespace replaces the grant.")}, MarkdownDescription: "Consumer Redshift namespace UUID or ARN, such as `aws_redshift_cluster.example.cluster_namespace_arn`. Specify exactly one of `consumer_account` and `consumer_namespace`."},
 			"via_data_catalog": schema.BoolAttribute{
 				// Computed with a false default, so an omitted value, an explicit false, and an imported plain grant
 				// all record the same state.
 				Optional: true, Computed: true, Default: booldefault.StaticBool(false),
 				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.RequiresReplaceIf(datashareGrantFormChanged, datashareGrantFormChange, datashareGrantFormChange)},
-				MarkdownDescription: "Grants usage `VIA DATA CATALOG`, to a Lake Formation account instead of an account that owns a cluster; requires `account_id`. Defaults to `false`, the plain account form. `SVV_DATASHARE_CONSUMERS` reports both forms alike, so refresh cannot detect a grant re-created in the other form.",
+				MarkdownDescription: "Grants usage `VIA DATA CATALOG`, to a Lake Formation account instead of an account that owns a cluster; requires `consumer_account`. Defaults to `false`, the plain account form. `SVV_DATASHARE_CONSUMERS` reports both forms alike, so refresh cannot detect a grant re-created in the other form.",
 			},
 		},
 	}
@@ -154,10 +196,6 @@ func (data datashareGrantModel) identityFields(field, value string) map[string]s
 func (r *datashareGrantResource) read(ctx context.Context, data datashareGrantModel) (bool, error) {
 	query, err := readDatashareGrantQuery(data)
 	if err != nil {
-		return false, err
-	}
-
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
 		return false, err
 	}
 
@@ -223,7 +261,6 @@ func (r *datashareGrantResource) Read(ctx context.Context, req resource.ReadRequ
 	case !found:
 		resp.State.RemoveResource(ctx)
 	default:
-		data.ID = normalizeLegacyIdentity(data.ID, true)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	}
 }
@@ -294,13 +331,13 @@ func (r *datashareGrantResource) ImportState(ctx context.Context, req resource.I
 		return
 	}
 
-	data := datashareGrantModel{AccountID: types.StringNull(), NamespaceID: types.StringNull(), ViaDataCatalog: types.BoolValue(false)}
-	if value, ok := values["account_id"]; ok {
-		data.AccountID = types.StringValue(value)
+	data := datashareGrantModel{ConsumerAccount: types.StringNull(), ConsumerNamespace: types.StringNull(), ViaDataCatalog: types.BoolValue(false)}
+	if value, ok := values["consumer_account"]; ok {
+		data.ConsumerAccount = types.StringValue(value)
 	}
 
-	if value, ok := values["namespace_id"]; ok {
-		data.NamespaceID = types.StringValue(value)
+	if value, ok := values["consumer_namespace"]; ok {
+		data.ConsumerNamespace = types.StringValue(value)
 	}
 
 	if value, ok := values["via_data_catalog"]; ok {
@@ -312,16 +349,27 @@ func (r *datashareGrantResource) ImportState(ctx context.Context, req resource.I
 		data.ViaDataCatalog = types.BoolValue(true)
 	}
 
-	_, field, _, err := data.consumer()
+	_, field, consumer, err := data.consumer()
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid import identity", err.Error())
 		return
 	}
 
-	importIdentity(ctx, req, resp, "database", "datashare", field)
+	importFields(ctx, req, resp, importContract{
+		required: []string{"database", "datashare", field}, optional: []string{"via_data_catalog"},
+		canonical: func(fields map[string]string) { fields[field] = consumer },
+	})
 
 	if !resp.Diagnostics.HasError() {
 		// The identity omits the flag for the plain form, which the default records as false.
 		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("via_data_catalog"), data.ViaDataCatalog)...)
 	}
+}
+
+// datashareGrantRenamed maps the attributes and ID keys that version 0.8 retired.
+var datashareGrantRenamed = map[string]string{"account_id": "consumer_account", "namespace_id": "consumer_namespace"}
+
+// UpgradeState renames the attributes and ID keys of state written before version 0.8.
+func (r *datashareGrantResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return stateUpgraders(datashareGrantRenamed, nil)
 }

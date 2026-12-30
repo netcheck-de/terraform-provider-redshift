@@ -34,8 +34,7 @@ func TestFoldedNameValidator(t *testing.T) {
 
 // identifierAttributes name objects that Redshift folds to lowercase wherever a resource declares them.
 var identifierAttributes = []string{
-	"database", "database_name", "schema", "schema_name", "name", "datashare", "datashare_name", "table", "relation",
-	"policy", "policy_name", "object_name", "column_name", "constraint_name", "function", "group",
+	"database", "schema", "name", "datashare", "table", "relation", "object", "policy", "function", "group",
 }
 
 // foldedNameExemptions are identifier attributes that compare without case or keep their case in Redshift.

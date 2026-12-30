@@ -104,6 +104,7 @@ func identityProviderGroupFilter(keyword, other string) schema.StringAttribute {
 // Schema defines the provider type, its type-specific binding, role creation, and enabled state.
 func (r *identityProviderResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages a SQL identity provider: an AWS IAM Identity Center (`AWSIDC`) or Microsoft Entra ID (`AZURE`) integration. AWS applications, IAM roles, and directory groups are managed separately.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -137,7 +138,7 @@ func (r *identityProviderResource) Schema(_ context.Context, _ resource.SchemaRe
 			"audience": schema.SetAttribute{
 				Optional: true, ElementType: types.StringType,
 				MarkdownDescription: "Accepted token audiences (`audience` in `PARAMETERS`), for example the Power BI connector. Only for `AZURE`. Updated in place together with `client_secret_wo`.",
-				Validators:          []validator.Set{setvalidator.SizeAtLeast(1)},
+				Validators:          []validator.Set{setvalidator.SizeAtLeast(1), setvalidator.NoNullValues()},
 			},
 			"client_secret_wo": schema.StringAttribute{
 				Optional: true, WriteOnly: true, Sensitive: true,
@@ -232,10 +233,6 @@ func decodeIdentityProviderParameters(text string) (identityProviderCatalogParam
 // read verifies the provider binding and refreshes its observable settings. auto_create_roles, its filters, and the
 // secret version are not in the catalog and keep their state.
 func (r *identityProviderResource) read(ctx context.Context, data *identityProviderModel) (bool, error) {
-	if err := r.bound(data.ID, r.database.ValueString()); err != nil {
-		return false, err
-	}
-
 	rows, err := r.selectRows(ctx, r.database.ValueString(), readIdentityProviderQuery(*data))
 	if err != nil || len(rows) == 0 {
 		return false, err
@@ -435,7 +432,6 @@ func (r *identityProviderResource) Read(ctx context.Context, req resource.ReadRe
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -449,10 +445,6 @@ func (r *identityProviderResource) Update(ctx context.Context, req resource.Upda
 		return
 	}
 
-	if err := r.bound(previous.ID, r.database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update identity provider", err.Error())
-		return
-	}
 	// Even a role/status change after planning must not turn into a redundant assignment: Redshift rejects those.
 	found, err := r.read(ctx, &previous)
 	if err != nil {

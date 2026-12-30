@@ -36,7 +36,7 @@ type externalModelModel struct {
 	// Function names the inference function the model creates.
 	Function types.String `tfsdk:"function"`
 	// IAMRole is DEFAULT or the ARN of the role that invokes Amazon Bedrock.
-	IAMRole types.String `tfsdk:"iam_role"`
+	IAMRole types.String `tfsdk:"iam_role_arn"`
 	// ModelID is the Amazon Bedrock model identifier.
 	ModelID types.String `tfsdk:"model_id"`
 	// Prompt is the static prefix of every UNIFIED request.
@@ -122,6 +122,7 @@ func externalModelFormat(description, defaultValue string, choices ...string) sc
 // Schema defines the model identity, its inference function, and its Amazon Bedrock settings.
 func (r *externalModelResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages an Amazon Bedrock model created with `CREATE EXTERNAL MODEL` and the inference function it creates. Redshift has no `ALTER MODEL`, so every argument replaces the model.",
 		Attributes: map[string]schema.Attribute{
 			"id":       idAttribute(),
@@ -129,7 +130,7 @@ func (r *externalModelResource) Schema(_ context.Context, _ resource.SchemaReque
 			"schema":   externalModelString(true, "Existing schema containing the model and its inference function."),
 			"name":     externalModelString(true, "Model name, unique among the models of the schema."),
 			"function": externalModelString(true, "Name of the inference function the model creates in `schema`. The model owns the function: `DROP MODEL` drops it, `EXECUTE` is granted on the model, and `redshift_function` must not manage it."),
-			"iam_role": schema.StringAttribute{
+			"iam_role_arn": schema.StringAttribute{
 				Required: true, MarkdownDescription: "`DEFAULT`, in any case, for the warehouse's default IAM role, or the ARN of an associated IAM role allowed to invoke the Amazon Bedrock model. Another case of `DEFAULT` is recorded in place.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(externalModelRoleChanged, "Changing it replaces the model.", "Changing it replaces the model.")},
@@ -279,10 +280,6 @@ func defaultExternalModelResponse(data *externalModelModel) {
 
 // read checks the binding and reads the model's catalog settings into data.
 func (r *externalModelResource) read(ctx context.Context, data *externalModelModel) (bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return false, err
-	}
-
 	settings, found, err := readExternalModelCatalog(ctx, &r.resourceClient, data.Database.ValueString(), data.Schema.ValueString(), data.Name.ValueString())
 	if err == nil && found {
 		observeExternalModel(data, settings)
@@ -302,7 +299,7 @@ func (r *externalModelResource) converge(ctx context.Context, data *externalMode
 	}
 
 	for name, values := range map[string][2]types.String{
-		"function": {data.Function, planned.Function}, "iam_role": {data.IAMRole, planned.IAMRole}, "model_id": {data.ModelID, planned.ModelID},
+		"function": {data.Function, planned.Function}, "iam_role_arn": {data.IAMRole, planned.IAMRole}, "model_id": {data.ModelID, planned.ModelID},
 		"prompt": {data.Prompt, planned.Prompt}, "suffix": {data.Suffix, planned.Suffix},
 		"request_type": {data.RequestType, planned.RequestType}, "response_type": {data.ResponseType, planned.ResponseType},
 	} {
@@ -364,11 +361,6 @@ func (r *externalModelResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Read external model", err.Error())
-		return
-	}
-
 	settings, found, err := readExternalModelCatalog(ctx, &r.resourceClient, data.Database.ValueString(), data.Schema.ValueString(), data.Name.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Read external model", err.Error())
@@ -397,7 +389,6 @@ func (r *externalModelResource) Read(ctx context.Context, req resource.ReadReque
 		}
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 

@@ -202,5 +202,4 @@ Import reads `owner` and `auto_refresh` but leaves `query` and the storage optio
 imported in Terraform's private resource state. The first apply afterwards records the configured `query` and `backup`
 without replacing the view and warns with the catalog definition, which it cannot compare with the configuration; use
 `terraform apply -replace` when they differ. Configured `distribution` and `sort_key` blocks are applied in place.
-Later changes to `query` or `backup` replace the view as usual, including setting `backup` when it was not configured
-before.
+Later changes to `query` or `backup` replace the view as usual.

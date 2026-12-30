@@ -10,7 +10,7 @@ Reads explicit local database, schema, table (including views), function, proced
 privileges, or the privileges common to all current tables, functions, or procedures of a schema. See AWS
 [GRANT](https://docs.aws.amazon.com/redshift/latest/dg/r_GRANT.html).
 
-Set `database_type = "shared"` to read a consumer database's `DATABASE`, `SCHEMA`, `TABLE`, or name-wide routine
+Set `database_type = "SHARED"` to read a consumer database's `DATABASE`, `SCHEMA`, `TABLE`, or name-wide routine
 grants through qualified `SHOW GRANTS` from the administration database. Shared `FUNCTION` and `PROCEDURE` select
 the corresponding producer routine kind, omit `arguments`, and use the consumer's `FUNCTION` ACL readback. Shared
 `ALL TABLES`, `ALL FUNCTIONS`, and `ALL PROCEDURES` list distinct members and intersect their individual
@@ -23,12 +23,12 @@ incomplete common privilege set.
 
 ```terraform
 data "redshift_object_grant" "report" {
-  database_name = "analytics"
-  schema_name   = "reporting"
-  object_name   = "daily_summary"
-  object_type   = "TABLE"
-  grantee       = "report_readers"
-  grantee_type  = "GROUP"
+  database     = "analytics"
+  schema       = "reporting"
+  object       = "daily_summary"
+  object_type  = "TABLE"
+  grantee      = "report_readers"
+  grantee_type = "GROUP"
 }
 ```
 
@@ -39,17 +39,17 @@ data "redshift_object_grant" "report" {
 
 ### Required
 
-- `database_name` (String) Database containing the object; local unless `database_type = "shared"`.
+- `database` (String) Database containing the object; local unless `database_type = "SHARED"`.
 - `grantee` (String) Receiving identity name; use `public` with `grantee_type = "PUBLIC"`.
 - `grantee_type` (String) `ROLE`, `USER`, `GROUP`, or `PUBLIC`.
 - `object_type` (String) `DATABASE`, `SCHEMA`, `TABLE` (including views), `FUNCTION`, `PROCEDURE`, `MODEL` (a machine learning model, whose prediction or inference function is granted through it), `TEMPLATE` (a `COPY` template), or a snapshot of a schema's current objects: `ALL TABLES`, `ALL FUNCTIONS`, or `ALL PROCEDURES`.
 
 ### Optional
 
-- `arguments` (String) Comma-separated argument types of a local `FUNCTION` or `PROCEDURE`, such as `INTEGER, VARCHAR`, which select one overload; omit it for a routine without arguments. Shared routine permissions cover every overload of the name, so shared grants must omit this argument. Types are canonicalized and lengths dropped, because Redshift identifies local overloads by type names only.
-- `database_type` (String) Set to `shared` for a consumer database created from a datashare; omit for a local database. Shared grants run from the administration database. Shared routines and snapshots require a SQL superuser to prove complete catalog visibility. Routines have name-wide ACLs, so `FUNCTION` and `PROCEDURE` require arguments to be omitted; producer routine kinds distinguish their identities. Shared procedures use the verified `FUNCTION` ACL syntax, and `ALL PROCEDURES` enumerates current procedure names instead of issuing unsupported native bulk syntax. `ALL FUNCTIONS` covers all shared routine names, including procedures. Object-level access requires `WITH PERMISSIONS`.
-- `object_name` (String) Table, view, function, procedure, model, or template name; required for `TABLE`, `FUNCTION`, `PROCEDURE`, `MODEL`, and `TEMPLATE` only.
-- `schema_name` (String) Schema containing the object, or whose objects an `ALL …` snapshot covers; required for every type except `DATABASE`.
+- `arguments` (List of String) Input argument types of a local `FUNCTION` or `PROCEDURE` in order, such as `["INTEGER", "VARCHAR"]`, which select one overload; omit it for a routine without arguments. Shared routine permissions cover every overload of the name, so shared grants must omit this argument. Types are canonicalized and lengths dropped, because Redshift identifies local overloads by type names only; another spelling of the same types is recorded in place.
+- `database_type` (String) Type of the database, as `redshift_database.database_type` reports it: `SHARED` for a consumer database created from a datashare, or `LOCAL`, the default. Shared grants run from the administration database. Shared routines and snapshots require a SQL superuser to prove complete catalog visibility. Routines have name-wide ACLs, so `FUNCTION` and `PROCEDURE` require arguments to be omitted; producer routine kinds distinguish their identities. Shared procedures use the verified `FUNCTION` ACL syntax, and `ALL PROCEDURES` enumerates current procedure names instead of issuing unsupported native bulk syntax. `ALL FUNCTIONS` covers all shared routine names, including procedures. Object-level access requires `WITH PERMISSIONS`.
+- `object` (String) Table, view, function, procedure, model, or template name; required for `TABLE`, `FUNCTION`, `PROCEDURE`, `MODEL`, and `TEMPLATE` only.
+- `schema` (String) Schema containing the object, or whose objects an `ALL …` snapshot covers; required for every type except `DATABASE`.
 
 ### Read-Only
 
@@ -87,10 +87,9 @@ SELECT DISTINCT ... FROM svv_redshift_functions WHERE database_name = '...' AND 
 
 ## Read Behavior
 
-`id` (String, computed) is the permission tuple's JSON identity, using the paired resource's warehouse, provider
-database, `database_name`, `database_type`, `schema_name`, `object_name`, `object_type`, `arguments`, `grantee`, and
-`grantee_type` keys
-that are set. An existing tuple with no explicit privileges still has an ID.
+`id` (String, computed) is the permission tuple's JSON identity, using the paired resource's `database`,
+`database_type`, `schema`, `object`, `object_type`, `arguments`, `grantee`, and `grantee_type` keys that are set.
+An existing tuple with no explicit privileges still has an ID.
 
 No explicit grants returns an empty set; a missing target or grantee raises an error. Unlike resource reconciliation,
 observational reads can include newly introduced privilege names. `grant_option_privileges` lists the privileges a user

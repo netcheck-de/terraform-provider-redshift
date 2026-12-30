@@ -181,7 +181,7 @@ resource "redshift_copy_job" "copy" {
     %s
   }
   source = %q
-  iam_role = %q
+  iam_role_arn = %q
   %s
   auto = %t
 }
@@ -251,7 +251,7 @@ data "redshift_copy_jobs" "copy" {
 				if listing.Primary.Attributes[prefix+"name"] == name {
 					return resource.ComposeAggregateTestCheckFunc(
 						resource.TestCheckResourceAttr(address, prefix+"database", database),
-						resource.TestCheckResourceAttr(address, prefix+"iam_role", os.Getenv("REDSHIFT_ACC_COPY_ROLE")),
+						resource.TestCheckResourceAttr(address, prefix+"iam_role_arn", os.Getenv("REDSHIFT_ACC_COPY_ROLE")),
 						resource.TestCheckResourceAttr(address, prefix+"auto", strconv.FormatBool(auto)),
 					)(state)
 				}

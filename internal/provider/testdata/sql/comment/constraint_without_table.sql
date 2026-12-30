@@ -1,1 +1,1 @@
--- error: object_name is required for CONSTRAINT
+-- error: object is required for CONSTRAINT

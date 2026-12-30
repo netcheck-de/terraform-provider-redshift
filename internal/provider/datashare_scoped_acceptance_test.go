@@ -67,29 +67,32 @@ resource "redshift_datashare" "local" {
 }`, region, workgroup, database, name, name)
 	grants := `
 resource "redshift_grant" "schema" {
-  database_name = redshift_schema.local.database
-  schema_name = redshift_schema.local.name
-  datashare = redshift_datashare.local.name
+  database = redshift_schema.local.database
+  schema = redshift_schema.local.name
+  grantee = redshift_datashare.local.name
+  grantee_type = "DATASHARE"
   scope = "SCHEMA"
   privileges = ["USAGE"]
 }
 resource "redshift_grant" "tables" {
-  database_name = redshift_schema.local.database
-  schema_name = redshift_schema.local.name
-  datashare = redshift_datashare.local.name
+  database = redshift_schema.local.database
+  schema = redshift_schema.local.name
+  grantee = redshift_datashare.local.name
+  grantee_type = "DATASHARE"
   scope = "TABLES"
   privileges = ["SELECT"]
   depends_on = [redshift_grant.schema]
 }
 data "redshift_grant" "tables" {
-  database_name = redshift_grant.tables.database_name
-  schema_name = redshift_grant.tables.schema_name
-  datashare = redshift_grant.tables.datashare
+  database = redshift_grant.tables.database
+  schema = redshift_grant.tables.schema
+  grantee = redshift_grant.tables.datashare
+  grantee_type = "DATASHARE"
   scope = "TABLES"
 }
 data "redshift_grants" "share" {
-  database_name = redshift_grant.tables.database_name
-  schema_name = redshift_grant.tables.schema_name
+  database = redshift_grant.tables.database
+  schema = redshift_grant.tables.schema
   depends_on = [redshift_grant.tables]
 }`
 	execute := func(sql string) {

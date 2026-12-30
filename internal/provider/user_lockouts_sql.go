@@ -71,8 +71,8 @@ func userLockoutsItems(userName string, rows []sqlclient.Row) ([]map[string]attr
 		}
 
 		items = append(items, map[string]attr.Value{
-			"user_name": types.StringValue(row["user_name"]), "is_locked": locked,
-			"lock_reason": grantsNullable(row["lock_reason"]), "locked_at": grantsNullable(row["locked_at"]),
+			"user": types.StringValue(row["user_name"]), "locked": locked,
+			"lock_reason": grantsNullable(strings.ToUpper(row["lock_reason"])), "locked_at": grantsNullable(row["locked_at"]),
 			"last_failed_at": grantsNullable(row["last_failed_at"]), "failed_login_attempts": attempts, "locked_by": lockedBy,
 		})
 	}

@@ -7,7 +7,7 @@ description: Manages SQL datashare usage granted to a consumer account or namesp
 # redshift_datashare_grant (Resource)
 
 Grants SQL `USAGE` on a producer datashare to **one consumer AWS account or Redshift namespace UUID**. Specify exactly
-one of `account_id` and `namespace_id`. Cross-account sharing also requires AWS
+one of `consumer_account` and `consumer_namespace`. Cross-account sharing also requires AWS
 authorization in the producer account and association in the consumer account.
 
 For concepts and limitations, see AWS
@@ -20,14 +20,14 @@ For SQL syntax, see AWS
 
 ```terraform
 resource "redshift_datashare_grant" "consumer" {
-  database   = redshift_datashare.producer.database
-  datashare  = redshift_datashare.producer.name
-  account_id = var.consumer_account_id
+  database         = redshift_datashare.producer.database
+  datashare        = redshift_datashare.producer.name
+  consumer_account = var.consumer_account_id
 }
 
 resource "aws_redshift_data_share_authorization" "consumer" {
   provider            = aws.producer
-  data_share_arn      = local.datashare_arn
+  data_share_arn      = redshift_datashare.producer.arn
   consumer_identifier = var.consumer_account_id
 
   depends_on = [redshift_datashare_grant.consumer]
@@ -42,34 +42,36 @@ resource "aws_redshift_data_share_consumer_association" "consumer" {
 
 Exactly one consumer selector is required; `via_data_catalog` defaults to `false`.
 
-For a namespace in the same AWS account, grant usage directly to its UUID:
+For a namespace in the same AWS account, grant usage directly to it. `consumer_namespace` takes the namespace UUID or
+its ARN, which the AWS provider reports for clusters:
 
 ```terraform
 resource "redshift_datashare_grant" "namespace" {
-  database     = redshift_datashare.producer.database
-  datashare    = redshift_datashare.producer.name
-  namespace_id = var.consumer_namespace_id
+  database           = redshift_datashare.producer.database
+  datashare          = redshift_datashare.producer.name
+  consumer_namespace = aws_redshift_cluster.consumer.cluster_namespace_arn
 }
 ```
 
 The namespace UUID may be unknown during planning, for example when a consumer warehouse is being created in the same
-apply. It must resolve before SQL execution. Use the UUID, not the namespace ARN.
+apply. It must resolve before SQL execution.
 
 To share with a Lake Formation account, set `via_data_catalog`; the grant then uses `TO ACCOUNT ... VIA DATA CATALOG`.
-The AWS authorization uses the `DataCatalog/<account-id>` consumer identifier, as described in
-[Working with Lake Formation-managed datashares as a producer](https://docs.aws.amazon.com/redshift/latest/dg/lake-formation-getting-started-producer.html):
+The AWS authorization uses the `DataCatalog/<account-id>` consumer identifier, as described in [Working with Lake
+Formation-managed datashares as a
+producer](https://docs.aws.amazon.com/redshift/latest/dg/lake-formation-getting-started-producer.html):
 
 ```terraform
 resource "redshift_datashare_grant" "lake_formation" {
   database         = redshift_datashare.producer.database
   datashare        = redshift_datashare.producer.name
-  account_id       = var.lake_formation_account_id
+  consumer_account = var.lake_formation_account_id
   via_data_catalog = true
 }
 
 resource "aws_redshift_data_share_authorization" "lake_formation" {
   provider            = aws.producer
-  data_share_arn      = local.datashare_arn
+  data_share_arn      = redshift_datashare.producer.arn
   consumer_identifier = "DataCatalog/${var.lake_formation_account_id}"
 
   depends_on = [redshift_datashare_grant.lake_formation]
@@ -87,9 +89,9 @@ resource "aws_redshift_data_share_authorization" "lake_formation" {
 
 ### Optional
 
-- `account_id` (String) 12-digit consumer AWS account ID. Specify exactly one of `account_id` and `namespace_id`.
-- `namespace_id` (String) Consumer Redshift namespace UUID, not an ARN. Specify exactly one of `account_id` and `namespace_id`.
-- `via_data_catalog` (Boolean) Grants usage `VIA DATA CATALOG`, to a Lake Formation account instead of an account that owns a cluster; requires `account_id`. Defaults to `false`, the plain account form. `SVV_DATASHARE_CONSUMERS` reports both forms alike, so refresh cannot detect a grant re-created in the other form.
+- `consumer_account` (String) 12-digit consumer AWS account ID. Specify exactly one of `consumer_account` and `consumer_namespace`.
+- `consumer_namespace` (String) Consumer Redshift namespace UUID or ARN, such as `aws_redshift_cluster.example.cluster_namespace_arn`. Specify exactly one of `consumer_account` and `consumer_namespace`.
+- `via_data_catalog` (Boolean) Grants usage `VIA DATA CATALOG`, to a Lake Formation account instead of an account that owns a cluster; requires `consumer_account`. Defaults to `false`, the plain account form. `SVV_DATASHARE_CONSUMERS` reports both forms alike, so refresh cannot detect a grant re-created in the other form.
 
 ### Read-Only
 
@@ -129,14 +131,14 @@ change to the share, the consumer, or the effective `via_data_catalog` form repl
 usage with `REVOKE USAGE ON DATASHARE`, the new one receives it with `GRANT USAGE ON DATASHARE`, and each statement is
 followed by a catalog read that verifies it.
 
-| Change                                                                | Result                                                                                                                          |
-|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
-| `database` or `datashare`                                             | replaces the grant: they name another share                                                                                     |
-| `account_id` or `namespace_id` set, changed, or swapped for the other | replaces the grant: the consumer is part of the grant, also when the new value is known only during apply                       |
-| `via_data_catalog` switched between `false` and `true`                | replaces the grant: the two forms are separate grants that the catalog reports alike, so an update could not confirm the switch |
-| `via_data_catalog` known only during apply                            | replaces the grant, because the form it resolves to cannot be compared during planning                                          |
-| `via_data_catalog` omitted instead of `false`, or the other way round | no change: both record `false`                                                                                                  |
-| `via_data_catalog` recorded as `null` by an earlier provider version  | no SQL; an in-place update checks that the grant still exists and records `false`                                               |
+| Change                                                                            | Result                                                                                                                                                          |
+|-----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `database` or `datashare`                                                         | replaces the grant: they name another share                                                                                                                     |
+| `consumer_account` or `consumer_namespace` set, changed, or swapped for the other | replaces the grant, except between the UUID and the ARN of one namespace: the consumer is part of the grant, also when the new value is known only during apply |
+| `via_data_catalog` switched between `false` and `true`                            | replaces the grant: the two forms are separate grants that the catalog reports alike, so an update could not confirm the switch                                 |
+| `via_data_catalog` known only during apply                                        | replaces the grant, because the form it resolves to cannot be compared during planning                                                                          |
+| `via_data_catalog` omitted instead of `false`, or the other way round             | no change: both record `false`                                                                                                                                  |
+| `via_data_catalog` recorded as `null` by an earlier provider version              | no SQL; an in-place update checks that the grant still exists and records `false`                                                                               |
 
 **Drift.** Refresh confirms only that the consumer holds usage on the share. A grant revoked outside Terraform removes
 the resource from state, and the next plan creates it again; so does a dropped producer database. Because both account
@@ -151,9 +153,9 @@ Use an `import` block with a JSON identity:
 import {
   to = redshift_datashare_grant.consumer
   id = jsonencode({
-    database   = "warehouse"
-    datashare  = "analytics"
-    account_id = "123456789012"
+    database         = "warehouse"
+    datashare        = "analytics"
+    consumer_account = "123456789012"
   })
 }
 ```
@@ -163,19 +165,18 @@ Alternatively, use `terraform import`:
 ```shell
 # Account grant
 terraform import redshift_datashare_grant.consumer \
-  '{"database":"warehouse","datashare":"analytics","account_id":"123456789012"}'
+  '{"database":"warehouse","datashare":"analytics","consumer_account":"123456789012"}'
 
-# Namespace grant: uses namespace_id instead of account_id
+# Namespace grant: uses consumer_namespace instead of consumer_account
 terraform import redshift_datashare_grant.namespace \
-  '{"database":"warehouse","datashare":"analytics","namespace_id":"12345678-1234-1234-1234-123456789abc"}'
+  '{"database":"warehouse","datashare":"analytics","consumer_namespace":"12345678-1234-1234-1234-123456789abc"}'
 
 # Lake Formation account grant: adds via_data_catalog
 terraform import redshift_datashare_grant.lake_formation \
-  '{"database":"warehouse","datashare":"analytics","account_id":"123456789012","via_data_catalog":"true"}'
+  '{"database":"warehouse","datashare":"analytics","consumer_account":"123456789012","via_data_catalog":"true"}'
 ```
 
-Namespace grants use `namespace_id` instead of `account_id` in the JSON identity.
+Namespace grants use `consumer_namespace`, with the UUID, instead of `consumer_account` in the JSON identity.
 
-Existing account JSON identities and state retain the `account_id` key. A Lake Formation grant adds
-`"via_data_catalog":"true"`; plain grants omit the key. Imports require exactly one valid consumer selector and the
-producer database.
+A Lake Formation grant adds `"via_data_catalog":"true"`; plain grants omit the key. Imports require exactly one valid
+consumer selector and the producer database.

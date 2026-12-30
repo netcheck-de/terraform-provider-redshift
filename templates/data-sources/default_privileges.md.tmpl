@@ -32,9 +32,9 @@ SELECT ... FROM svv_default_privileges UNION ALL SELECT ... FROM pg_user WHERE N
 
 ## Read Behavior
 
-The catalogs report the current database only, so the listing runs in `database_name`. Catalog object types are listed
+The catalogs report the current database only, so the listing runs in `database`. Catalog object types are listed
 as the resource names them: `RELATION` as `TABLES`, `FUNCTION` as `FUNCTIONS`, and `PROCEDURE` as `PROCEDURES`.
-Database-wide defaults have a `null` `schema_name`; a `schema_name` filter leaves them out. `object_type` and
+Database-wide defaults have a `null` `schema`; a `schema` filter leaves them out. `object_type` and
 `grantee_type` narrow the elements to one object type and one grantee type, so a user and a role of the same name can be
 told apart.
 
@@ -44,6 +44,6 @@ listing adds a database-wide `PUBLIC` `FUNCTIONS` element with `EXECUTE` for eve
 [`redshift_default_privilege`](default_privilege.md) lookup reads it.
 
 Superusers and users with the `ACCESS SYSTEM TABLE` permission see every rule; other users see only the defaults granted
-to them. `id` is the listing's provider-relative JSON identity: the target `database_name` and the configured filters.
+to them. `id` is the listing's provider-relative JSON identity: the target `database` and the configured filters.
 
 A database that does not exist or is not local, such as a datashare consumer database, lists nothing.

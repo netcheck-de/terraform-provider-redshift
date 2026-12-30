@@ -1,17 +1,17 @@
 # Every grant on one table, including group and PUBLIC grantees.
 data "redshift_object_grants" "events" {
-  database_name = "analytics"
-  object_type   = "TABLE"
-  schema_name   = "reporting"
-  object_name   = "events"
+  database    = "analytics"
+  object_type = "TABLE"
+  schema      = "reporting"
+  object      = "events"
 }
 
 # Every object grant one role holds in one database, narrowed to one schema.
 data "redshift_object_grants" "analysts" {
-  database_name = "analytics"
-  grantee       = "analysts"
-  grantee_type  = "ROLE"
-  schema_name   = "reporting"
+  database     = "analytics"
+  grantee      = "analysts"
+  grantee_type = "ROLE"
+  schema       = "reporting"
 }
 
 output "events_grants" {

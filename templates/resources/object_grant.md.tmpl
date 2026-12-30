@@ -45,48 +45,48 @@ REVOKE GRANT OPTION FOR privilege ON ... FROM ...;
 
 ## Object Types and Privileges
 
-| `object_type`    | Requires                                           | Privileges                                                                        |
-|------------------|----------------------------------------------------|-----------------------------------------------------------------------------------|
-| `DATABASE`       | —                                                  | `CREATE`, `USAGE`, `TEMPORARY`, `ALTER`                                           |
-| `SCHEMA`         | `schema_name`                                      | `CREATE`, `USAGE`, `ALTER`, `DROP`                                                |
-| `TABLE`          | `schema_name`, `object_name`                       | `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `REFERENCES`, `ALTER`, `TRUNCATE` |
-| `FUNCTION`       | `schema_name`, `object_name`, optional `arguments` | `EXECUTE`                                                                         |
-| `PROCEDURE`      | `schema_name`, `object_name`, optional `arguments` | `EXECUTE`                                                                         |
-| `MODEL`          | `schema_name`, `object_name`                       | `EXECUTE`                                                                         |
-| `TEMPLATE`       | `schema_name`, `object_name`                       | `USAGE`, `ALTER`, `DROP`                                                          |
-| `ALL TABLES`     | `schema_name`                                      | `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `REFERENCES`                      |
-| `ALL FUNCTIONS`  | `schema_name`                                      | `EXECUTE`                                                                         |
-| `ALL PROCEDURES` | `schema_name`                                      | `EXECUTE`                                                                         |
+| `object_type`    | Requires                                 | Privileges                                                                        |
+|------------------|------------------------------------------|-----------------------------------------------------------------------------------|
+| `DATABASE`       | —                                        | `CREATE`, `USAGE`, `TEMPORARY`, `ALTER`                                           |
+| `SCHEMA`         | `schema`                                 | `CREATE`, `USAGE`, `ALTER`, `DROP`                                                |
+| `TABLE`          | `schema`, `object`                       | `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `REFERENCES`, `ALTER`, `TRUNCATE` |
+| `FUNCTION`       | `schema`, `object`, optional `arguments` | `EXECUTE`                                                                         |
+| `PROCEDURE`      | `schema`, `object`, optional `arguments` | `EXECUTE`                                                                         |
+| `MODEL`          | `schema`, `object`                       | `EXECUTE`                                                                         |
+| `TEMPLATE`       | `schema`, `object`                       | `USAGE`, `ALTER`, `DROP`                                                          |
+| `ALL TABLES`     | `schema`                                 | `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `REFERENCES`                      |
+| `ALL FUNCTIONS`  | `schema`                                 | `EXECUTE`                                                                         |
+| `ALL PROCEDURES` | `schema`                                 | `EXECUTE`                                                                         |
 
 ## Functions and Procedures
 
-Redshift overloads routine names, so `arguments` lists the argument types that select one overload, such as
-`integer, varchar(10)`. Types are validated and canonicalized (`INT4` becomes `INTEGER`), and lengths are dropped,
-because Redshift identifies overloads by type names alone; omit `arguments` for a routine without arguments. The
-configured spelling is kept in state and in the import identity. Redshift grants `EXECUTE` on a new function to
-`PUBLIC` implicitly; the function catalog reports that grant only once the function's privileges have been changed, so
-use [default privileges](https://registry.terraform.io/providers/netcheck-de/redshift/latest/docs/resources/default_privilege)
-to stop granting it to future functions.
+Redshift overloads routine names, so `arguments` lists the argument types that select one overload, such as `["INTEGER",
+"VARCHAR(10)"]`, and accepts the `arguments` of a `redshift_function`, `redshift_external_function`, or
+`redshift_procedure` directly. Types are validated and canonicalized (`INT4` becomes `INTEGER`), and lengths are
+dropped, because Redshift identifies overloads by type names alone; omit `arguments` for a routine without arguments.
+The configured spelling is kept in state. Redshift grants `EXECUTE` on a new function to `PUBLIC` implicitly; the
+function catalog reports that grant only once the function's privileges have been changed, so use [default
+privileges](https://registry.terraform.io/providers/netcheck-de/redshift/latest/docs/resources/default_privilege) to
+stop granting it to future functions.
 
 {{ tffile "examples/resources/redshift_object_grant/routine.tf" }}
 
 ## Shared Consumer Databases
 
-Set `database_type = "shared"` for objects of a consumer database created from a datashare. This selector is part of
-the JSON identity; omitting it preserves the existing local contract and IDs. Shared grants run from the provider's
-administration database, never by connecting to the shared database or consulting database-local privilege views.
-Shared routine grants and all shared snapshots require a SQL superuser for every read and mutation: their member
-enumeration and function/procedure collision checks must not use permission-filtered catalog data. If this cannot
-be proved, refresh reports an error and preserves state instead of inferring that an object is gone.
-`DATABASE` and `SCHEMA` support `USAGE` without grant options; `TABLE` supports the table privileges listed above.
-`FUNCTION` and `PROCEDURE` support `EXECUTE`, including grant options for users. Shared routine permissions cover
-every overload
-of a name: a grant using an `INTEGER` signature is also visible for a `VARCHAR` overload, and revoking either removes
-the name-wide grant. Omit `arguments`; configuring it is rejected so separate overload identities cannot accidentally
-manage the same permission. `SVV_REDSHIFT_FUNCTIONS.function_type` distinguishes the producer's function and procedure
-names, so `FUNCTION` cannot select a procedure and `PROCEDURE` cannot select a function. Before mutating a single
-routine or an `ALL PROCEDURES` snapshot, the provider rejects a name that exists as both kinds: the consumer has one
-name-wide ACL, so separate tuples could not own it independently. Use distinct producer names or one `ALL FUNCTIONS`
+Set `database_type = "SHARED"` for objects of a consumer database created from a datashare. `LOCAL` is the default, so
+`redshift_database.database_type` can be passed for either kind. Only `SHARED` is part of the JSON identity. Shared
+grants run from the provider's administration database, never by connecting to the shared database or consulting
+database-local privilege views. Shared routine grants and all shared snapshots require a SQL superuser for every read
+and mutation: their member enumeration and function/procedure collision checks must not use permission-filtered catalog
+data. If this cannot be proved, refresh reports an error and preserves state instead of inferring that an object is
+gone. `DATABASE` and `SCHEMA` support `USAGE` without grant options; `TABLE` supports the table privileges listed above.
+`FUNCTION` and `PROCEDURE` support `EXECUTE`, including grant options for users. Shared routine permissions cover every
+overload of a name: a grant using an `INTEGER` signature is also visible for a `VARCHAR` overload, and revoking either
+removes the name-wide grant. Omit `arguments`; configuring it is rejected so separate overload identities cannot
+accidentally manage the same permission. `SVV_REDSHIFT_FUNCTIONS.function_type` distinguishes the producer's function
+and procedure names, so `FUNCTION` cannot select a procedure and `PROCEDURE` cannot select a function. Before mutating a
+single routine or an `ALL PROCEDURES` snapshot, the provider rejects a name that exists as both kinds: the consumer has
+one name-wide ACL, so separate tuples could not own it independently. Use distinct producer names or one `ALL FUNCTIONS`
 tuple for the shared namespace instead.
 
 Redshift rejects native consumer `PROCEDURE`/`ALL PROCEDURES` grants and `SHOW GRANTS ON PROCEDURE`. The provider
@@ -170,9 +170,9 @@ the catalog to verify the exact sets; every change to the tuple itself replaces 
 
 | Change                                                                    | Result                                                                                                                                                                                                                                                     |
 |---------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `database_name`, `schema_name`, `object_name`, or `object_type`           | replaces the grant: they name another object, so the old object's privileges are revoked and the new one's granted                                                                                                                                         |
-| `database_type` set or removed                                            | replaces the grant: shared and local catalog and connection contracts have distinct identities                                                                                                                                                             |
-| `arguments`                                                               | replaces the grant: it selects another overload; a new spelling of the same types, such as `INT4` for `INTEGER`, replaces it too, because the configured spelling is part of the identity                                                                  |
+| `database`, `schema`, `object`, or `object_type`                          | replaces the grant: they name another object, so the old object's privileges are revoked and the new one's granted                                                                                                                                         |
+| `database_type` changed between `LOCAL`, or omitted, and `SHARED`         | replaces the grant: shared and local catalog and connection contracts have distinct identities                                                                                                                                                             |
+| `arguments`                                                               | replaces the grant when it selects another overload; a new spelling of the same types, such as `INT4` for `INTEGER`, runs no SQL                                                                                                                           |
 | `grantee` or `grantee_type`                                               | replaces the grant: the grantee is part of the tuple                                                                                                                                                                                                       |
 | privilege added to `privileges`                                           | `GRANT ... ON DATABASE`, `ON SCHEMA`, `ON TABLE`, `ON FUNCTION`, `ON PROCEDURE`, `ON MODEL`, or `ON TEMPLATE`; for a snapshot `GRANT ... ON ALL TABLES IN SCHEMA` (or `ALL FUNCTIONS`, `ALL PROCEDURES`), which covers the objects that exist when it runs |
 | privilege removed from `privileges`                                       | the matching `REVOKE ... FROM`, which also removes its grant option; for a snapshot `REVOKE ... ON ALL ... IN SCHEMA`, which revokes it from every current object, including grants made by single-object tuples                                           |
@@ -201,7 +201,7 @@ holds no objects of its type; the next plan creates it again.
 
 ```terraform
 resource "redshift_object_grant" "readers" {
-  database_name = "analytics"
+  database = "analytics"
   object_type   = "DATABASE"
   grantee_type  = "GROUP"
   grantee       = "readers"
@@ -219,9 +219,9 @@ its option (`UPDATE`). The update runs the statements in that order, between its
 
 ```terraform
 resource "redshift_object_grant" "orders" {
-  database_name = "analytics"
-  schema_name   = "serving"
-  object_name   = "orders"
+  database = "analytics"
+  schema   = "serving"
+  object   = "orders"
   object_type   = "TABLE"
   grantee_type  = "USER"
   grantee       = "analyst"
@@ -243,6 +243,6 @@ Alternatively, use `terraform import`:
 
 {{ codefile "shell" "examples/resources/redshift_object_grant/import.sh" }}
 
-For shared consumer objects, include `"database_type":"shared"` in the JSON identity; local identities omit it.
+For shared consumer objects, include `"database_type":"SHARED"` in the JSON identity; local identities omit it.
 
-Routine identities add `arguments` as configured.
+Routine identities add `arguments` as one comma-separated string, such as `INTEGER, CHARACTER VARYING`.

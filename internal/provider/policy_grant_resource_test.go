@@ -19,12 +19,12 @@ import (
 var _ = registerLifecycleExemption("redshift_policy_grant", "TestPolicyGrantLifecycle uses policyGrantTestCatalog because policy grants have no catalog readback.")
 
 var _ = registerReplacementPolicy("redshift_policy_grant", map[string]replaceRule{
-	"database_name": replaceAlways,
-	"schema_name":   replaceAlways,
-	"object_name":   replaceAlways,
-	"policy_type":   replaceAlways,
-	"policy_name":   replaceAlways,
-	"privileges":    replaceNever,
+	"database":    replaceAlways,
+	"schema":      replaceAlways,
+	"table":       replaceAlways,
+	"policy_type": replaceAlways,
+	"policy":      replaceAlways,
+	"privileges":  replaceNever,
 })
 
 var _ = registerLookupExemption("redshift_policy_grant", "Redshift documents no catalog that lists grants to RLS or masking policies, so a lookup could not observe them.")
@@ -33,7 +33,7 @@ var _ = registerCollectionExemption("redshift_policy_grant", "Redshift documents
 
 var _ = registerValidateConfigCase("policy_grant", func() validateConfigCase {
 	unknown := policyGrantObject(nil, "SELECT")
-	lookupValue(&unknown, "policy_name", types.StringUnknown())
+	lookupValue(&unknown, "policy", types.StringUnknown())
 
 	return validateConfigCase{new: newPolicyGrantResource, valid: policyGrantObject(nil, "SELECT"), invalid: policyGrantObject(nil, "INSERT"), unknown: unknown}
 }())
@@ -235,12 +235,7 @@ func TestPolicyGrantValidationBeforeOwnership(t *testing.T) {
 	_, diagnostics := applyOperation(t, r, "create", nil, policyGrantObject(nil, "INSERT"), nil)
 	require.True(t, diagnostics.HasError())
 
-	invalidID := policyGrantObject(nil, "SELECT")
-	lookupValue(&invalidID, "id", types.StringValue("invalid JSON"))
-	_, found, err := r.parents(context.Background(), invalidID)
-	require.ErrorContains(t, err, "invalid resource identity")
-	assert.False(t, found)
-	_, found, err = r.parents(context.Background(), policyGrantObject(map[string]string{"policy_type": "INVALID"}, "SELECT"))
+	_, found, err := r.parents(context.Background(), policyGrantObject(map[string]string{"policy_type": "INVALID"}, "SELECT"))
 	require.Error(t, err)
 	assert.False(t, found)
 

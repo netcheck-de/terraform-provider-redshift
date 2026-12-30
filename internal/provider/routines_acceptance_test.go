@@ -123,20 +123,20 @@ provider "redshiftroutines" {
 data "redshift_routine_parameters" "default" {
   provider = redshiftroutines
   schema = "serving"
-  routine_name = "sp_acc_scale"
+  routine = "sp_acc_scale"
   routine_type = "PROCEDURE"
   depends_on = [redshift_procedure.scale]
 }
 data "redshift_routine_parameters" "explicit" {
   database = redshift_procedure.scale.database
   schema = "serving"
-  routine_name = "sp_acc_scale"
+  routine = "sp_acc_scale"
   routine_type = "PROCEDURE"
 }
 data "redshift_routine_parameters" "functions" {
   database = redshift_schema.local.database
   schema = "serving"
-  routine_name = "f_acc_label"
+  routine = "f_acc_label"
   routine_type = "FUNCTION"
   depends_on = [redshift_function.label, redshift_function.label_overload]
 }
@@ -207,16 +207,16 @@ data "redshift_routine_parameters" "functions" {
 				resource.TestCheckResourceAttr("data.redshift_procedures.scale", "procedures.0.security", "INVOKER"),
 				resource.TestCheckResourceAttr("data.redshift_routine_parameters.default", "routine_parameters.#", "3"),
 				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_routine_parameters.default", "routine_parameters.*", map[string]string{
-					"parameter_name": "amount", "mode": "INOUT", "data_type": "BIGINT", "database": name,
+					"name": "amount", "mode": "INOUT", "type": "BIGINT", "database": name,
 				}),
 				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_routine_parameters.explicit", "routine_parameters.*", map[string]string{
-					"parameter_name": "label", "mode": "OUT", "data_type": "CHARACTER VARYING", "database": name,
+					"name": "label", "mode": "OUT", "type": "CHARACTER VARYING", "database": name,
 				}),
-				resource.TestCheckResourceAttr("data.redshift_routine_parameters.default", "id", fmt.Sprintf(`{"database":%q,"routine_name":"sp_acc_scale","routine_type":"PROCEDURE","schema":"serving"}`, name)),
+				resource.TestCheckResourceAttr("data.redshift_routine_parameters.default", "id", fmt.Sprintf(`{"database":%q,"routine":"sp_acc_scale","routine_type":"PROCEDURE","schema":"serving"}`, name)),
 				resource.TestCheckResourceAttrPair("data.redshift_routine_parameters.explicit", "id", "data.redshift_routine_parameters.default", "id"),
 				resource.TestCheckResourceAttr("data.redshift_routine_parameters.functions", "routine_parameters.#", "5"),
 				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_routine_parameters.functions", "routine_parameters.*", map[string]string{
-					"mode": "RETURN", "data_type": "CHARACTER VARYING", "ordinal_position": "0",
+					"mode": "RETURN", "type": "CHARACTER VARYING", "ordinal_position": "0",
 				}),
 			)},
 			// Imports report canonical catalog spellings and the catalog body, and cannot observe nonatomic or SET.

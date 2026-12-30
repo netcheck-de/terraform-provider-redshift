@@ -18,10 +18,12 @@ connections require endpoint connectivity. See the
 
 ## Upgrade guides
 
-Each release with breaking changes has a guide that lists them and the configuration updates they need.
+Each release with breaking changes has a guide that lists them and the configuration updates they need. Before version
+1.0, minor releases may contain breaking changes; patch releases stay compatible.
 
 | Version | Guide                                                     |
 |---------|-----------------------------------------------------------|
+| 0.8     | [Upgrading to version 0.8](guides/version_0_8_upgrade.md) |
 | 0.5     | [Upgrading to version 0.5](guides/version_0_5_upgrade.md) |
 
 ## Example Usage
@@ -31,7 +33,7 @@ terraform {
   required_providers {
     redshift = {
       source  = "netcheck-de/redshift"
-      version = "~> 0.6"
+      version = "~> 0.8"
     }
   }
 }
@@ -152,7 +154,7 @@ Optional:
 
 - `ca_cert_file` (String) PEM CA bundle added to system trust for `verify-full` and `verify-ca`.
 - `connect_timeout` (String) Maximum time to open one connection, covering TCP connect, TLS handshake, and authentication, as a duration such as `10s`; defaults to `30s`. IAM credential lookups are bounded by `query_timeout` instead. `PGCONNECT_TIMEOUT` and other `PG*` environment variables do not override it.
-- `host` (String) Endpoint hostname; required for password authentication, optional override for IAM.
+- `host` (String) Endpoint hostname without a port, such as `aws_redshift_cluster.example.dns_name`; required for password authentication, optional override for IAM.
 - `iam` (Block, Optional) Obtain temporary SQL credentials for one Serverless workgroup or provisioned cluster. (see [below for nested schema](#nestedblock--direct_connection--iam))
 - `password` (String, Sensitive) SQL password; supports ephemeral input and is never part of resource state.
 - `port` (Number) Port from `1` to `65535`; defaults to `5439` or the IAM-discovered endpoint port.
@@ -192,7 +194,7 @@ external SQL clients are not coordinated by this gate.
 
 The provider follows the Amazon Redshift
 [cluster version release notes](https://docs.aws.amazon.com/redshift/latest/mgmt/cluster-versions.html). It is reviewed
-against them through **patch 208** (build `1.0.613398`, released 2026-12-14), checked on 2026-12-18. Behavior was
+against them through **patch 208** (build `1.0.613398`, released 2026-12-14), checked on 2026-12-30. Behavior was
 last verified on a live warehouse running build `1.0.613398` (patch 208). Features introduced by later patches may
 work through other resources, such as `redshift_comment`, but are supported only once a resource covers them.
 
@@ -243,6 +245,9 @@ variables to the apply phase of a run that left them unset during plan, and reje
 ([hashicorp/terraform#38974](https://github.com/hashicorp/terraform/issues/38974), fixed in 1.16.0), so the examples'
 mocked tests cannot run on them. Terraform 1.0 to 1.10 can load the provider but reject configurations that set a
 write-only argument.
+
+Arguments that take one of a fixed set of SQL keywords, such as `grantee_type` or `volatility`, accept any case. State
+keeps the configured spelling, and changing only the case runs no SQL. Privilege names must be uppercase.
 
 Write-only arguments, such as `password_wo` on [`redshift_user`](resources/user.md), are never stored in plan or
 state.
@@ -438,7 +443,7 @@ declare it with `redshift_function` or grant it as a `FUNCTION`; grant `EXECUTE`
 | The share and its public accessibility                                         | `redshift_datashare`                                    |
 | Schema and table members                                                       | `redshift_datashare_schema`, `redshift_datashare_table` |
 | Exclusive ownership of all current tables/views or SQL functions in one schema | `redshift_datashare_membership`                         |
-| Schema `USAGE` and schema-scoped `TABLES` `SELECT` granted to the share        | `redshift_grant` (`datashare`)                          |
+| Schema `USAGE` and schema-scoped `TABLES` `SELECT` granted to the share        | `redshift_grant` (`grantee_type = "DATASHARE"`)         |
 | Consumer `USAGE` for an AWS account or namespace                               | `redshift_datashare_grant`                              |
 | `ALTER` and `SHARE` for a user, role, group, or `PUBLIC`                       | `redshift_datashare_privilege`                          |
 

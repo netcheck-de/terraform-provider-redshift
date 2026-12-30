@@ -1,8 +1,3 @@
-locals {
-  # The SQL datashare resource exposes no ARN; derive its AWS identity from the cluster namespace ARN.
-  datashare_arn = "${replace(aws_redshift_cluster.producer.cluster_namespace_arn, ":namespace:", ":datashare:")}/${redshift_datashare_grant.consumer.datashare}"
-}
-
 resource "redshift_datashare" "producer" {
   provider = redshift.producer
   database = redshift_database.producer.name
@@ -18,7 +13,7 @@ data "redshift_datashare" "producer" {
 
   lifecycle {
     postcondition {
-      condition     = self.publicly_accessible == redshift_datashare.producer.publicly_accessible && self.share_id > 0
+      condition     = self.publicly_accessible == redshift_datashare.producer.publicly_accessible && self.datashare_id > 0
       error_message = "The producer share must exist with its requested public-access policy and a catalog share ID."
     }
   }
@@ -54,7 +49,7 @@ resource "redshift_datashare_table" "source" {
   database  = redshift_datashare_schema.source.database
   datashare = redshift_datashare_schema.source.datashare
   schema    = redshift_datashare_schema.source.schema
-  table     = local.fixture_table_name
+  relation  = local.fixture_table_name
 
   depends_on = [aws_redshiftdata_statement.source_seed]
 }
@@ -64,7 +59,7 @@ data "redshift_datashare_table" "source" {
   database  = redshift_datashare_table.source.database
   datashare = redshift_datashare_table.source.datashare
   schema    = redshift_datashare_table.source.schema
-  table     = redshift_datashare_table.source.table
+  relation  = redshift_datashare_table.source.relation
 
   lifecycle {
     postcondition {
@@ -140,25 +135,25 @@ resource "redshift_datashare_schema" "bulk" {
 }
 
 resource "redshift_datashare_membership" "bulk" {
-  for_each  = toset(["TABLES", "FUNCTIONS"])
-  provider  = redshift.producer
-  database  = redshift_datashare_schema.bulk.database
-  datashare = redshift_datashare_schema.bulk.datashare
-  schema    = redshift_datashare_schema.bulk.schema
-  kind      = each.key
-  all       = true
+  for_each    = toset(["TABLES", "FUNCTIONS"])
+  provider    = redshift.producer
+  database    = redshift_datashare_schema.bulk.database
+  datashare   = redshift_datashare_schema.bulk.datashare
+  schema      = redshift_datashare_schema.bulk.schema
+  object_type = each.key
+  all         = true
 
   # Both overloaded SQL UDFs and the table exist before exclusive coverage is established.
   depends_on = [redshift_table.bulk_share, redshift_function.bulk_share]
 }
 
 data "redshift_datashare_membership" "bulk" {
-  for_each  = redshift_datashare_membership.bulk
-  provider  = redshift.producer
-  database  = each.value.database
-  datashare = each.value.datashare
-  schema    = each.value.schema
-  kind      = each.value.kind
+  for_each    = redshift_datashare_membership.bulk
+  provider    = redshift.producer
+  database    = each.value.database
+  datashare   = each.value.datashare
+  schema      = each.value.schema
+  object_type = each.value.object_type
 
   lifecycle {
     postcondition {
@@ -179,21 +174,21 @@ data "redshift_datashare_memberships" "producer" {
 
 # Same-account sharing is namespace-scoped; cross-account mode uses an account grant plus AWS authorization.
 resource "redshift_datashare_grant" "consumer" {
-  provider     = redshift.producer
-  database     = redshift_datashare.producer.database
-  datashare    = redshift_datashare.producer.name
-  account_id   = local.cross_account ? data.aws_caller_identity.consumer.account_id : null
-  namespace_id = local.cross_account ? null : aws_redshiftserverless_namespace.consumer.namespace_id
+  provider           = redshift.producer
+  database           = redshift_datashare.producer.database
+  datashare          = redshift_datashare.producer.name
+  consumer_account   = local.cross_account ? data.aws_caller_identity.consumer.account_id : null
+  consumer_namespace = local.cross_account ? null : aws_redshiftserverless_namespace.consumer.namespace_id
 
   depends_on = [redshift_datashare_table.source]
 }
 
 data "redshift_datashare_grant" "consumer" {
-  provider     = redshift.producer
-  database     = redshift_datashare_grant.consumer.database
-  datashare    = redshift_datashare_grant.consumer.datashare
-  account_id   = redshift_datashare_grant.consumer.account_id
-  namespace_id = redshift_datashare_grant.consumer.namespace_id
+  provider           = redshift.producer
+  database           = redshift_datashare_grant.consumer.database
+  datashare          = redshift_datashare_grant.consumer.datashare
+  consumer_account   = redshift_datashare_grant.consumer.consumer_account
+  consumer_namespace = redshift_datashare_grant.consumer.consumer_namespace
 
   lifecycle {
     postcondition {
@@ -212,7 +207,10 @@ resource "aws_redshift_data_share_authorization" "consumer" {
   provider            = aws.producer
   count               = local.cross_account ? 1 : 0
   consumer_identifier = data.aws_caller_identity.consumer.account_id
-  data_share_arn      = local.datashare_arn
+  data_share_arn      = redshift_datashare.producer.arn
+
+  # AWS can authorize a consumer only after the SQL grant.
+  depends_on = [redshift_datashare_grant.consumer]
 }
 
 resource "aws_redshift_data_share_consumer_association" "this" {
@@ -226,14 +224,14 @@ resource "aws_redshift_data_share_consumer_association" "this" {
 resource "redshift_database" "shared" {
   provider      = redshift.consumer
   name          = "example_shared"
-  datashare_arn = local.datashare_arn
+  datashare_arn = redshift_datashare.producer.arn
 
   # A fresh association can take a while to reach the SQL catalog.
   timeouts {
     create = "15m"
   }
 
-  depends_on = [aws_redshift_data_share_consumer_association.this]
+  depends_on = [redshift_datashare_grant.consumer, aws_redshift_data_share_consumer_association.this]
 }
 
 data "redshift_database" "shared" {
@@ -244,7 +242,7 @@ data "redshift_database" "shared" {
     postcondition {
       condition = (
         upper(self.database_type) == "SHARED" && self.datashare_arn == redshift_database.shared.datashare_arn &&
-        self.share_name == redshift_datashare.producer.name && self.with_permissions == redshift_database.shared.with_permissions
+        self.datashare == redshift_datashare.producer.name && self.with_permissions == redshift_database.shared.with_permissions
       )
       error_message = "The consumer database must be backed by the requested producer datashare with the configured permissions mode."
     }
@@ -266,7 +264,7 @@ data "redshift_datashare" "grants" {
 
   lifecycle {
     postcondition {
-      condition     = self.share_id > 0 && self.publicly_accessible == false
+      condition     = self.datashare_id > 0 && self.publicly_accessible == false
       error_message = "The scoped-grants share must exist without public access."
     }
   }
@@ -277,22 +275,24 @@ resource "redshift_grant" "share_schema" {
     SCHEMA = ["USAGE"]
     TABLES = ["SELECT"]
   }
-  provider      = redshift.producer
-  database_name = redshift_datashare.grants.database
-  schema_name   = data.redshift_schema.source.name
-  datashare     = redshift_datashare.grants.name
-  scope         = each.key
-  privileges    = each.value
+  provider     = redshift.producer
+  database     = redshift_datashare.grants.database
+  schema       = data.redshift_schema.source.name
+  grantee      = redshift_datashare.grants.name
+  grantee_type = "DATASHARE"
+  scope        = each.key
+  privileges   = each.value
 
   depends_on = [aws_redshiftdata_statement.source_table]
 }
 
 data "redshift_grant" "share_schema" {
-  provider      = redshift.producer
-  database_name = redshift_grant.share_schema["TABLES"].database_name
-  schema_name   = redshift_grant.share_schema["TABLES"].schema_name
-  datashare     = redshift_grant.share_schema["TABLES"].datashare
-  scope         = redshift_grant.share_schema["TABLES"].scope
+  provider     = redshift.producer
+  database     = redshift_grant.share_schema["TABLES"].database
+  schema       = redshift_grant.share_schema["TABLES"].schema
+  grantee      = redshift_grant.share_schema["TABLES"].grantee
+  grantee_type = redshift_grant.share_schema["TABLES"].grantee_type
+  scope        = redshift_grant.share_schema["TABLES"].scope
 
   lifecycle {
     postcondition {
@@ -303,11 +303,12 @@ data "redshift_grant" "share_schema" {
 }
 
 data "redshift_grant" "share_schema_usage" {
-  provider      = redshift.producer
-  database_name = redshift_grant.share_schema["SCHEMA"].database_name
-  schema_name   = redshift_grant.share_schema["SCHEMA"].schema_name
-  datashare     = redshift_grant.share_schema["SCHEMA"].datashare
-  scope         = redshift_grant.share_schema["SCHEMA"].scope
+  provider     = redshift.producer
+  database     = redshift_grant.share_schema["SCHEMA"].database
+  schema       = redshift_grant.share_schema["SCHEMA"].schema
+  grantee      = redshift_grant.share_schema["SCHEMA"].grantee
+  grantee_type = redshift_grant.share_schema["SCHEMA"].grantee_type
+  scope        = redshift_grant.share_schema["SCHEMA"].scope
 
   lifecycle {
     postcondition {
@@ -336,20 +337,20 @@ data "redshift_role" "share_operators" {
 }
 
 resource "redshift_datashare_privilege" "share_operators" {
-  provider       = redshift.producer
-  database_name  = redshift_datashare.grants.database
-  datashare_name = redshift_datashare.grants.name
-  grantee_type   = "ROLE"
-  grantee        = redshift_role.share_operators.name
-  privileges     = ["ALTER", "SHARE"]
+  provider     = redshift.producer
+  database     = redshift_datashare.grants.database
+  datashare    = redshift_datashare.grants.name
+  grantee_type = "ROLE"
+  grantee      = redshift_role.share_operators.name
+  privileges   = ["ALTER", "SHARE"]
 }
 
 data "redshift_datashare_privilege" "share_operators" {
-  provider       = redshift.producer
-  database_name  = redshift_datashare_privilege.share_operators.database_name
-  datashare_name = redshift_datashare_privilege.share_operators.datashare_name
-  grantee_type   = redshift_datashare_privilege.share_operators.grantee_type
-  grantee        = redshift_datashare_privilege.share_operators.grantee
+  provider     = redshift.producer
+  database     = redshift_datashare_privilege.share_operators.database
+  datashare    = redshift_datashare_privilege.share_operators.datashare
+  grantee_type = redshift_datashare_privilege.share_operators.grantee_type
+  grantee      = redshift_datashare_privilege.share_operators.grantee
 
   lifecycle {
     postcondition {
@@ -360,8 +361,8 @@ data "redshift_datashare_privilege" "share_operators" {
 }
 
 data "redshift_datashare_privileges" "grants" {
-  provider       = redshift.producer
-  datashare_name = redshift_datashare_privilege.share_operators.datashare_name
+  provider  = redshift.producer
+  datashare = redshift_datashare_privilege.share_operators.datashare
 }
 
 # Lake Formation consumers receive usage VIA DATA CATALOG and an AWS authorization for the DataCatalog/ identifier.
@@ -370,7 +371,7 @@ resource "redshift_datashare_grant" "lake_formation" {
   count            = var.lake_formation_account_id == null ? 0 : 1
   database         = redshift_datashare.grants.database
   datashare        = redshift_datashare.grants.name
-  account_id       = var.lake_formation_account_id
+  consumer_account = var.lake_formation_account_id
   via_data_catalog = true
 
   depends_on = [redshift_grant.share_schema]
@@ -381,7 +382,7 @@ data "redshift_datashare_grant" "lake_formation" {
   provider         = redshift.producer
   database         = redshift_datashare_grant.lake_formation[count.index].database
   datashare        = redshift_datashare_grant.lake_formation[count.index].datashare
-  account_id       = redshift_datashare_grant.lake_formation[count.index].account_id
+  consumer_account = redshift_datashare_grant.lake_formation[count.index].consumer_account
   via_data_catalog = redshift_datashare_grant.lake_formation[count.index].via_data_catalog
 
   lifecycle {
@@ -439,8 +440,8 @@ data "redshift_functions" "bulk_share" {
 resource "aws_redshift_data_share_authorization" "lake_formation" {
   provider            = aws.producer
   count               = var.lake_formation_account_id == null ? 0 : 1
-  data_share_arn      = "${replace(aws_redshift_cluster.producer.cluster_namespace_arn, ":namespace:", ":datashare:")}/${redshift_datashare_grant.lake_formation[0].datashare}"
-  consumer_identifier = "DataCatalog/${redshift_datashare_grant.lake_formation[0].account_id}"
+  data_share_arn      = redshift_datashare.grants.arn
+  consumer_identifier = "DataCatalog/${redshift_datashare_grant.lake_formation[0].consumer_account}"
 }
 
 # Listings observe both sides of the share: the producer's outbound shares and the consumer's inbound share.

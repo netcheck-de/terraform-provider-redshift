@@ -80,6 +80,10 @@ func (r *externalSchemaResource) Metadata(_ context.Context, req resource.Metada
 // source type. A source type that cannot be read is treated as replacing so a replacement is never skipped.
 func externalSchemaInPlace(attribute string) stringplanmodifier.RequiresReplaceIfFunc {
 	return func(ctx context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+		if attribute == "iam_role_arn" && !req.PlanValue.IsUnknown() && externalSchemaRole(req.StateValue).Equal(externalSchemaRole(req.PlanValue)) {
+			return // Only the case of DEFAULT differs.
+		}
+
 		var sourceType types.String
 		if diagnostics := req.Plan.GetAttribute(ctx, path.Root("source_type"), &sourceType); diagnostics.HasError() || sourceType.IsUnknown() {
 			resp.RequiresReplace = true
@@ -102,14 +106,15 @@ func (r *externalSchemaResource) Schema(_ context.Context, _ resource.SchemaRequ
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	computedReplace := []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages one external schema in a local Redshift database: an AWS Glue Data Catalog, Hive metastore, PostgreSQL or MySQL federated, Redshift cross-database, Kinesis, or MSK source.",
 		Attributes: map[string]schema.Attribute{
 			"id":       idAttribute(),
 			"database": schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Local Redshift database owning the external schema."},
 			"name":     schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Local external schema name."},
 			"source_type": schema.StringAttribute{
-				Optional: true, Computed: true, Default: stringdefault.StaticString(externalSchemaDefaultSource), PlanModifiers: replace,
-				Validators:          []validator.String{stringvalidator.OneOf("DATA_CATALOG", "HIVE_METASTORE", "POSTGRES", "MYSQL", "REDSHIFT", "KINESIS", "MSK")},
+				Optional: true, Computed: true, Default: stringdefault.StaticString(externalSchemaDefaultSource), PlanModifiers: []planmodifier.String{replaceKeyword()},
+				Validators:          []validator.String{keywordOneOf("DATA_CATALOG", "HIVE_METASTORE", "POSTGRES", "MYSQL", "REDSHIFT", "KINESIS", "MSK")},
 				MarkdownDescription: "Source form after `FROM`: `DATA_CATALOG` (default; AWS Glue Data Catalog), `HIVE_METASTORE`, `POSTGRES`, `MYSQL`, `REDSHIFT`, `KINESIS`, or `MSK`. It decides which options are required or accepted; see the table on this page.",
 			},
 			"glue_database": schema.StringAttribute{Optional: true, PlanModifiers: replace, MarkdownDescription: "AWS Glue database referenced by a `DATA_CATALOG` schema, which requires it."},
@@ -125,7 +130,7 @@ func (r *externalSchemaResource) Schema(_ context.Context, _ resource.SchemaRequ
 				Optional: true,
 				PlanModifiers: []planmodifier.String{externalSchemaReplaceUnlessAltered("iam_role_arn",
 					"Updated in place with ALTER EXTERNAL SCHEMA for DATA_CATALOG and MSK schemas; replaces the others.")},
-				MarkdownDescription: "IAM role attached to the namespace, or a comma-separated role chain, used to reach the source. Required by every form except `REDSHIFT`, which rejects it, and `MSK`, where it is optional unless `authentication` is `IAM`. Updated in place with `ALTER EXTERNAL SCHEMA ... IAM_ROLE` for `DATA_CATALOG` and `MSK`.",
+				MarkdownDescription: "ARN of an IAM role attached to the namespace, a comma-separated role chain, or `DEFAULT`, in any case, for the namespace default IAM role, used to reach the source. Required by every form except `REDSHIFT`, which rejects it, and `MSK`, where it is optional unless `authentication` is `IAM`. Updated in place with `ALTER EXTERNAL SCHEMA ... IAM_ROLE` for `DATA_CATALOG` and `MSK`.",
 			},
 			"region": schema.StringAttribute{
 				// UseStateForUnknown keeps the computed region known during an in-place ALTER, where the framework
@@ -137,7 +142,7 @@ func (r *externalSchemaResource) Schema(_ context.Context, _ resource.SchemaRequ
 				Optional: true,
 				PlanModifiers: []planmodifier.String{externalSchemaReplaceUnlessAltered("uri",
 					"Updated in place with ALTER EXTERNAL SCHEMA for MSK schemas; replaces the others.")},
-				MarkdownDescription: "Hive metastore URI or federated database hostname, without a protocol, or the Kafka bootstrap broker URI of an `MSK` schema. Required by `HIVE_METASTORE`, `POSTGRES`, `MYSQL`, and `MSK`. Updated in place with `ALTER EXTERNAL SCHEMA ... URI` for `MSK`.",
+				MarkdownDescription: "Hive metastore or federated database hostname, without a protocol or port, such as `aws_db_instance.example.address`, or the Kafka bootstrap broker URI of an `MSK` schema. Required by `HIVE_METASTORE`, `POSTGRES`, `MYSQL`, and `MSK`. Updated in place with `ALTER EXTERNAL SCHEMA ... URI` for `MSK`.",
 			},
 			"port": schema.Int64Attribute{
 				Optional: true, Computed: true,
@@ -238,10 +243,6 @@ func externalSchemaObserved(options map[string]string, key string, prior types.S
 
 // read verifies the external schema's form and refreshes its catalog options and owner.
 func (r *externalSchemaResource) read(ctx context.Context, data *externalSchemaModel) (bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return false, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, data.Database.ValueString()); err != nil || !exists {
 		return false, err
 	}
@@ -310,7 +311,7 @@ func externalSchemaFromRow(prior externalSchemaModel, row sqlclient.Row) (extern
 		}
 	}
 
-	observed.IAMRoleARN = externalSchemaObserved(options, "IAM_ROLE", prior.IAMRoleARN)
+	observed.IAMRoleARN = externalSchemaObservedRole(options, prior.IAMRoleARN)
 	// An omitted REGION means the warehouse region, which the catalog leaves unrecorded, so an unknown region
 	// becomes null while a configured one the catalog does not echo is kept.
 	observed.Region = externalSchemaObserved(options, "REGION", prior.Region)
@@ -442,7 +443,6 @@ func (r *externalSchemaResource) Read(ctx context.Context, req resource.ReadRequ
 	case !found:
 		resp.State.RemoveResource(ctx)
 	default:
-		data.ID = normalizeLegacyIdentity(data.ID, true)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	}
 }

@@ -375,13 +375,18 @@ func maskingAttachmentPriority(text string) (int64, error) {
 // maskingAttachmentIdentity returns the JSON identity fields. Columns are part of the identity, encoded as a JSON
 // list inside the string-valued identity, because one recipient can hold the policy on several column sets.
 func maskingAttachmentIdentity(data maskingPolicyAttachmentModel) map[string]string {
-	columns, _ := json.Marshal(maskingAttachmentNames(data.Columns)) // String slices are always JSON-serializable.
-
 	return map[string]string{
 		"database": data.Database.ValueString(),
 		"policy":   data.Policy.ValueString(), "schema": data.Schema.ValueString(), "relation": data.Relation.ValueString(),
-		"columns": string(columns), "grantee": data.Grantee.ValueString(), "grantee_type": data.GranteeType.ValueString(),
+		"columns": maskingAttachmentIDColumns(maskingAttachmentNames(data.Columns)), "grantee": data.Grantee.ValueString(), "grantee_type": data.GranteeType.ValueString(),
 	}
+}
+
+// maskingAttachmentIDColumns encodes the column names as the ID holds them.
+func maskingAttachmentIDColumns(columns []string) string {
+	encoded, _ := json.Marshal(columns) // String slices are always JSON-serializable.
+
+	return string(encoded)
 }
 
 // listMaskingAttachmentsQuery lists the attachments of the connected database, optionally of one policy, schema, or

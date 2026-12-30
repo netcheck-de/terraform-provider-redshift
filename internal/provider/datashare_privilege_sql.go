@@ -36,7 +36,7 @@ func readDatasharePrivilegeQuery(share, granteeType, grantee string) sqlclient.Q
 // Statements run in the producer database, because a datashare can only be changed from its own database
 // (r_ALTER_DATASHARE).
 func datasharePrivilegeTarget(data types.Object) (privilegeTarget, error) {
-	database, share := objectString(data, "database_name"), objectString(data, "datashare_name")
+	database, share := objectString(data, "database"), objectString(data, "datashare")
 
 	grantee, principalCheck, err := principal(data)
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -29,16 +30,14 @@ type grantResource struct {
 type grantModel struct {
 	// ID records the permission tuple within the configured warehouse.
 	ID types.String `tfsdk:"id"`
-	// DatabaseName receives the scoped permissions.
-	DatabaseName types.String `tfsdk:"database_name"`
-	// SchemaName optionally narrows the scope to one schema.
-	SchemaName types.String `tfsdk:"schema_name"`
-	// Role receives the explicit permissions.
-	Role types.String `tfsdk:"role"`
-	// User receives the explicit permissions and may hold them with grant option.
-	User types.String `tfsdk:"user"`
-	// Datashare receives schema-wide producer permissions instead of a role.
-	Datashare types.String `tfsdk:"datashare"`
+	// Database receives the scoped permissions.
+	Database types.String `tfsdk:"database"`
+	// Schema optionally narrows the scope to one schema.
+	Schema types.String `tfsdk:"schema"`
+	// Grantee is the receiving role, user, or producer datashare.
+	Grantee types.String `tfsdk:"grantee"`
+	// GranteeType is ROLE, USER, or DATASHARE; only a user may hold grant options.
+	GranteeType types.String `tfsdk:"grantee_type"`
 	// Scope selects the ON DATABASE or ON SCHEMA object, or a FOR … IN object class.
 	Scope types.String `tfsdk:"scope"`
 	// Privileges is the authoritative explicit privilege set for this tuple.
@@ -62,7 +61,7 @@ func grantRecipientAttributes(attributes map[string]schema.Attribute) {
 
 // grantPrivilegesAttribute defines the authoritative privilege set with a type-specific description.
 func grantPrivilegesAttribute(description string) schema.SetAttribute {
-	return schema.SetAttribute{Required: true, ElementType: types.StringType, MarkdownDescription: description}
+	return schema.SetAttribute{Required: true, ElementType: types.StringType, Validators: []validator.Set{setvalidator.NoNullValues()}, MarkdownDescription: description}
 }
 
 // Metadata identifies the scoped grant resource to Terraform.
@@ -72,68 +71,64 @@ func (r *grantResource) Metadata(_ context.Context, req resource.MetadataRequest
 
 // Schema defines the recipient/database/scope tuple and desired privilege set.
 func (r *grantResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	recipients := path.Expressions{path.MatchRoot("role"), path.MatchRoot("user"), path.MatchRoot("datashare")}
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Owns the exact privilege set for one role, user, or producer datashare, database, and scope. Other scopes and grantees are independent. `grant_option_privileges` owns which of them a user grantee holds `WITH GRANT OPTION`.",
+		Version:             stateVersion,
+		MarkdownDescription: "Owns the exact privilege set for one grantee (a role, user, or producer datashare), database, and scope. Other scopes and grantees are independent. `grant_option_privileges` owns which of them a user holds `WITH GRANT OPTION`.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
-			"database_name": schema.StringAttribute{
+			"database": schema.StringAttribute{
 				Required: true, MarkdownDescription: "Local or shared database receiving scoped grants.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
-			"schema_name": schema.StringAttribute{
+			"schema": schema.StringAttribute{
 				Optional: true, MarkdownDescription: "Required for `SCHEMA`; optional for `TABLES`, `FUNCTIONS`, `PROCEDURES`, and `TEMPLATES` to limit the grant to one schema. Omit for `DATABASE`, `SCHEMAS`, `LANGUAGES`, and `COPY JOBS`.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
-			"role": schema.StringAttribute{
-				Optional: true, MarkdownDescription: "Receiving Redshift role; configure exactly one of `role`, `user`, or `datashare`.",
-				Validators:    []validator.String{stringvalidator.ExactlyOneOf(recipients...)},
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
-			},
-			"user": schema.StringAttribute{
-				Optional: true, MarkdownDescription: "Receiving database user; the only recipient that can hold grant options.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
-			},
-			"datashare": schema.StringAttribute{
-				Optional: true, MarkdownDescription: "Producer datashare receiving `SCHEMA` `USAGE` or schema-scoped `TABLES` `SELECT`; requires a local database and `schema_name`. Conflicts with datashare membership resources for the same tuple.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
-			},
+			"grantee":      privilegeString("Receiving identity name.", false),
+			"grantee_type": privilegeString("`ROLE`; `USER`, the only recipient that can hold grant options; or `DATASHARE`, a producer datashare that can receive `SCHEMA` `USAGE` or schema-scoped `TABLES` `SELECT` and requires a local database and `schema`. A datashare grant conflicts with datashare membership resources for the same tuple.", false, grantRecipientKinds...),
 			"scope": schema.StringAttribute{
 				Required: true, MarkdownDescription: "`DATABASE` or `SCHEMA` for the database or schema itself, or the object class of a scoped grant that covers current and future objects: `SCHEMAS`, `TABLES`, `FUNCTIONS`, `PROCEDURES`, `LANGUAGES`, `COPY JOBS`, or `TEMPLATES`. `FUNCTIONS` and `PROCEDURES` share one Redshift catalog scope.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
-				Validators:    []validator.String{stringvalidator.OneOf(grantScopes...)},
+				PlanModifiers: []planmodifier.String{replaceKeyword()},
+				Validators:    []validator.String{keywordOneOf(grantScopes...)},
 			},
 			"privileges": schema.SetAttribute{
 				Required: true, ElementType: types.StringType,
 				MarkdownDescription: "Desired uppercase SQL privileges; updated in place. An empty set revokes all grants for this tuple. `DATABASE`: `CREATE`, `USAGE`, `TEMPORARY`, `ALTER`. `SCHEMAS` and `SCHEMA`: `CREATE`, `USAGE`, `ALTER`, `DROP`. `TABLES`: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`, `REFERENCES`. `FUNCTIONS` and `PROCEDURES`: `EXECUTE`. `LANGUAGES`: `USAGE`. `COPY JOBS`: `CREATE`, `ALTER`, `DROP`. `TEMPLATES`: `ALTER`, `DROP`, `USAGE`.",
-				Validators:          []validator.Set{setvalidator.ValueStringsAre(stringvalidator.OneOf(grantScopeNames()...))},
+				Validators:          []validator.Set{setvalidator.NoNullValues(), setvalidator.ValueStringsAre(stringvalidator.OneOf(grantScopeNames()...))},
 			},
 			"grant_option_privileges": grantOptionAttribute(),
 		},
 	}
-	foldNames(&resp.Schema, "database_name", "schema_name", "datashare")
+	foldNames(&resp.Schema, "database", "schema")
 }
 
 // validate checks scope, recipient, privilege, and grant option rules without issuing SQL.
 func (data grantModel) validate() error {
-	schemaName, scope := knownString(data.SchemaName), data.Scope.ValueString()
+	schemaName, scope := knownString(data.Schema), data.Scope.ValueString()
 	if _, ok := grantScopePrivileges[scope]; !ok && !data.Scope.IsUnknown() {
 		return fmt.Errorf("unsupported scope %q", scope)
 	}
 
-	if !data.Scope.IsUnknown() && !data.SchemaName.IsUnknown() && ((scope == "SCHEMA" && schemaName == "") || (schemaName != "" && !slices.Contains(grantSchemaScopes, scope))) {
-		return fmt.Errorf("schema_name is required for SCHEMA and only valid with SCHEMA, TABLES, FUNCTIONS, PROCEDURES, or TEMPLATES scope")
+	if !data.Scope.IsUnknown() && !data.Schema.IsUnknown() && ((scope == "SCHEMA" && schemaName == "") || (schemaName != "" && !slices.Contains(grantSchemaScopes, scope))) {
+		return fmt.Errorf("schema is required for SCHEMA and only valid with SCHEMA, TABLES, FUNCTIONS, PROCEDURES, or TEMPLATES scope")
 	}
 
-	kind, _, err := data.recipient()
-
-	recipientKnown := !data.Role.IsUnknown() && !data.User.IsUnknown() && !data.Datashare.IsUnknown()
-	if err != nil && recipientKnown {
-		return err
+	// An empty schema reads like an omitted one but selects the whole database, which a lookup default can cause.
+	if !data.Schema.IsNull() && !data.Schema.IsUnknown() && schemaName == "" {
+		return fmt.Errorf("schema must not be empty; omit it or set it to null for a database-wide grant")
 	}
 
-	if knownString(data.Datashare) != "" && ((!data.SchemaName.IsUnknown() && schemaName == "") || (!data.Scope.IsUnknown() && scope != "SCHEMA" && scope != "TABLES")) {
-		return fmt.Errorf("datashare grants require a local database, schema_name, SCHEMA or TABLES scope, and no role")
+	kind := data.GranteeType.ValueString()
+	recipientKnown := !data.GranteeType.IsUnknown()
+
+	if recipientKnown && !data.Grantee.IsUnknown() {
+		if _, _, err := data.recipient(); err != nil {
+			return err
+		}
+	}
+
+	if kind == grantDatashare && ((!data.Schema.IsUnknown() && schemaName == "") || (!data.Scope.IsUnknown() && scope != "SCHEMA" && scope != "TABLES")) {
+		return fmt.Errorf("datashare grants require a local database, schema, and SCHEMA or TABLES scope")
 	}
 
 	allowed := data.allowed()
@@ -141,7 +136,7 @@ func (data grantModel) validate() error {
 	privileges := knownStrings(data.Privileges)
 	for _, privilege := range privileges {
 		if !data.Scope.IsUnknown() && !privilegeAllowed(allowed, privilege) {
-			if kind == "DATASHARE" {
+			if kind == grantDatashare {
 				return fmt.Errorf("datashare %s grants support only %s", scope, allowed[0])
 			}
 
@@ -149,23 +144,20 @@ func (data grantModel) validate() error {
 		}
 	}
 
-	return validateGrantOptions(data.Privileges, data.GrantOptionPrivileges, recipientKnown, kind == "USER")
+	return validateGrantOptions(data.Privileges, data.GrantOptionPrivileges, recipientKnown, kind == grantUser)
 }
 
 // read refreshes explicit scoped privileges and grant options, routing local grants to their database and shared
 // grants to admin. It returns the database that grants for this tuple run in.
 func (r *grantResource) read(ctx context.Context, data *grantModel) (string, bool, error) {
-	schemaName := knownString(data.SchemaName)
+	schemaName := knownString(data.Schema)
 	if err := data.validateTuple(); err != nil {
 		return "", false, err
 	}
 
 	admin := r.database.ValueString()
-	if err := r.bound(data.ID, admin); err != nil {
-		return admin, false, err
-	}
 
-	rows, err := r.selectRows(ctx, admin, grantDatabaseTypeQuery(data.DatabaseName.ValueString()))
+	rows, err := r.selectRows(ctx, admin, grantDatabaseTypeQuery(data.Database.ValueString()))
 	if err != nil || len(rows) == 0 {
 		return admin, false, err
 	}
@@ -174,7 +166,7 @@ func (r *grantResource) read(ctx context.Context, data *grantModel) (string, boo
 
 	switch rows[0]["database_type"] {
 	case "local":
-		target = data.DatabaseName.ValueString()
+		target = data.Database.ValueString()
 	case "shared":
 	default:
 		return target, false, fmt.Errorf("scoped grants require a local or shared database")
@@ -183,9 +175,9 @@ func (r *grantResource) read(ctx context.Context, data *grantModel) (string, boo
 	kind, identity, _ := data.recipient()
 	parentDatabase := admin
 
-	if kind == "DATASHARE" {
+	if kind == grantDatashare {
 		if rows[0]["database_type"] != "local" {
-			return target, false, fmt.Errorf("datashare grants require a local database, schema_name, SCHEMA or TABLES scope, and no role")
+			return target, false, fmt.Errorf("datashare grants require a local database, schema, and SCHEMA or TABLES scope")
 		}
 
 		identity, parentDatabase = "ds:"+identity, target
@@ -198,7 +190,7 @@ func (r *grantResource) read(ctx context.Context, data *grantModel) (string, boo
 
 	if schemaName != "" && rows[0]["database_type"] == "local" {
 		// A schema dropped outside Terraform removes the grant instead of failing every refresh.
-		schemas, err := r.selectRows(ctx, admin, privilegeSchemaQuery(data.DatabaseName.ValueString(), schemaName))
+		schemas, err := r.selectRows(ctx, admin, privilegeSchemaQuery(data.Database.ValueString(), schemaName))
 		if err != nil || len(schemas) == 0 {
 			return target, false, err
 		}
@@ -218,7 +210,6 @@ func (r *grantResource) read(ctx context.Context, data *grantModel) (string, boo
 	}
 
 	data.Privileges, data.GrantOptionPrivileges = fold.privilegeSet(), fold.optionSet()
-	data.ID = normalizeLegacyIdentity(data.ID, false)
 
 	return target, true, nil
 }
@@ -297,11 +288,10 @@ func (r *grantResource) Create(ctx context.Context, req resource.CreateRequest, 
 		return
 	}
 
-	kind, name, _ := data.recipient()
 	// Grants are idempotent; retain ownership even after a partially applied set.
-	fields := map[string]string{"database_name": data.DatabaseName.ValueString(), "scope": data.Scope.ValueString(), grantRecipientField[kind]: name}
-	if schemaName := knownString(data.SchemaName); schemaName != "" {
-		fields["schema_name"] = schemaName
+	fields := map[string]string{"database": data.Database.ValueString(), "scope": data.Scope.ValueString(), "grantee": data.Grantee.ValueString(), "grantee_type": data.GranteeType.ValueString()}
+	if schemaName := knownString(data.Schema); schemaName != "" {
+		fields["schema"] = schemaName
 	}
 
 	data.ID = identity(fields)
@@ -312,9 +302,6 @@ func (r *grantResource) Create(ctx context.Context, req resource.CreateRequest, 
 		resp.Diagnostics.AddError("Create scoped grant", err.Error())
 	}
 }
-
-// grantRecipientField maps a recipient kind to its attribute and identity key.
-var grantRecipientField = map[string]string{"ROLE": "role", "USER": "user", "DATASHARE": "datashare"}
 
 // grantStringValues converts names to framework values.
 func grantStringValues(names []string) []attr.Value {
@@ -406,28 +393,51 @@ func (r *grantResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 	}
 }
 
-// ImportState restores a scoped grant from the JSON identity Create records: one recipient key and an optional
-// schema binding.
+// ImportState restores a scoped grant from the JSON identity Create records, with an optional schema.
 func (r *grantResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	var values map[string]string
+	values := importFields(ctx, req, resp, importContract{required: []string{"database", "grantee", "grantee_type", "scope"}, optional: []string{"schema"}})
+	if schemaName := values["schema"]; schemaName != "" {
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("schema"), schemaName)...)
+	}
+}
 
-	recipient := "role"
+// UpgradeState upgrades version 0 state, which named each kind of recipient in an attribute of its own.
+func (r *grantResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return stateUpgraders(renamedAttributes, grantUpgradeRecipient)
+}
 
-	if json.Unmarshal([]byte(req.ID), &values) == nil {
-		for _, field := range []string{"user", "datashare"} {
-			if values[field] != "" {
-				recipient = field
+// grantRecipientAttribute maps the recipient attributes and ID keys that version 0.8 retired to their grantee_type.
+var grantRecipientAttribute = map[string]string{"role": grantRole, "user": grantUser, "datashare": grantDatashare}
+
+// grantUpgradeRecipient moves the recipient of version 0 state to grantee and grantee_type and records an empty schema,
+// which selected the whole database like an omitted one, as null.
+func grantUpgradeRecipient(attributes map[string]json.RawMessage) error {
+	for attribute, kind := range grantRecipientAttribute {
+		var name *string
+		if recorded, present := attributes[attribute]; present {
+			if err := json.Unmarshal(recorded, &name); err != nil {
+				return fmt.Errorf("decode the recorded %s: %w", attribute, err)
 			}
 		}
+
+		if name != nil && *name != "" {
+			attributes["grantee"], attributes["grantee_type"] = attributes[attribute], json.RawMessage(strconv.Quote(kind))
+		}
+
+		delete(attributes, attribute)
 	}
 
-	importIdentity(ctx, req, resp, "database_name", recipient, "scope")
-
-	if resp.Diagnostics.HasError() {
-		return
+	if string(attributes["schema"]) == `""` {
+		delete(attributes, "schema")
 	}
 
-	if values["schema_name"] != "" {
-		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("schema_name"), values["schema_name"])...)
-	}
+	return updateStateID(attributes, func(fields map[string]string) {
+		for attribute, kind := range grantRecipientAttribute {
+			if name := fields[attribute]; name != "" {
+				fields["grantee"], fields["grantee_type"] = name, kind
+			}
+
+			delete(fields, attribute)
+		}
+	})
 }

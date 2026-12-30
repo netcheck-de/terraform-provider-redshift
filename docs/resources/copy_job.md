@@ -20,11 +20,11 @@ For SQL syntax, see AWS [COPY JOB](https://docs.aws.amazon.com/redshift/latest/d
 
 ```terraform
 resource "redshift_copy_job" "events" {
-  database = redshift_table.events.database
-  name     = "events_auto_load"
-  source   = "s3://example-bucket/events/"
-  iam_role = "arn:aws:iam::123456789012:role/redshift-loader"
-  format   = "CSV"
+  database     = redshift_table.events.database
+  name         = "events_auto_load"
+  source       = "s3://example-bucket/events/"
+  iam_role_arn = "arn:aws:iam::123456789012:role/redshift-loader"
+  format       = "CSV"
 
   parameters = {
     IGNOREHEADER = "1"
@@ -43,7 +43,7 @@ resource "redshift_copy_job" "archive" {
   database        = redshift_table.events.database
   name            = "events_archive_load"
   source          = "s3://example-bucket/archive/"
-  iam_role        = "arn:aws:iam::123456789012:role/redshift-loader"
+  iam_role_arn    = "arn:aws:iam::123456789012:role/redshift-loader"
   format          = "JSON"
   format_argument = "auto"
   auto            = false
@@ -63,7 +63,7 @@ resource "redshift_copy_job" "archive" {
 ### Required
 
 - `database` (String) Local database containing the target table; the job's statements run there.
-- `iam_role` (String) ARN of an IAM role associated with the warehouse that can read `source`. `COPY JOB` does not support the default role.
+- `iam_role_arn` (String) ARN of an IAM role associated with the warehouse that can read `source`. `COPY JOB` does not support the default role.
 - `name` (String) Job name: lowercase letters, digits, and underscores, without hyphens.
 - `source` (String) Amazon S3 prefix the job monitors, such as `s3://bucket/staging/`. Its bucket needs an S3 event integration with the warehouse, also with `auto = false`.
 
@@ -126,29 +126,28 @@ job or be a superuser for refresh to find it.
 
 ## Reconciliation
 
-Refresh reads the `COPY` definition, `auto`, and `iam_role` from `SYS_COPY_JOB`; an update runs
+Refresh reads the `COPY` definition, `auto`, and `iam_role_arn` from `SYS_COPY_JOB`; an update runs
 `COPY JOB ALTER ... AUTO` and re-reads the catalog to verify the result; every other change replaces the job, because
 `COPY JOB ALTER` changes only `AUTO`.
 
 | Change                                                 | Result                                                                         |
 |--------------------------------------------------------|--------------------------------------------------------------------------------|
 | `database` or `name`                                   | replaces the job: `COPY JOB DROP`, then `COPY ... JOB CREATE`                  |
-| `iam_role`                                             | replaces the job                                                               |
+| `iam_role_arn`                                         | replaces the job                                                               |
 | `source`, `format`, `format_argument`, or `parameters` | replaces the job; another case of `format` is no SQL                           |
 | `table.schema`, `table.name`, or `table.columns`       | replaces the job                                                               |
 | `auto`                                                 | `COPY JOB ALTER ... AUTO ON` or `AUTO OFF`; removing the argument means `true` |
 
 A replacement drops the job before it creates the new one, so files created in between are not loaded by either job.
 
-**Drift.** Refresh compares the definition, `auto`, and `iam_role` with `SYS_COPY_JOB`. `AUTO` changed outside Terraform
-is set back with `COPY JOB ALTER`; another IAM role is stored as the catalog reports it, and the next plan replaces
-the job. A role ARN longer than the 128 characters of `SYS_COPY_JOB.iam_role` is compared by its first 128 characters.
-The `COPY` definition (`table`, `source`, `format`, `format_argument`, and `parameters`) is parsed from the live engine's
-`SYS_COPY_JOB.copy_query` column, so redefining a job under the same name plans replacement. This column is not
-documented by AWS: engines without it, empty definitions, and unsupported syntax return an explicit refresh error
-rather than retaining stale state or dropping SQL options. The documented, truncated `job_text` is not a fallback.
-A dropped job, or one in a dropped database, is removed from state, and the next plan
-creates it again.
+**Drift.** Refresh compares the definition, `auto`, and `iam_role_arn` with `SYS_COPY_JOB`. `AUTO` changed outside
+Terraform is set back with `COPY JOB ALTER`; another IAM role is stored as the catalog reports it, and the next plan
+replaces the job. A role ARN longer than the 128 characters of `SYS_COPY_JOB.iam_role` is compared by its first 128
+characters. The `COPY` definition (`table`, `source`, `format`, `format_argument`, and `parameters`) is parsed from the
+live engine's `SYS_COPY_JOB.copy_query` column, so redefining a job under the same name plans replacement. This column
+is not documented by AWS: engines without it, empty definitions, and unsupported syntax return an explicit refresh error
+rather than retaining stale state or dropping SQL options. The documented, truncated `job_text` is not a fallback. A
+dropped job, or one in a dropped database, is removed from state, and the next plan creates it again.
 
 ## Import
 
@@ -171,5 +170,5 @@ terraform import redshift_copy_job.events \
   '{"database":"analytics","name":"events_auto_load"}'
 ```
 
-Import reads `auto`, `iam_role`, and the actual `COPY` definition. Configuration must match the imported job;
+Import reads `auto`, `iam_role_arn`, and the actual `COPY` definition. Configuration must match the imported job;
 definition differences plan replacement, including on the first plan after import.

@@ -1,1 +1,1 @@
--- error: schema_name is required for SCHEMA
+-- error: schema is required for SCHEMA

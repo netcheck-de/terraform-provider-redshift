@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-var _ = registerParity(parityCase{source: newColumnGrantsDataSource, resource: newColumnGrantResource, collection: true, filters: []string{"database_name", "schema_name", "object_name", "grantee", "grantee_type"}})
+var _ = registerParity(parityCase{source: newColumnGrantsDataSource, resource: newColumnGrantResource, collection: true, filters: []string{"database", "schema", "relation", "grantee", "grantee_type"}})
 
 // TestColumnGrantsSQL pins the column privilege listing with and without each optional filter.
 func TestColumnGrantsSQL(t *testing.T) {
@@ -52,9 +52,9 @@ func TestColumnGrantsListing(t *testing.T) {
 		values   []types.Map
 	}{
 		{"unfiltered", nil, "admin", []string{"GROUP:readers", "ROLE:example:readers"}, []types.Map{readers, role}},
-		{"group", map[string]string{"database_name": "analytics", "schema_name": "serving", "object_name": "events", "grantee_type": "GROUP"}, "analytics", []string{"GROUP:readers"}, []types.Map{readers}},
+		{"group", map[string]string{"database": "analytics", "schema": "serving", "relation": "events", "grantee_type": "GROUP"}, "analytics", []string{"GROUP:readers"}, []types.Map{readers}},
 		{"role", map[string]string{"grantee": "example:readers", "grantee_type": "ROLE"}, "admin", []string{"ROLE:example:readers"}, []types.Map{role}},
-		{"empty", map[string]string{"object_name": "missing"}, "admin", nil, nil},
+		{"empty", map[string]string{"relation": "missing"}, "admin", nil, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			items := listingItems(t, newColumnGrantsDataSource(), test.filters, client)
@@ -66,8 +66,8 @@ func TestColumnGrantsListing(t *testing.T) {
 			)
 
 			for _, item := range items {
-				assert.Equal(t, map[string]attr.Value{"database_name": types.StringValue(test.database), "schema_name": types.StringValue("serving"), "object_name": types.StringValue("events")},
-					map[string]attr.Value{"database_name": item["database_name"], "schema_name": item["schema_name"], "object_name": item["object_name"]})
+				assert.Equal(t, map[string]attr.Value{"database": types.StringValue(test.database), "schema": types.StringValue("serving"), "relation": types.StringValue("events")},
+					map[string]attr.Value{"database": item["database"], "schema": item["schema"], "relation": item["relation"]})
 				grantees = append(grantees, item["grantee_type"].(types.String).ValueString()+":"+item["grantee"].(types.String).ValueString())
 				values = append(values, item["privileges"].(types.Map))
 			}

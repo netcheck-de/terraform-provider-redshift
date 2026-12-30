@@ -130,6 +130,10 @@ Discovery prefers an AWS-configured custom domain because its certificate can di
 endpoint certificate. An optional `direct_connection.host` overrides discovery routing and the TLS server name; `port`
 optionally overrides the discovered port. These overrides do not change an IAM warehouse's import identity.
 
+`direct_connection.host` is a hostname without a port. Use `dns_name` of `aws_redshift_cluster`, or
+`endpoint[0].address` of `aws_redshiftserverless_workgroup`, and pass a port other than `5439` as `port`. The `endpoint`
+of a cluster includes the port and is rejected.
+
 `direct_connection.ca_cert_file` adds a PEM CA bundle to system trust for custom certificate authorities in the
 verifying modes. The runner
 needs network access to the endpoint; private warehouses usually require VPC connectivity or VPN access.

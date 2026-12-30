@@ -1,1 +1,1 @@
--- error: schema_name is required for TEMPLATE
+-- error: schema is required for TEMPLATE

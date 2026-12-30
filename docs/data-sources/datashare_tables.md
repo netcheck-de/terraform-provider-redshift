@@ -20,7 +20,7 @@ data "redshift_datashare_tables" "reporting" {
 }
 
 output "shared_tables" {
-  value = data.redshift_datashare_tables.reporting.datashare_tables[*].table
+  value = data.redshift_datashare_tables.reporting.datashare_tables[*].relation
 }
 ```
 
@@ -46,8 +46,8 @@ Read-Only:
 
 - `database` (String) Local producer database.
 - `datashare` (String) Producer datashare name.
+- `relation` (String) Shared table or view.
 - `schema` (String) Schema containing the shared relation.
-- `table` (String) Shared table or view.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements

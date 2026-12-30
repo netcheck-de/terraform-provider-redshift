@@ -57,8 +57,8 @@ SELECT ... FROM svv_identity_providers WHERE name = 'name';
 
 ## Read Behavior
 
-`id` (String, computed) is the observed identity provider's JSON identity, using the same warehouse, provider database,
-and name keys as the paired resource.
+`id` (String, computed) is the observed identity provider's JSON identity, using the same `name` key as the paired
+resource.
 
 A missing provider or one with an unsupported type or malformed catalog parameters is an error. The client secret is
 never exposed, and `auto_create_roles` and its group filters are always `null`, because the catalog does not report

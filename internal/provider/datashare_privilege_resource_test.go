@@ -16,15 +16,15 @@ import (
 )
 
 var _ = registerReplacementPolicy("redshift_datashare_privilege", map[string]replaceRule{
-	"database_name":  replaceAlways,
-	"datashare_name": replaceAlways,
-	"grantee":        replaceAlways,
-	"grantee_type":   replaceAlways,
-	"privileges":     replaceNever,
+	"database":     replaceAlways,
+	"datashare":    replaceAlways,
+	"grantee":      replaceAlways,
+	"grantee_type": replaceAlways,
+	"privileges":   replaceNever,
 })
 
 // datashareFullFields names the share, database, and role that fullCatalog contains.
-var datashareFullFields = map[string]string{"database_name": "admin", "datashare_name": "producer", "grantee_type": "ROLE", "grantee": "example:readers"}
+var datashareFullFields = map[string]string{"database": "admin", "datashare": "producer", "grantee_type": "ROLE", "grantee": "example:readers"}
 
 // datasharePrivilegeTestModel mirrors the datashare privilege schema as a struct, because the shared lifecycle tests
 // replace the ID field of their models by name.
@@ -32,9 +32,9 @@ type datasharePrivilegeTestModel struct {
 	// ID is the JSON import identity.
 	ID types.String `tfsdk:"id"`
 	// DatabaseName is the producer database that owns the share.
-	DatabaseName types.String `tfsdk:"database_name"`
+	DatabaseName types.String `tfsdk:"database"`
 	// DatashareName is the outbound share.
-	DatashareName types.String `tfsdk:"datashare_name"`
+	DatashareName types.String `tfsdk:"datashare"`
 	// Grantee is the receiving identity.
 	Grantee types.String `tfsdk:"grantee"`
 	// GranteeType is ROLE, USER, GROUP, or PUBLIC.
@@ -43,14 +43,19 @@ type datasharePrivilegeTestModel struct {
 	Privileges types.Set `tfsdk:"privileges"`
 }
 
+// datasharePrivilegeModel grants one permission to the role of datashareFullFields.
+func datasharePrivilegeModel(privilege string) datasharePrivilegeTestModel {
+	return datasharePrivilegeTestModel{
+		ID: types.StringNull(), DatabaseName: types.StringValue(datashareFullFields["database"]),
+		DatashareName: types.StringValue(datashareFullFields["datashare"]), Grantee: types.StringValue(datashareFullFields["grantee"]),
+		GranteeType: types.StringValue(datashareFullFields["grantee_type"]),
+		Privileges:  types.SetValueMust(types.StringType, []attr.Value{types.StringValue(privilege)}),
+	}
+}
+
 var _ = registerLifecycleCase(lifecycleCase{
 	name: "datashare privilege", kind: lifecyclePermission, new: newDatasharePrivilegeResource,
-	model: datasharePrivilegeTestModel{
-		ID: types.StringNull(), DatabaseName: types.StringValue(datashareFullFields["database_name"]),
-		DatashareName: types.StringValue(datashareFullFields["datashare_name"]), Grantee: types.StringValue(datashareFullFields["grantee"]),
-		GranteeType: types.StringValue(datashareFullFields["grantee_type"]),
-		Privileges:  types.SetValueMust(types.StringType, []attr.Value{types.StringValue("ALTER")}),
-	},
+	model: datasharePrivilegeModel("ALTER"), prior: datasharePrivilegeModel("SHARE"),
 	absent: func(c *catalog) { clear(fakeState[*fakeDatashares](c, "datashare").privileges) },
 	prepare: func(c *catalog, operation string) {
 		if operation == "update" {
@@ -104,7 +109,7 @@ func TestDatasharePrivilegeCatalog(t *testing.T) {
 		return c.Query(ctx, connection, sql, parameters)
 	})
 	fields := maps.Clone(datashareFullFields)
-	fields["database_name"], fields["grantee_type"], fields["grantee"] = "warehouse", "PUBLIC", "public"
+	fields["database"], fields["grantee_type"], fields["grantee"] = "warehouse", "PUBLIC", "public"
 	r := newDatasharePrivilegeResource().(*privilegeResource)
 	r.resourceClient = testResourceClient(client)
 	data := privilegeObject(t, r, fields, "ALTER", "SHARE")
@@ -135,8 +140,8 @@ func TestDatasharePrivilegeValidation(t *testing.T) {
 		privileges []string
 	}{
 		"public name":     {map[string]string{"grantee_type": "PUBLIC", "grantee": "everyone"}, []string{"SHARE"}},
-		"empty share":     {map[string]string{"datashare_name": ""}, []string{"ALTER"}},
-		"empty database":  {map[string]string{"database_name": ""}, []string{"ALTER"}},
+		"empty share":     {map[string]string{"datashare": ""}, []string{"ALTER"}},
+		"empty database":  {map[string]string{"database": ""}, []string{"ALTER"}},
 		"unknown kind":    {map[string]string{"grantee_type": "NAMESPACE"}, []string{"ALTER"}},
 		"usage privilege": {nil, []string{"USAGE"}},
 		"all privileges":  {nil, []string{"ALL"}},

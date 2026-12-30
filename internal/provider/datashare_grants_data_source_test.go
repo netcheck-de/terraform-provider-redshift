@@ -14,7 +14,7 @@ var _ = registerParity(parityCase{source: newDatashareGrantsDataSource, resource
 // as the resource configures them, and filters by share.
 func TestDatashareGrantsList(t *testing.T) {
 	grant := func(account, namespace types.String) map[string]attr.Value {
-		return map[string]attr.Value{"database": types.StringValue("admin"), "datashare": types.StringValue("producer"), "account_id": account, "namespace_id": namespace}
+		return map[string]attr.Value{"database": types.StringValue("admin"), "datashare": types.StringValue("producer"), "consumer_account": account, "consumer_namespace": namespace}
 	}
 
 	for _, test := range []struct {

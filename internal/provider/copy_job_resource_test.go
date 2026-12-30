@@ -27,7 +27,7 @@ var _ = registerLifecycleCase(lifecycleCase{
 var _ = registerReplacementPolicy("redshift_copy_job", map[string]replaceRule{
 	"database":        replaceAlways,
 	"name":            replaceAlways,
-	"iam_role":        replaceAlways,
+	"iam_role_arn":    replaceAlways,
 	"source":          replaceAlways,
 	"format":          replaceConditional,
 	"format_argument": replaceAlways,

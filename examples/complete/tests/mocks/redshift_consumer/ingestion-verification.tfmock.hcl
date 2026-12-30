@@ -37,7 +37,7 @@ override_data {
   target = data.redshift_copy_job.fixture
   values = {
     auto            = false
-    iam_role        = "arn:aws:iam::111111111111:role/consumer-fixture"
+    iam_role_arn    = "arn:aws:iam::111111111111:role/consumer-fixture"
     source          = "s3://mock-fixture/data/"
     format          = "CSV"
     format_argument = null

@@ -120,7 +120,7 @@ data "redshift_datashare_table" "source" {
   database = redshift_table.source[count.index].database
   datashare = redshift_datashare.local.name
   schema = redshift_table.source[count.index].schema
-  table = redshift_table.source[count.index].name
+  relation = redshift_table.source[count.index].name
   depends_on = [%s]
 }
 data "redshift_datashare_tables" "tables" {
@@ -151,7 +151,7 @@ resource "redshift_datashare_table" "local" {
   database = redshift_datashare_schema.local.database
   datashare = redshift_datashare_schema.local.datashare
   schema = redshift_datashare_schema.local.schema
-  table = redshift_table.source[%d].name
+  relation = redshift_table.source[%d].name
 }`, index)
 	}
 	check := func(table string, includeNew bool) resource.TestCheckFunc {
@@ -176,8 +176,8 @@ resource "redshift_datashare_table" "local" {
 
 		if table != "" {
 			checks = append(checks,
-				resource.TestCheckResourceAttr("redshift_datashare_table.local", "table", table),
-				resource.TestCheckResourceAttr("data.redshift_datashare_tables.tables", "datashare_tables.0.table", table),
+				resource.TestCheckResourceAttr("redshift_datashare_table.local", "relation", table),
+				resource.TestCheckResourceAttr("data.redshift_datashare_tables.tables", "datashare_tables.0.relation", table),
 				resource.TestCheckResourceAttr("data.redshift_datashare_tables.tables", "datashare_tables.0.schema", name),
 				resource.TestCheckResourceAttr("data.redshift_datashare_tables.tables", "datashare_tables.0.datashare", name),
 			)

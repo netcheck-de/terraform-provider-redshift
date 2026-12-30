@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -20,12 +22,14 @@ import (
 type resourceClient struct {
 	// client executes statements within its configured warehouse.
 	client sqlclient.Client
-	// warehouse validates connection configuration and legacy state ownership before SQL execution.
+	// warehouse validates the connection configuration before SQL execution.
 	warehouse warehouseBinding
 	// database is the default administration database; resources may select another local database.
 	database types.String
 	// datashareARN performs read-only AWS discovery when a lookup needs a complete producer ARN.
 	datashareARN func(context.Context, shareSource) (string, error)
+	// region returns the warehouse's AWS Region, or "" when unknown; ARNs of its own objects need it.
+	region func(context.Context) string
 }
 
 // Configure receives the shared SQL client and configured connection selectors.
@@ -41,7 +45,7 @@ func (r *resourceClient) Configure(_ context.Context, req resource.ConfigureRequ
 	}
 
 	r.client, r.warehouse, r.database = data.client, data.warehouse, data.database
-	r.datashareARN = data.datashareARN
+	r.datashareARN, r.region = data.datashareARN, data.region
 }
 
 // idAttribute defines a computed import identity retained across unknown plans.
@@ -116,100 +120,79 @@ func identity(fields map[string]string) types.String {
 	return types.StringValue(string(encoded))
 }
 
-// bound preserves the ownership check for legacy IDs before refresh rewrites them without connection selectors.
-// New IDs are provider-relative; their containing database, when present, must still match the object being read.
-func (r *resourceClient) bound(id types.String, database string) error {
-	if id.IsNull() || id.IsUnknown() {
+// warehouseIdentityFields are the connection selectors that IDs carried before version 0.5.
+var warehouseIdentityFields = []string{"workgroup_name", "cluster_identifier", "endpoint"}
+
+// importIdentity imports an object whose ID holds exactly the given fields and records them.
+func importIdentity(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse, fields ...string) {
+	importFields(ctx, req, resp, importContract{required: fields})
+}
+
+// importContract describes the ID of a resource whose import takes more than required nonempty fields.
+type importContract struct {
+	// required fields must be present and nonempty; importFields records them as attributes.
+	required []string
+	// optional fields may be absent. The importer records them itself, because most need converting.
+	optional []string
+	// canonical optionally rewrites equivalent values to the ones Create records in the ID.
+	canonical func(fields map[string]string)
+}
+
+// importFields records the ID as Create does, along with the required fields, and returns every field as configured. It
+// rejects unknown fields, because an ignored one, such as a retired name, could select a wider object than intended.
+func importFields(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse, contract importContract) map[string]string {
+	var values map[string]string
+	if err := json.Unmarshal([]byte(req.ID), &values); err != nil {
+		resp.Diagnostics.AddError("Invalid import identity", "Expected a JSON object of strings: "+err.Error())
 		return nil
 	}
 
-	var fields map[string]string
-	if err := json.Unmarshal([]byte(id.ValueString()), &fields); err != nil {
-		return fmt.Errorf("invalid resource identity: %w", err)
-	}
+	var unknown []string
 
-	if len(fields) == 0 {
-		return fmt.Errorf("invalid resource identity: expected a nonempty JSON object")
-	}
-
-	bindings := 0
-
-	for _, field := range warehouseIdentityFields {
-		if _, present := fields[field]; present {
-			bindings++
-
-			if field != r.warehouse.field || fields[field] != r.warehouse.value.ValueString() {
-				return fmt.Errorf("provider warehouse or database differs from the resource identity; migrate explicitly")
-			}
+	for _, field := range slices.Sorted(maps.Keys(values)) {
+		if !slices.Contains(contract.required, field) && !slices.Contains(contract.optional, field) {
+			unknown = append(unknown, field)
 		}
 	}
 
-	if bindings > 1 || (bindings == 1 && fields["database"] != database) ||
-		(bindings == 0 && fields["database"] != "" && fields["database"] != database) {
-		return fmt.Errorf("provider warehouse or database differs from the resource identity; migrate explicitly")
+	if len(unknown) != 0 {
+		accepted := "The identity must contain " + strings.Join(contract.required, ", ")
+		if len(contract.optional) != 0 {
+			accepted += " and may contain " + strings.Join(contract.optional, ", ")
+		}
+
+		resp.Diagnostics.AddError("Invalid import identity", "Unknown fields: "+strings.Join(unknown, ", ")+". "+accepted+".")
+
+		return nil
 	}
 
-	return nil
-}
-
-// warehouseIdentityFields recognizes the connection selectors carried by historical IDs.
-var warehouseIdentityFields = []string{"workgroup_name", "cluster_identifier", "endpoint"}
-
-// normalizeLegacyIdentity removes connection context from a validated ID, retaining its containing database only
-// for database-scoped objects. New IDs are constructed independently by identity.
-func normalizeLegacyIdentity(id types.String, databaseScoped bool) types.String {
-	if id.IsNull() || id.IsUnknown() {
-		return id
-	}
-
-	var fields map[string]string
-	if err := json.Unmarshal([]byte(id.ValueString()), &fields); err != nil {
-		return id
-	}
-
-	for _, field := range warehouseIdentityFields {
-		delete(fields, field)
-	}
-
-	if !databaseScoped {
-		delete(fields, "database")
-	}
-
-	return identity(fields)
-}
-
-// importIdentity accepts only provider-relative tuples; legacy connection context is supported only in stored state.
-func importIdentity(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse, fields ...string) {
-	var values map[string]string
-	if err := json.Unmarshal([]byte(req.ID), &values); err != nil {
-		resp.Diagnostics.AddError("Invalid import identity", "Expected a JSON object: "+err.Error())
-		return
-	}
-
-	for _, field := range warehouseIdentityFields {
-		if _, present := values[field]; present {
-			resp.Diagnostics.AddError("Invalid import identity", "Remove connection selector "+field+" from the import identity.")
-			return
+	for _, field := range contract.optional {
+		// Only routine arguments have a meaningful empty value: a routine without arguments.
+		if value, present := values[field]; present && value == "" && field != routineIdentityArguments {
+			resp.Diagnostics.AddError("Invalid import identity", "Field "+field+" is empty; remove it instead.")
+			return nil
 		}
 	}
 
-	if _, present := values["database"]; present && !slices.Contains(fields, "database") {
-		resp.Diagnostics.AddError("Invalid import identity", "The administration database is not part of this resource's import identity; remove database.")
-		return
-	}
-
-	for _, field := range fields {
+	for _, field := range contract.required {
 		if values[field] == "" {
 			resp.Diagnostics.AddError("Invalid import identity", "Missing nonempty field "+field+".")
-			return
+			return nil
 		}
 	}
 
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+	recorded := maps.Clone(values)
+	if contract.canonical != nil {
+		contract.canonical(recorded)
+	}
 
-	for _, field := range fields {
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), identity(recorded))...)
+
+	for _, field := range contract.required {
 		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(field), values[field])...)
 	}
+
+	return values
 }
 
 // privateState reads provider private state, which plan modifier, import, and update requests and responses share.

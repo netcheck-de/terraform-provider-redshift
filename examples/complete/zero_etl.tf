@@ -137,9 +137,7 @@ resource "aws_rds_integration" "zero_etl" {
 }
 
 locals {
-  # SVV_INTEGRATION identifies the integration by the last segment of its ARN.
   zero_etl_integration_arn = local.zero_etl_enabled ? (local.zero_etl_dynamodb ? aws_redshift_integration.zero_etl[0].arn : aws_rds_integration.zero_etl[0].arn) : null
-  zero_etl_integration_id  = local.zero_etl_enabled ? element(reverse(split(":", local.zero_etl_integration_arn)), 0) : null
 }
 
 # The destination is read-only and replicates with the admin connection's permissions. Destroying it drops the
@@ -150,7 +148,7 @@ resource "redshift_database" "zero_etl" {
   name     = "example_zero_etl"
 
   integration {
-    integration_id   = local.zero_etl_integration_id
+    integration_id   = local.zero_etl_integration_arn
     source_database  = local.zero_etl_source_database
     refresh_interval = local.zero_etl_dynamodb ? (var.zero_etl_reconcile_settings ? 1800 : 900) : 600
     auto_remediation = local.zero_etl_dynamodb ? var.zero_etl_reconcile_settings : null
@@ -167,7 +165,7 @@ data "redshift_database" "zero_etl" {
     postcondition {
       condition = try(
         upper(self.database_type) == "LOCAL" &&
-        self.integration.integration_id == local.zero_etl_integration_id &&
+        endswith(local.zero_etl_integration_arn, ":${self.integration.integration_id}") &&
         self.integration.source_database == local.zero_etl_source_database &&
         self.integration.refresh_interval == redshift_database.zero_etl[0].integration.refresh_interval &&
         (local.zero_etl_dynamodb ? self.integration.auto_remediation == var.zero_etl_reconcile_settings : true),

@@ -16,7 +16,7 @@ import (
 func discoveryFilter(description string, choices ...string) schema.StringAttribute {
 	validators := []validator.String{stringvalidator.LengthAtLeast(1)}
 	if len(choices) != 0 {
-		validators = append(validators, stringvalidator.OneOfCaseInsensitive(choices...))
+		validators = append(validators, keywordOneOf(choices...))
 	}
 
 	return schema.StringAttribute{Optional: true, MarkdownDescription: description, Validators: validators}
@@ -32,7 +32,7 @@ func discoveryDatabaseFilter(objects string) schema.StringAttribute {
 func discoveryGranteeTypeFilter() schema.StringAttribute {
 	return schema.StringAttribute{
 		Optional: true, MarkdownDescription: "Only grants to `USER`, `ROLE`, `GROUP`, or `PUBLIC` identities.",
-		Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.OneOf(grantGranteeTypes...)},
+		Validators: []validator.String{keywordOneOf(grantGranteeTypes...)},
 	}
 }
 

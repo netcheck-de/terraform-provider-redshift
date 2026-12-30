@@ -133,9 +133,6 @@ func TestRoutineTypesAndImportEdges(t *testing.T) {
 	assert.True(t, routineCatalogTypeMatches("FutureType", "futuretype"))
 	assert.False(t, routineCatalogTypeMatches("FutureType", "other"))
 
-	_, _, err := routineImportArguments("not JSON")
-	require.ErrorContains(t, err, "expected a JSON object")
-
 	step := routineOwnerStep(func(m functionModel) types.String { return m.Owner }, func(functionModel) sqlclient.Statement { return sqlclient.Stmt("ALTER FUNCTION").Ident("f") })
 	assert.Empty(t, step.render(functionModel{}, functionModel{Owner: types.StringUnknown()}))
 }

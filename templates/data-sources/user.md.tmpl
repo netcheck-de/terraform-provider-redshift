@@ -31,5 +31,5 @@ SELECT ... FROM svv_user_info WHERE user_name = 'name';
 
 ## Read Behavior
 
-`id` (String, computed) is the observed user's JSON identity, using the same warehouse, provider database, and name keys
-as the paired resource. Whether the password is disabled is not reported, because the catalog does not document it.
+`id` (String, computed) is the observed user's JSON identity, using the same `name` key as the paired resource. Whether
+the password is disabled is not reported, because the catalog does not document it.

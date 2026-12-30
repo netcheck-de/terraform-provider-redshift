@@ -19,11 +19,11 @@ and [REVOKE](https://docs.aws.amazon.com/redshift/latest/dg/r_REVOKE.html#revoke
 
 ```terraform
 resource "redshift_column_grant" "events" {
-  database_name = "analytics"
-  schema_name   = "reporting"
-  object_name   = "events"
-  grantee       = redshift_role.analysts.name
-  grantee_type  = "ROLE"
+  database     = "analytics"
+  schema       = "reporting"
+  relation     = "events"
+  grantee      = redshift_role.analysts.name
+  grantee_type = "ROLE"
   privileges = {
     SELECT = ["id", "label", "created_at"]
     UPDATE = ["label"]
@@ -37,12 +37,12 @@ resource "redshift_column_grant" "events" {
 
 ### Required
 
-- `database_name` (String) Local database containing the table or view.
+- `database` (String) Local database containing the table or view.
 - `grantee` (String) Receiving identity name; use `public` for `PUBLIC`.
 - `grantee_type` (String) `ROLE`, `USER`, `GROUP`, or `PUBLIC`.
-- `object_name` (String) Table, view, or materialized view whose columns are granted; late-binding views do not support column privileges.
 - `privileges` (Map of Set of String) Exact explicit column privileges: a map from `SELECT` or `UPDATE` to the set of column names that hold it. Views accept only `SELECT`. Column names are quoted; write them as the catalog stores them, which is lower case unless `enable_case_sensitive_identifier` is on. An empty map revokes every column privilege of this tuple; updated in place.
-- `schema_name` (String) Schema containing the table or view.
+- `relation` (String) Table, view, or materialized view whose columns are granted; late-binding views do not support column privileges.
+- `schema` (String) Schema containing the table or view.
 
 ### Read-Only
 
@@ -55,10 +55,10 @@ Simplified SQL used by the provider to manage this resource.
 
 ```sql
 -- Grant column privileges.
-GRANT privilege (column, ...) ON TABLE database_name.schema_name.object_name TO ...;
+GRANT privilege (column, ...) ON TABLE database.schema.relation TO ...;
 
 -- Revoke column privileges.
-REVOKE privilege (column, ...) ON TABLE database_name.schema_name.object_name FROM ...;
+REVOKE privilege (column, ...) ON TABLE database.schema.relation FROM ...;
 ```
 
 ## Lifecycle and Ownership
@@ -91,7 +91,7 @@ grant.
 
 | Change                                                                       | Result                                                                                                                        |
 |------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
-| `database_name`, `schema_name`, or `object_name`                             | replaces the grant: they name another relation, so the old relation's column privileges are revoked and the new one's granted |
+| `database`, `schema`, or `relation`                                          | replaces the grant: they name another relation, so the old relation's column privileges are revoked and the new one's granted |
 | `grantee` or `grantee_type`                                                  | replaces the grant: the grantee is part of the tuple                                                                          |
 | column added to the `SELECT` or `UPDATE` set of `privileges`, or a key added | `GRANT SELECT (column, ...) ON TABLE ... TO ...` or `GRANT UPDATE (...)` with the added columns                               |
 | column removed from a set, or a key removed                                  | `REVOKE SELECT (column, ...) ON TABLE ... FROM ...` or `REVOKE UPDATE (...)` with the removed columns                         |
@@ -116,9 +116,9 @@ again.
 
 ```terraform
 resource "redshift_column_grant" "readers" {
-  database_name = "warehouse"
-  schema_name   = "serving"
-  object_name   = "events"
+  database = "warehouse"
+  schema   = "serving"
+  relation   = "events"
   grantee_type  = "ROLE"
   grantee       = "example:readers"
 
@@ -155,11 +155,11 @@ Use an `import` block with a JSON identity:
 import {
   to = redshift_column_grant.events
   id = jsonencode({
-    database_name = "analytics"
-    schema_name   = "reporting"
-    object_name   = "events"
-    grantee       = "analysts"
-    grantee_type  = "ROLE"
+    database     = "analytics"
+    schema       = "reporting"
+    relation     = "events"
+    grantee      = "analysts"
+    grantee_type = "ROLE"
   })
 }
 ```
@@ -168,5 +168,5 @@ Alternatively, use `terraform import`:
 
 ```shell
 terraform import redshift_column_grant.events \
-  '{"database_name":"analytics","schema_name":"reporting","object_name":"events","grantee":"analysts","grantee_type":"ROLE"}'
+  '{"database":"analytics","schema":"reporting","relation":"events","grantee":"analysts","grantee_type":"ROLE"}'
 ```

@@ -17,12 +17,12 @@ overload, without managing them. See AWS
 data "redshift_routine_parameters" "upper" {
   database     = "warehouse"
   schema       = "public"
-  routine_name = "f_upper"
+  routine      = "f_upper"
   routine_type = "FUNCTION"
 }
 
 output "upper_inputs" {
-  value = [for parameter in data.redshift_routine_parameters.upper.routine_parameters : parameter.data_type if parameter.mode == "IN"]
+  value = [for parameter in data.redshift_routine_parameters.upper.routine_parameters : parameter.type if parameter.mode == "IN"]
 }
 ```
 
@@ -33,7 +33,7 @@ output "upper_inputs" {
 ### Optional
 
 - `database` (String) Database whose routines are listed; defaults to the provider's `database`.
-- `routine_name` (String) Only routines with this exact name, including every overload.
+- `routine` (String) Only routines with this exact name, including every overload.
 - `routine_type` (String) Only routines of this type: `FUNCTION` or `PROCEDURE`.
 - `schema` (String) Only routines in this schema.
 
@@ -48,14 +48,14 @@ output "upper_inputs" {
 Read-Only:
 
 - `arguments` (List of String) Input argument types that identify the routine's overload, as the catalog reports them but in uppercase, such as `INTEGER`.
-- `data_type` (String) Parameter data type, as `SHOW PARAMETERS` reports it but in uppercase, such as `CHARACTER VARYING`.
 - `database` (String) Database containing the routine.
 - `mode` (String) `IN`, `OUT`, `INOUT`, or `RETURN` for a function's result.
+- `name` (String) Parameter name; empty for unnamed parameters and the `RETURN` row.
 - `ordinal_position` (Number) Position of the parameter, starting at 1; `0` for a function's `RETURN` row.
-- `parameter_name` (String) Parameter name; empty for unnamed parameters and the `RETURN` row.
-- `routine_name` (String) Name of the function or procedure.
+- `routine` (String) Name of the function or procedure.
 - `routine_type` (String) `FUNCTION` or `PROCEDURE`.
 - `schema` (String) Schema containing the routine.
+- `type` (String) Parameter data type, as `SHOW PARAMETERS` reports it but in uppercase, such as `CHARACTER VARYING`.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements
@@ -70,13 +70,13 @@ SELECT ... FROM svv_redshift_databases WHERE database_name = '...' AND database_
 SELECT ... FROM pg_proc_info WHERE prokind IN ('f', 'p') AND nspname = '...' AND proname = '...';
 
 -- Read each overload's parameters.
-SHOW PARAMETERS OF { FUNCTION | PROCEDURE } database.schema.routine_name(arguments);
+SHOW PARAMETERS OF { FUNCTION | PROCEDURE } database.schema.routine(arguments);
 ```
 
 ## Read Behavior
 
 The listing first finds the matching overloads in `pg_proc_info` and then runs `SHOW PARAMETERS` once per overload, so
-narrow it with `schema` and `routine_name`. Functions add a `RETURN` row at position `0` for their result. Viewing a
+narrow it with `schema` and `routine`. Functions add a `RETURN` row at position `0` for their result. Viewing a
 routine requires superuser, ownership, or `USAGE` on its schema and `EXECUTE` on the routine.
 
 A database that does not exist or is not local, such as a datashare consumer database, lists nothing. `id` contains the

@@ -93,9 +93,9 @@ provider "redshift" {
  database = %q
 }
 resource "redshift_object_grant" "model" {
- database_name = %q
- schema_name = %q
- object_name = "grant_model"
+ database = %q
+ schema = %q
+ object = "grant_model"
  object_type = "MODEL"
  grantee = %q
  grantee_type = %q
@@ -103,9 +103,9 @@ resource "redshift_object_grant" "model" {
  grant_option_privileges = %s
 }
 data "redshift_object_grant" "model" {
- database_name = redshift_object_grant.model.database_name
- schema_name = redshift_object_grant.model.schema_name
- object_name = redshift_object_grant.model.object_name
+ database = redshift_object_grant.model.database
+ schema = redshift_object_grant.model.schema
+ object = redshift_object_grant.model.object
  object_type = redshift_object_grant.model.object_type
  grantee = redshift_object_grant.model.grantee
  grantee_type = redshift_object_grant.model.grantee_type

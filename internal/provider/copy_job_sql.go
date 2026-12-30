@@ -84,7 +84,7 @@ func copyJobValidate(data copyJobModel) error {
 	}
 
 	if !data.IAMRole.IsUnknown() && !copyJobRolePattern.MatchString(data.IAMRole.ValueString()) {
-		return fmt.Errorf("iam_role %q must be an IAM role ARN; COPY JOB does not support the default role", data.IAMRole.ValueString())
+		return fmt.Errorf("iam_role_arn %q must be an IAM role ARN; COPY JOB does not support the default role", data.IAMRole.ValueString())
 	}
 
 	return copyValidateKnown(data.Format, data.FormatArgument, data.Parameters, true)

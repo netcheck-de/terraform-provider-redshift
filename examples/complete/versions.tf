@@ -16,7 +16,7 @@ terraform {
     }
     redshift = {
       source  = "netcheck-de/redshift"
-      version = "~> 0.6"
+      version = "~> 0.8"
     }
   }
 }

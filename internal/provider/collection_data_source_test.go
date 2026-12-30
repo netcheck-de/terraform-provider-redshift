@@ -24,8 +24,8 @@ func TestMultiQueryListingsReportSQLFailures(t *testing.T) {
 		filters map[string]string
 	}{
 		{"external tables", newExternalTablesDataSource, nil},
-		{"scoped grants", newGrantsDataSource, map[string]string{"database_name": "analytics"}},
-		{"object grants", newObjectGrantsDataSource, map[string]string{"database_name": "analytics", "object_type": "DATABASE"}},
+		{"scoped grants", newGrantsDataSource, map[string]string{"database": "analytics"}},
+		{"object grants", newObjectGrantsDataSource, map[string]string{"database": "analytics", "object_type": "DATABASE"}},
 		{"role grants", newRoleGrantsDataSource, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -260,20 +260,20 @@ var localListings = map[string]struct {
 	factory func() datasource.DataSource
 	field   string
 }{
-	"column_grants":              {newColumnGrantsDataSource, "database_name"},
-	"comments":                   {newCommentsDataSource, "database_name"},
+	"column_grants":              {newColumnGrantsDataSource, "database"},
+	"comments":                   {newCommentsDataSource, "database"},
 	"constraints":                {newConstraintsDataSource, "database"},
 	"copy_jobs":                  {newCopyJobsDataSource, "database"},
 	"datashare_memberships":      {newDatashareMembershipsDataSource, "database"},
 	"datashare_schemas":          {newDatashareSchemasDataSource, "database"},
 	"datashare_tables":           {newDatashareTablesDataSource, "database"},
-	"default_privileges":         {newDefaultPrivilegesDataSource, "database_name"},
+	"default_privileges":         {newDefaultPrivilegesDataSource, "database"},
 	"external_functions":         {newExternalFunctionsDataSource, "database"},
 	"external_partitions":        {newExternalPartitionsDataSource, "database"},
 	"external_schemas":           {newExternalSchemasDataSource, "database"},
 	"external_tables":            {newExternalTablesDataSource, "database"},
 	"functions":                  {newFunctionsDataSource, "database"},
-	"language_grants":            {newLanguageGrantsDataSource, "database_name"},
+	"language_grants":            {newLanguageGrantsDataSource, "database"},
 	"masking_policy_attachments": {newMaskingPolicyAttachmentsDataSource, "database"},
 	"materialized_views":         {newMaterializedViewsDataSource, "database"},
 	"models":                     {newModelsDataSource, "database"},
@@ -341,6 +341,10 @@ func TestCollectionFiltersRejectEmptyStrings(t *testing.T) {
 			text, ok := filter.(schema.StringAttribute)
 			if !ok {
 				continue
+			}
+
+			if keywordChoices(text.Validators) != nil {
+				continue // An empty string is not one of the choices.
 			}
 
 			var descriptions []string

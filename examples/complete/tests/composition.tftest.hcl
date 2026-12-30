@@ -69,9 +69,9 @@ override_data {
   values = {
     id                 = "database-lookup-identity"
     datashare_arn      = "arn:aws:redshift:eu-central-1:111111111111:datashare:11111111-2222-3333-4444-555555555555/example_share"
-    database_type      = "shared"
+    database_type      = "SHARED"
     with_permissions   = true
-    share_name         = "example_share"
+    datashare          = "example_share"
     producer_account   = "111111111111"
     producer_namespace = "11111111-2222-3333-4444-555555555555"
   }
@@ -159,14 +159,14 @@ run "private_same_account_defaults" {
   }
   assert {
     condition = (
-      redshift_datashare_grant.consumer.namespace_id == aws_redshiftserverless_namespace.consumer.namespace_id &&
-      redshift_datashare_grant.consumer.account_id == null &&
+      redshift_datashare_grant.consumer.consumer_namespace == aws_redshiftserverless_namespace.consumer.namespace_id &&
+      redshift_datashare_grant.consumer.consumer_account == null &&
       length(aws_redshift_data_share_authorization.consumer) == 0 && length(aws_redshift_data_share_consumer_association.this) == 0 &&
-      local.datashare_arn == "arn:aws:redshift:eu-central-1:111111111111:datashare:11111111-2222-3333-4444-555555555555/example_share" &&
-      redshift_database.shared.datashare_arn == local.datashare_arn && redshift_database.shared.with_permissions &&
+      redshift_datashare.producer.arn == "arn:aws:redshift:eu-central-1:111111111111:datashare:11111111-2222-3333-4444-555555555555/example_share" &&
+      redshift_database.shared.datashare_arn == redshift_datashare.producer.arn && redshift_database.shared.with_permissions &&
       redshift_database.shared.timeouts.create == "15m" &&
       !redshift_datashare.producer.publicly_accessible && redshift_datashare_schema.source.include_new &&
-      redshift_datashare_table.source.schema == "public" && redshift_datashare_table.source.table == "fixture"
+      redshift_datashare_table.source.schema == "public" && redshift_datashare_table.source.relation == "fixture"
     )
     error_message = "Same-account sharing must grant only the consumer namespace and derive the share ARN from the provisioned producer namespace."
   }
@@ -180,7 +180,7 @@ run "private_same_account_defaults" {
       toset(keys(redshift_grant.shared_read)) == toset(["DATABASE", "SCHEMAS", "TABLES"]) &&
       redshift_grant.shared_read["DATABASE"].privileges == toset(["USAGE"]) &&
       redshift_grant.shared_read["SCHEMAS"].privileges == toset(["USAGE"]) && redshift_grant.shared_read["TABLES"].privileges == toset(["SELECT"]) &&
-      alltrue([for scope, grant in redshift_grant.shared_read : grant.database_name == redshift_database.shared.name && grant.role == redshift_role.readers.name && grant.scope == scope])
+      alltrue([for scope, grant in redshift_grant.shared_read : grant.database == redshift_database.shared.name && grant.grantee == redshift_role.readers.name && grant.scope == scope])
     )
     error_message = "Ordinary reader/operator roles must wire users, groups, and least-privilege shared-database access without SSO."
   }
@@ -189,15 +189,15 @@ run "private_same_account_defaults" {
       redshift_user.reader.password_wo_version == 1 &&
       redshift_user.loader.create_database && !redshift_user.loader.superuser && redshift_user.loader.password_wo_version == 1 &&
       redshift_system_grant.operators.privileges == toset(["CREATE ROLE"]) &&
-      redshift_grant.local_schema_tables.scope == "TABLES" && redshift_grant.local_schema_tables.schema_name == redshift_schema.local.name &&
-      redshift_grant.local_schema_functions.scope == "FUNCTIONS" && redshift_grant.local_schema_functions.role == redshift_role.readers.name &&
-      redshift_grant.local_schema_procedures.scope == "PROCEDURES" && redshift_grant.local_schema_procedures.role == redshift_role.operators.name &&
-      redshift_object_grant.loader_events.object_type == "TABLE" && redshift_object_grant.loader_events.object_name == local.local_table_name &&
+      redshift_grant.local_schema_tables.scope == "TABLES" && redshift_grant.local_schema_tables.schema == redshift_schema.local.name &&
+      redshift_grant.local_schema_functions.scope == "FUNCTIONS" && redshift_grant.local_schema_functions.grantee == redshift_role.readers.name &&
+      redshift_grant.local_schema_procedures.scope == "PROCEDURES" && redshift_grant.local_schema_procedures.grantee == redshift_role.operators.name &&
+      redshift_object_grant.loader_events.object_type == "TABLE" && redshift_object_grant.loader_events.object == local.local_table_name &&
       redshift_object_grant.loader_events.grantee_type == "USER" && redshift_object_grant.loader_events.grantee == redshift_user.loader.name &&
       redshift_object_grant.operators_database.object_type == "DATABASE" && redshift_object_grant.operators_database.grantee_type == "ROLE" &&
       redshift_object_grant.public_schema_usage.grantee_type == "PUBLIC" && redshift_object_grant.public_schema_usage.grantee == "public" &&
       redshift_default_privilege.reader_tables.grantee_type == "GROUP" &&
-      redshift_default_privilege.reader_schema_tables.schema_name == redshift_schema.local.name &&
+      redshift_default_privilege.reader_schema_tables.schema == redshift_schema.local.name &&
       redshift_default_privilege.reader_schema_tables.grantee_type == "ROLE" &&
       toset(keys(redshift_default_privilege.operator_routines)) == toset(["FUNCTIONS", "PROCEDURES"]) &&
       length(redshift_assumerole_grant.loader) == 1 && redshift_assumerole_grant.loader[0].iam_role_arn == aws_iam_role.consumer.arn &&
@@ -208,12 +208,12 @@ run "private_same_account_defaults" {
   assert {
     condition = (
       toset([for comment in [redshift_comment.local_schema, redshift_comment.local_database, redshift_comment.local_table, redshift_comment.local_column, redshift_comment.local_view] : comment.object_type]) == toset(["SCHEMA", "DATABASE", "TABLE", "COLUMN", "VIEW"]) &&
-      redshift_comment.local_column.column_name == "label" && redshift_comment.local_view.object_name == local.local_view_name &&
+      redshift_comment.local_column.column == "label" && redshift_comment.local_view.object == local.local_view_name &&
       aws_redshiftdata_statement.local_table.database == redshift_database.local.name &&
       strcontains(aws_redshiftdata_statement.local_view.sql, "public.${local.local_table_name}") &&
       redshift_external_schema.glue.region == var.region && redshift_external_schema.glue.refresh_revision == "1" &&
       toset(keys(redshift_grant.share_schema)) == toset(["SCHEMA", "TABLES"]) &&
-      alltrue([for scope, grant in redshift_grant.share_schema : grant.datashare == redshift_datashare.grants.name && grant.role == null]) &&
+      alltrue([for scope, grant in redshift_grant.share_schema : grant.grantee == redshift_datashare.grants.name && grant.grantee_type == "DATASHARE"]) &&
       redshift_grant.share_schema["TABLES"].privileges == toset(["SELECT"])
     )
     error_message = "Every comment target type, the external schema revision, and datashare-recipient grants must be wired."
@@ -280,8 +280,8 @@ run "private_same_account_defaults" {
   assert {
     condition = (
       output.shared_database_metadata == {
-        id               = "database-lookup-identity", name = redshift_database.shared.name, datashare_arn = local.datashare_arn,
-        database_type    = "shared", with_permissions = true, share_name = "example_share",
+        id               = "database-lookup-identity", name = redshift_database.shared.name, datashare_arn = redshift_datashare.producer.arn,
+        database_type    = "SHARED", with_permissions = true, datashare = "example_share",
         producer_account = "111111111111", producer_namespace = "11111111-2222-3333-4444-555555555555"
       } &&
       output.schema_owner == "observed_schema_owner" && output.external_glue_database == "observed_glue_catalog" &&
@@ -615,13 +615,13 @@ run "cross_account_sharing" {
   }
   assert {
     condition = (
-      redshift_datashare_grant.consumer.account_id == "222222222222" && redshift_datashare_grant.consumer.namespace_id == null &&
+      redshift_datashare_grant.consumer.consumer_account == "222222222222" && redshift_datashare_grant.consumer.consumer_namespace == null &&
       length(aws_redshift_data_share_authorization.consumer) == 1 && length(aws_redshift_data_share_consumer_association.this) == 1 &&
       aws_redshift_data_share_authorization.consumer[0].consumer_identifier == "222222222222" &&
-      aws_redshift_data_share_authorization.consumer[0].data_share_arn == local.datashare_arn &&
-      aws_redshift_data_share_consumer_association.this[0].data_share_arn == local.datashare_arn &&
+      aws_redshift_data_share_authorization.consumer[0].data_share_arn == redshift_datashare.producer.arn &&
+      aws_redshift_data_share_consumer_association.this[0].data_share_arn == redshift_datashare.producer.arn &&
       aws_redshift_data_share_consumer_association.this[0].consumer_arn == aws_redshiftserverless_namespace.consumer.arn &&
-      !aws_redshift_data_share_consumer_association.this[0].allow_writes && redshift_database.shared.datashare_arn == local.datashare_arn &&
+      !aws_redshift_data_share_consumer_association.this[0].allow_writes && redshift_database.shared.datashare_arn == redshift_datashare.producer.arn &&
       length(aws_glue_resource_policy.fixture) == 1 &&
       jsondecode(aws_glue_resource_policy.fixture[0].policy).Statement[0].Principal.AWS == aws_iam_role.consumer.arn &&
       toset([for s in jsondecode(local.fixture_bucket_policy).Statement : s.Sid]) == toset([

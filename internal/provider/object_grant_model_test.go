@@ -15,7 +15,7 @@ import (
 // TestObjectGrantModelLifecycle grants EXECUTE on a model with its grant option, reads it back from
 // SVV_ML_MODEL_PRIVILEGES in the model's database, and revokes it.
 func TestObjectGrantModelLifecycle(t *testing.T) {
-	fields := map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_name": "summarizer", "object_type": "MODEL", "grantee_type": "USER", "grantee": "analyst"}
+	fields := map[string]string{"database": "warehouse", "schema": "serving", "object": "summarizer", "object_type": "MODEL", "grantee_type": "USER", "grantee": "analyst"}
 	r := newObjectGrantResource().(*privilegeResource)
 	c := &privilegeCatalog{values: map[string]bool{}, grantee: "analyst", kind: "user"}
 
@@ -51,7 +51,7 @@ func TestObjectGrantModelMissing(t *testing.T) {
 
 		return []sqlclient.Row{{"name": "exists"}}, nil
 	}))
-	fields := map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_name": "summarizer", "object_type": "MODEL", "grantee_type": "ROLE", "grantee": "readers"}
+	fields := map[string]string{"database": "warehouse", "schema": "serving", "object": "summarizer", "object_type": "MODEL", "grantee_type": "ROLE", "grantee": "readers"}
 	attributes := privilegeObject(t, r, fields).Attributes()
 	attributes["id"] = identity(fields)
 	state := testState(t, r, types.ObjectValueMust(privilegeObject(t, r, fields).AttributeTypes(context.Background()), attributes))

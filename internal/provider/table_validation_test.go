@@ -293,7 +293,6 @@ func TestTableRejectsKnownInvalidConfiguration(t *testing.T) {
 	}{
 		{"empty schema", func(m *tableModel) { m.Schema = types.StringValue("") }, "must be nonempty"},
 		{"mixed schema", func(m *tableModel) { m.Schema = types.StringValue("Mixed") }, "lowercase"},
-		{"backup", func(m *tableModel) { m.Backup = types.StringValue("INVALID") }, "backup"},
 		{"missing columns", func(m *tableModel) { m.Column = types.ListNull(types.ObjectType{AttrTypes: tableColumnAttributeTypes}) }, "column block"},
 		{"empty columns", func(m *tableModel) { m.Column = tableTestColumns() }, "between 1"},
 		{"null column block", func(m *tableModel) {

@@ -55,13 +55,13 @@ func TestAccDatasharing(t *testing.T) {
 resource "redshift_datashare_grant" "lake_formation" {
   database = redshift_datashare.local.database
   datashare = redshift_datashare.local.name
-  account_id = %q
+  consumer_account = %q
   via_data_catalog = true
 }
 data "redshift_datashare_grant" "lake_formation" {
   database = redshift_datashare_grant.lake_formation.database
   datashare = redshift_datashare_grant.lake_formation.datashare
-  account_id = redshift_datashare_grant.lake_formation.account_id
+  consumer_account = redshift_datashare_grant.lake_formation.consumer_account
   via_data_catalog = true
 }`, account)
 		grantDependency, grantCount = "redshift_datashare_grant.lake_formation", "1"
@@ -87,18 +87,18 @@ data "redshift_datashare" "local" {
 data "redshift_datashare_grant" "ungranted" {
   database = redshift_datashare.local.database
   datashare = redshift_datashare.local.name
-  namespace_id = redshift_datashare.local.producer_namespace
+  consumer_namespace = redshift_datashare.local.producer_namespace
 }
 resource "redshift_datashare_privilege" "operators" {
-  database_name = redshift_datashare.local.database
-  datashare_name = redshift_datashare.local.name
+  database = redshift_datashare.local.database
+  datashare = redshift_datashare.local.name
   grantee_type = "ROLE"
   grantee = redshift_role.operators.name
   privileges = ["ALTER", "SHARE"]
 }
 data "redshift_datashare_privilege" "operators" {
-  database_name = redshift_datashare_privilege.operators.database_name
-  datashare_name = redshift_datashare_privilege.operators.datashare_name
+  database = redshift_datashare_privilege.operators.database
+  datashare = redshift_datashare_privilege.operators.datashare
   grantee_type = "ROLE"
   grantee = redshift_datashare_privilege.operators.grantee
 }
@@ -110,12 +110,12 @@ data "redshift_inbound_datashares" "named" {
   depends_on = [redshift_datashare.local]
 }
 data "redshift_datashare_privileges" "share" {
-  datashare_name = redshift_datashare_privilege.operators.datashare_name
+  datashare = redshift_datashare_privilege.operators.datashare
   grantee = redshift_datashare_privilege.operators.grantee
   grantee_type = "ROLE"
 }
 data "redshift_datashare_privileges" "wrong_type" {
-  datashare_name = redshift_datashare_privilege.operators.datashare_name
+  datashare = redshift_datashare_privilege.operators.datashare
   grantee = redshift_datashare_privilege.operators.grantee
   grantee_type = "USER"
 }
@@ -127,7 +127,7 @@ data "redshift_datashare_grants" "share" {
 		resource.TestCheckResourceAttr("data.redshift_datashare_grant.ungranted", "exists", "false"),
 	}
 
-	for _, attribute := range []string{"id", "database", "name", "publicly_accessible", "owner", "share_id", "producer_account", "producer_namespace", "created_at"} {
+	for _, attribute := range []string{"id", "database", "name", "publicly_accessible", "owner", "datashare_id", "producer_account", "producer_namespace", "created_at"} {
 		checks = append(checks, resource.TestCheckResourceAttrPair("data.redshift_datashare.local", attribute, "redshift_datashare.local", attribute))
 	}
 
@@ -135,7 +135,7 @@ data "redshift_datashare_grants" "share" {
 		checks = append(checks,
 			resource.TestCheckResourceAttr("data.redshift_datashare_grant.lake_formation", "exists", "true"),
 			resource.TestCheckResourceAttr("data.redshift_datashare_grant.lake_formation", "via_data_catalog", "true"),
-			resource.TestCheckResourceAttrPair("data.redshift_datashare_grant.lake_formation", "account_id", "redshift_datashare_grant.lake_formation", "account_id"),
+			resource.TestCheckResourceAttrPair("data.redshift_datashare_grant.lake_formation", "consumer_account", "redshift_datashare_grant.lake_formation", "consumer_account"),
 		)
 	}
 
@@ -145,18 +145,18 @@ data "redshift_datashare_grants" "share" {
 			{Config: configuration, Check: resource.ComposeAggregateTestCheckFunc(
 				resource.ComposeAggregateTestCheckFunc(checks...),
 				resource.TestCheckResourceAttrSet("redshift_datashare.local", "owner"),
-				resource.TestCheckResourceAttrSet("redshift_datashare.local", "share_id"),
+				resource.TestCheckResourceAttrSet("redshift_datashare.local", "datashare_id"),
 				resource.TestCheckResourceAttrSet("redshift_datashare.local", "producer_namespace"),
 				resource.TestCheckResourceAttrSet("redshift_datashare.local", "created_at"),
 				resource.TestCheckResourceAttr("data.redshift_datashare_privilege.operators", "privileges.#", "2"),
 				resource.TestCheckResourceAttr("data.redshift_datashares.named", "datashares.#", "1"),
 				resource.TestCheckResourceAttrPair("data.redshift_datashares.named", "datashares.0.owner", "redshift_datashare.local", "owner"),
-				resource.TestCheckResourceAttrPair("data.redshift_datashares.named", "datashares.0.share_id", "redshift_datashare.local", "share_id"),
+				resource.TestCheckResourceAttrPair("data.redshift_datashares.named", "datashares.0.datashare_id", "redshift_datashare.local", "datashare_id"),
 				resource.TestCheckResourceAttrPair("data.redshift_datashares.named", "datashares.0.database", "redshift_datashare.local", "database"),
 				resource.TestCheckResourceAttr("data.redshift_inbound_datashares.named", "inbound_datashares.#", "0"),
 				resource.TestCheckResourceAttr("data.redshift_datashare_privileges.share", "datashare_privileges.#", "1"),
 				resource.TestCheckResourceAttr("data.redshift_datashare_privileges.wrong_type", "datashare_privileges.#", "0"),
-				resource.TestCheckResourceAttrPair("data.redshift_datashare_privileges.share", "datashare_privileges.0.database_name", "redshift_datashare.local", "database"),
+				resource.TestCheckResourceAttrPair("data.redshift_datashare_privileges.share", "datashare_privileges.0.database", "redshift_datashare.local", "database"),
 				resource.TestCheckResourceAttr("data.redshift_datashare_privileges.share", "datashare_privileges.0.grantee_type", "ROLE"),
 				resource.TestCheckResourceAttr("data.redshift_datashare_privileges.share", "datashare_privileges.0.privileges.#", "2"),
 				resource.TestCheckResourceAttr("data.redshift_datashare_grants.share", "datashare_grants.#", grantCount),

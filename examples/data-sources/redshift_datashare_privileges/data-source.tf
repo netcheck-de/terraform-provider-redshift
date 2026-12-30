@@ -1,5 +1,5 @@
 data "redshift_datashare_privileges" "reporting" {
-  datashare_name = "reporting"
+  datashare = "reporting"
 }
 
 output "share_administrators" {

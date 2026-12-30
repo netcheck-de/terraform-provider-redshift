@@ -55,8 +55,8 @@ SELECT ... FROM svv_rls_policy WHERE poldb = 'database' AND polname = 'name';
 
 ## Read Behavior
 
-`id` (String, computed) is the policy's JSON identity, using the same warehouse, database, and name keys as the paired
-resource. `predicate` is the catalog's rewritten form of the `USING` expression.
+`id` (String, computed) is the policy's JSON identity, using the same database and name keys as the paired resource.
+`predicate` is the catalog's rewritten form of the `USING` expression.
 
 A missing policy or database is an error. Regular users see only their own policies; superusers and `sys:secadmin`
 holders see all.

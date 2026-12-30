@@ -6,6 +6,6 @@ output "extfunction_checks" {
       "${function.schema}.${function.name}(${join(", ", function.arguments)}) -> ${function.return_type}"
     ]
     lambda_owners    = { for function in data.redshift_external_functions.example.external_functions : function.name => function.owner... }
-    upper_parameters = [for parameter in data.redshift_routine_parameters.upper.routine_parameters : "${parameter.mode} ${parameter.data_type}"]
+    upper_parameters = [for parameter in data.redshift_routine_parameters.upper.routine_parameters : "${parameter.mode} ${parameter.type}"]
   }
 }

@@ -40,8 +40,9 @@ resource "redshift_role" "fixture" {
 }
 resource "redshift_grant" "fixture" {
   count = 6
-  database_name = %q
-  role = redshift_role.fixture[floor(count.index / 3)].name
+  database = %q
+  grantee = redshift_role.fixture[floor(count.index / 3)].name
+  grantee_type = "ROLE"
   scope = ["DATABASE", "SCHEMAS", "TABLES"][count.index %% 3]
   privileges = count.index %% 3 == 2 ? ["SELECT"] : ["USAGE"]
 }

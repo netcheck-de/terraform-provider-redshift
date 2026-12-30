@@ -1,6 +1,6 @@
 terraform import redshift_object_grant.report \
-  '{"database_name":"analytics","schema_name":"reporting","object_name":"daily_summary","object_type":"TABLE","grantee":"report_readers","grantee_type":"GROUP"}'
+  '{"database":"analytics","schema":"reporting","object":"daily_summary","object_type":"TABLE","grantee":"report_readers","grantee_type":"GROUP"}'
 
-# Function overload: arguments as configured
+# Function overload: comma-separated argument types
 terraform import redshift_object_grant.score \
-  '{"database_name":"analytics","schema_name":"reporting","object_name":"f_score","object_type":"FUNCTION","arguments":"INTEGER, VARCHAR","grantee":"analyst","grantee_type":"USER"}'
+  '{"database":"analytics","schema":"reporting","object":"f_score","object_type":"FUNCTION","arguments":"INTEGER, VARCHAR","grantee":"analyst","grantee_type":"USER"}'

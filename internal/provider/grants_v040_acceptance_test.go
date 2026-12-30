@@ -40,23 +40,23 @@ resource "redshift_database" "local" { name = %q }
 `, name)
 	restricted := base + `
 resource "redshift_language_grant" "public_sql" {
-  database_name = redshift_database.local.name
-  language_name = "SQL"
+  database = redshift_database.local.name
+  language = "SQL"
   grantee = "public"
   grantee_type = "PUBLIC"
   privileges = []
   restore_default_on_destroy = true
 }
 resource "redshift_language_grant" "public_plpgsql" {
-  database_name = redshift_database.local.name
-  language_name = "PLPGSQL"
+  database = redshift_database.local.name
+  language = "PLPGSQL"
   grantee = "public"
   grantee_type = "PUBLIC"
   privileges = []
   restore_default_on_destroy = true
 }
 resource "redshift_default_privilege" "public" {
-  database_name = redshift_database.local.name
+  database = redshift_database.local.name
   object_type = "FUNCTIONS"
   grantee = "public"
   grantee_type = "PUBLIC"
@@ -66,19 +66,19 @@ resource "redshift_default_privilege" "public" {
 `
 	restored := base + `
 data "redshift_language_grant" "public_sql" {
-  database_name = redshift_database.local.name
-  language_name = "SQL"
+  database = redshift_database.local.name
+  language = "SQL"
   grantee = "public"
   grantee_type = "PUBLIC"
 }
 data "redshift_language_grant" "public_plpgsql" {
-  database_name = redshift_database.local.name
-  language_name = "PLPGSQL"
+  database = redshift_database.local.name
+  language = "PLPGSQL"
   grantee = "public"
   grantee_type = "PUBLIC"
 }
 data "redshift_default_privilege" "public" {
-  database_name = redshift_database.local.name
+  database = redshift_database.local.name
   object_type = "FUNCTIONS"
   grantee = "public"
   grantee_type = "PUBLIC"
@@ -111,46 +111,46 @@ func TestAccObjectGrantSharedDatabase(t *testing.T) {
 		return grantAcceptanceProvider(region, workgroup, database) + fmt.Sprintf(`
 resource "redshift_role" "reader" { name = %[1]q }
 resource "redshift_object_grant" "database" {
-  database_name = %[2]q
-  database_type = "shared"
+  database = %[2]q
+  database_type = "SHARED"
   object_type = "DATABASE"
   grantee = redshift_role.reader.name
   grantee_type = "ROLE"
   privileges = ["USAGE"]
 }
 resource "redshift_object_grant" "schema" {
-  database_name = %[2]q
-  database_type = "shared"
-  schema_name = %[3]q
+  database = %[2]q
+  database_type = "SHARED"
+  schema = %[3]q
   object_type = "SCHEMA"
   grantee = redshift_role.reader.name
   grantee_type = "ROLE"
   privileges = ["USAGE"]
 }
 resource "redshift_object_grant" "table" {
-  database_name = %[2]q
-  database_type = "shared"
-  schema_name = %[3]q
-  object_name = %[4]q
+  database = %[2]q
+  database_type = "SHARED"
+  schema = %[3]q
+  object = %[4]q
   object_type = "TABLE"
   grantee = redshift_role.reader.name
   grantee_type = "ROLE"
   privileges = [%[5]s]
 }
 data "redshift_object_grant" "table" {
-  database_name = redshift_object_grant.table.database_name
+  database = redshift_object_grant.table.database
   database_type = redshift_object_grant.table.database_type
-  schema_name = redshift_object_grant.table.schema_name
-  object_name = redshift_object_grant.table.object_name
+  schema = redshift_object_grant.table.schema
+  object = redshift_object_grant.table.object
   object_type = "TABLE"
   grantee = redshift_role.reader.name
   grantee_type = "ROLE"
   depends_on = [redshift_object_grant.table]
 }
 data "redshift_object_grants" "table" {
-  database_name = redshift_object_grant.table.database_name
-  schema_name = redshift_object_grant.table.schema_name
-  object_name = redshift_object_grant.table.object_name
+  database = redshift_object_grant.table.database
+  schema = redshift_object_grant.table.schema
+  object = redshift_object_grant.table.object
   object_type = "TABLE"
   grantee = redshift_role.reader.name
   grantee_type = "ROLE"

@@ -33,19 +33,19 @@ func TestGrantsItems(t *testing.T) {
 	items := grantsItems("warehouse", "", "", "", database)
 	if assert.Len(t, items, 2, "group, PUBLIC, object-level, schema, and other database rows are skipped") {
 		assert.Equal(t, types.StringValue("DATABASE"), items[0]["scope"])
-		assert.Equal(t, types.StringValue("readers"), items[0]["role"])
-		assert.Equal(t, types.StringNull(), items[0]["user"])
+		assert.Equal(t, types.StringValue("readers"), items[0]["grantee"])
+		assert.Equal(t, types.StringValue("ROLE"), items[0]["grantee_type"])
 		assert.Equal(t, stringSet("TEMPORARY"), items[0]["privileges"])
 		assert.Equal(t, types.StringValue("TABLES"), items[1]["scope"])
-		assert.Equal(t, types.StringValue("analyst"), items[1]["user"])
-		assert.Equal(t, types.StringNull(), items[1]["schema_name"])
+		assert.Equal(t, types.StringValue("analyst"), items[1]["grantee"])
+		assert.Equal(t, types.StringNull(), items[1]["schema"])
 		assert.Equal(t, stringSet("INSERT", "SELECT"), items[1]["privileges"])
 		assert.Equal(t, stringSet("SELECT"), items[1]["grant_option_privileges"])
 	}
 
-	assert.Len(t, grantsItems("warehouse", "", "readers", "", database), 1, "the role filter keeps only the role's tuples")
-	assert.Len(t, grantsItems("warehouse", "", "", "analyst", database), 1, "the user filter keeps only the user's tuples")
-	assert.Empty(t, grantsItems("warehouse", "", "analyst", "", database), "a role filter does not match a user of the same name")
+	assert.Len(t, grantsItems("warehouse", "", "readers", "", database), 1, "the grantee filter keeps only its tuples")
+	assert.Len(t, grantsItems("warehouse", "", "", "USER", database), 1, "the grantee type filter keeps only its tuples")
+	assert.Empty(t, grantsItems("warehouse", "", "analyst", "ROLE", database), "a role filter does not match a user of the same name")
 
 	schema := []sqlclient.Row{
 		{"database_name": "warehouse", "schema_name": "serving", "object_name": "serving", "object_type": "SCHEMA", "privilege_type": "USAGE", "identity_name": "ds:producer", "identity_type": "datashare", "admin_option": "f", "privilege_scope": "SCHEMA"},
@@ -57,11 +57,11 @@ func TestGrantsItems(t *testing.T) {
 	items = grantsItems("warehouse", "serving", "", "", schema)
 	if assert.Len(t, items, 2, "datashares hold only SCHEMA and TABLES grants, and other schemas are skipped") {
 		assert.Equal(t, types.StringValue("FUNCTIONS"), items[0]["scope"])
-		assert.Equal(t, types.StringValue("readers"), items[0]["role"])
-		assert.Equal(t, types.StringValue("serving"), items[0]["schema_name"])
+		assert.Equal(t, types.StringValue("readers"), items[0]["grantee"])
+		assert.Equal(t, types.StringValue("serving"), items[0]["schema"])
 		assert.Equal(t, types.StringValue("SCHEMA"), items[1]["scope"])
-		assert.Equal(t, types.StringValue("producer"), items[1]["datashare"])
-		assert.Equal(t, types.StringNull(), items[1]["role"])
+		assert.Equal(t, types.StringValue("producer"), items[1]["grantee"])
+		assert.Equal(t, types.StringValue("DATASHARE"), items[1]["grantee_type"])
 		assert.Equal(t, stringSet(), items[1]["grant_option_privileges"])
 	}
 }
@@ -77,20 +77,19 @@ func TestGrantsDatashareRoleRows(t *testing.T) {
 
 	items := grantsItems("warehouse", "serving", "", "", rows)
 	if assert.Len(t, items, 1) {
-		assert.Equal(t, types.StringValue("producer"), items[0]["datashare"])
-		assert.True(t, items[0]["role"].IsNull())
-		assert.True(t, items[0]["user"].IsNull())
+		assert.Equal(t, types.StringValue("producer"), items[0]["grantee"])
+		assert.Equal(t, types.StringValue("DATASHARE"), items[0]["grantee_type"])
 		assert.Equal(t, stringSet("SELECT"), items[0]["privileges"])
 	}
 
-	assert.Empty(t, grantsItems("warehouse", "serving", "ds:producer", "", rows))
-	assert.Empty(t, grantsItems("warehouse", "serving", "", "ds:producer", rows))
+	assert.Empty(t, grantsItems("warehouse", "serving", "producer", "ROLE", rows))
+	assert.Empty(t, grantsItems("warehouse", "serving", "ds:producer", "USER", rows))
 
 	rows[0]["identity_type"] = "user"
 
-	items = grantsItems("warehouse", "serving", "", "ds:producer", rows)
+	items = grantsItems("warehouse", "serving", "ds:producer", "USER", rows)
 	if assert.Len(t, items, 1) {
-		assert.Equal(t, types.StringValue("ds:producer"), items[0]["user"])
-		assert.True(t, items[0]["datashare"].IsNull())
+		assert.Equal(t, types.StringValue("ds:producer"), items[0]["grantee"])
+		assert.Equal(t, types.StringValue("USER"), items[0]["grantee_type"])
 	}
 }

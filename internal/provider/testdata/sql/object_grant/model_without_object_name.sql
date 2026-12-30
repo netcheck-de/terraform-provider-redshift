@@ -1,1 +1,1 @@
--- error: object_name is required for MODEL
+-- error: object is required for MODEL

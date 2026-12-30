@@ -37,16 +37,16 @@ func newHookedOptionGrantTestResource() resource.Resource {
 // GRANT SELECT ON TABLE … TO RLS POLICY uses.
 func newPolicyGrantTestResource() resource.Resource {
 	attributes := privilegeAttributes()
-	attributes["database_name"] = privilegeString("Local database containing the lookup table.", false)
-	attributes["schema_name"] = privilegeString("Schema containing the lookup table.", false)
-	attributes["object_name"] = privilegeString("Lookup table name.", false)
+	attributes["database"] = privilegeString("Local database containing the lookup table.", false)
+	attributes["schema"] = privilegeString("Schema containing the lookup table.", false)
+	attributes["table"] = privilegeString("Lookup table name.", false)
 	attributes["policy"] = privilegeString("RLS policy receiving the lookup privilege.", false)
 
 	return &privilegeResource{
-		name: "policy_grant_test", attributes: attributes, fields: []string{"database_name", "schema_name", "object_name", "policy"},
+		name: "policy_grant_test", attributes: attributes, fields: []string{"database", "schema", "table", "policy"},
 		grantOptions: true,
 		prepare: func(data types.Object) (privilegeTarget, error) {
-			database, schemaName, name := objectString(data, "database_name"), objectString(data, "schema_name"), objectString(data, "object_name")
+			database, schemaName, name := objectString(data, "database"), objectString(data, "schema"), objectString(data, "table")
 
 			checks, err := newCatalogChecks(localDatabaseQuery(database), objectGrantTableQuery(database, schemaName, name))
 			if err != nil {
@@ -73,10 +73,10 @@ func newPolicyGrantTestResource() resource.Resource {
 }
 
 // optionGrantFields is a user tuple on one table, the only recipient kind that can hold grant options.
-var optionGrantFields = map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_name": "orders", "object_type": "TABLE", "grantee_type": "USER", "grantee": "analyst"}
+var optionGrantFields = map[string]string{"database": "warehouse", "schema": "serving", "object": "orders", "object_type": "TABLE", "grantee_type": "USER", "grantee": "analyst"}
 
 // policyGrantFields is an RLS policy tuple on one lookup table.
-var policyGrantFields = map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_name": "regions", "policy": "region_filter"}
+var policyGrantFields = map[string]string{"database": "warehouse", "schema": "serving", "table": "regions", "policy": "region_filter"}
 
 // optionObject builds a permission model with privileges and their grant option subset.
 func optionObject(t *testing.T, r *privilegeResource, fields map[string]string, privileges, options []string) types.Object {
@@ -189,7 +189,7 @@ func TestPrivilegeGrantOptionValidation(t *testing.T) {
 		{name: "policy without options", factory: newPolicyGrantTestResource, fields: policyGrantFields, privileges: []string{"SELECT"}},
 		{name: "hook accepts", factory: newHookedOptionGrantTestResource, fields: map[string]string{"grantee_type": "ROLE", "grantee": "analyst"}, privileges: []string{"SELECT"}, options: []string{"SELECT"}},
 		{name: "hook rejects", factory: newHookedOptionGrantTestResource, fields: map[string]string{"grantee": "loader"}, privileges: []string{"SELECT"}, options: []string{"SELECT"}, err: "requires a user recipient"},
-		{name: "invalid recipient", factory: newPolicyGrantTestResource, fields: map[string]string{"policy": ""}, privileges: []string{"SELECT"}, err: "policy is required"},
+		{name: "invalid recipient", factory: newPolicyGrantTestResource, fields: map[string]string{"table": "regions", "policy": ""}, privileges: []string{"SELECT"}, err: "policy is required"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			r := test.factory().(*privilegeResource)

@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var _ = registerParity(parityCase{source: newLanguageGrantDataSource, resource: newLanguageGrantResource, selectors: []string{"database_name", "language_name", "grantee", "grantee_type"}})
+var _ = registerParity(parityCase{source: newLanguageGrantDataSource, resource: newLanguageGrantResource, selectors: []string{"database", "language", "grantee", "grantee_type"}})
 
 // TestLanguageGrantLookup observes a role's language USAGE and a user's grant option without reconciling them.
 func TestLanguageGrantLookup(t *testing.T) {
@@ -20,23 +20,23 @@ func TestLanguageGrantLookup(t *testing.T) {
 	c.localDB = true
 	exerciseCatalogLookup(t, newLanguageGrantDataSource, languageGrantBaseFields, map[string]attr.Value{"privileges": usage, "grant_option_privileges": types.SetValueMust(types.StringType, nil)}, c)
 
-	user := map[string]string{"database_name": "warehouse", "language_name": "SQL", "grantee": "analyst", "grantee_type": "USER"}
+	user := map[string]string{"database": "warehouse", "language": "SQL", "grantee": "analyst", "grantee_type": "USER"}
 	exerciseCatalogLookup(t, newLanguageGrantDataSource, user, map[string]attr.Value{"privileges": usage, "grant_option_privileges": usage}, &privilegeCatalog{values: map[string]bool{"USAGE": true}, admin: "t", grantee: "analyst", kind: "user"})
 }
 
 // TestLanguageGrantLookupCanonicalIdentity accepts a language in any case, keeps it as configured, and records the
 // canonical uppercase spelling in the identity, as Create does.
 func TestLanguageGrantLookupCanonicalIdentity(t *testing.T) {
-	fields := map[string]string{"database_name": "warehouse", "language_name": "sql", "grantee": "analyst", "grantee_type": "USER"}
+	fields := map[string]string{"database": "warehouse", "language": "sql", "grantee": "analyst", "grantee_type": "USER"}
 	source := newLanguageGrantDataSource()
 	state, diagnostics := readSource(t, source, catalogLookupObject(t, source, fields), &privilegeCatalog{values: map[string]bool{"USAGE": true}, grantee: "analyst", kind: "user"})
 	require.False(t, diagnostics.HasError(), "%v", diagnostics)
 
 	var observed types.Object
 	require.False(t, state.Get(context.Background(), &observed).HasError())
-	assert.Equal(t, types.StringValue("sql"), observed.Attributes()["language_name"])
+	assert.Equal(t, types.StringValue("sql"), observed.Attributes()["language"])
 
-	fields["language_name"] = "SQL"
+	fields["language"] = "SQL"
 	assertLookupIdentity(t, observed.Attributes()["id"].(types.String), fields)
 }
 

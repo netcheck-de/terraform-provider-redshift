@@ -1,1 +1,1 @@
--- error: object_name is required for TABLE
+-- error: object is required for TABLE

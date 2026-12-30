@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var _ = registerParity(parityCase{source: newUserLockoutsDataSource, collection: true, filters: []string{"user_name"}})
+var _ = registerParity(parityCase{source: newUserLockoutsDataSource, collection: true, filters: []string{"user"}})
 
 // TestUserLockoutsSQL pins SHOW USER LOCKOUT, which has no filter clause.
 func TestUserLockoutsSQL(t *testing.T) {
@@ -36,8 +36,8 @@ func TestUserLockoutsList(t *testing.T) {
 		users   []string
 	}{
 		{"all", nil, []string{"data_analyst", "report_user", "sales_user"}},
-		{"one", map[string]string{"user_name": "sales_user"}, []string{"sales_user"}},
-		{"none", map[string]string{"user_name": "sales"}, nil},
+		{"one", map[string]string{"user": "sales_user"}, []string{"sales_user"}},
+		{"none", map[string]string{"user": "sales"}, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var statements []string
@@ -58,18 +58,18 @@ func TestUserLockoutsList(t *testing.T) {
 
 			for index, name := range test.users {
 				item := items[index].(types.Object).Attributes()
-				assert.Equal(t, types.StringValue(name), item["user_name"])
+				assert.Equal(t, types.StringValue(name), item["user"])
 
 				if name == "sales_user" {
 					assert.Equal(t, map[string]attr.Value{
-						"user_name": types.StringValue("sales_user"), "is_locked": types.BoolValue(true), "lock_reason": types.StringValue("manual"),
+						"user": types.StringValue("sales_user"), "locked": types.BoolValue(true), "lock_reason": types.StringValue("MANUAL"),
 						"locked_at": types.StringValue("2026-08-10 09:15:44"), "last_failed_at": types.StringNull(),
 						"failed_login_attempts": types.Int64Value(0), "locked_by": types.Int64Value(100),
 					}, item)
 				}
 
 				if name == "report_user" {
-					assert.Equal(t, types.BoolValue(false), item["is_locked"])
+					assert.Equal(t, types.BoolValue(false), item["locked"])
 					assert.True(t, item["lock_reason"].IsNull())
 					assert.True(t, item["locked_by"].IsNull())
 					assert.Equal(t, types.Int64Value(2), item["failed_login_attempts"])

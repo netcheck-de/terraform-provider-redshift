@@ -22,21 +22,21 @@ func newColumnsDataSource() datasource.DataSource {
 		filters: map[string]schema.Attribute{
 			"database": discoveryDatabaseFilter("columns"),
 			"schema":   discoveryFilter("Only columns of relations in this schema."),
-			"table":    discoveryFilter("Only columns of relations with this name."),
+			"relation": discoveryFilter("Only columns of relations with this name."),
 		},
 		element: map[string]schema.Attribute{
 			"database":                 discoveryComputed("string", "Database containing the relation."),
 			"schema":                   discoveryComputed("string", "Schema containing the relation."),
-			"table":                    discoveryComputed("string", "Relation containing the column."),
+			"relation":                 discoveryComputed("string", "Relation containing the column."),
 			"name":                     discoveryComputed("string", "Column name."),
 			"ordinal_position":         discoveryComputed("int64", "Position of the column in the relation, starting at 1."),
-			"data_type":                discoveryComputed("string", "Data type name as the catalog reports it but in uppercase, such as `INTEGER` or `CHARACTER VARYING`, without length or precision."),
+			"type":                     discoveryComputed("string", "Data type in the form `column.type` of `redshift_table` accepts, such as `INTEGER`, `CHARACTER VARYING(64)`, or `NUMERIC(12,2)`."),
 			"character_maximum_length": discoveryComputed("int64", "Maximum length of a character column; `null` for other types."),
 			"numeric_precision":        discoveryComputed("int64", "Numeric precision as the catalog reports it: decimal digits for `DECIMAL`/`NUMERIC`, bits for integer types (for example 32 for `INTEGER` and 16 for `SMALLINT`); `null` for non-numeric types."),
 			"numeric_scale":            discoveryComputed("int64", "Numeric scale as the catalog reports it: digits after the decimal point for `DECIMAL`/`NUMERIC`, 0 for integer types; `null` for non-numeric types."),
 			"nullable":                 discoveryComputed("bool", "Whether the column accepts `NULL`; `null` when the catalog has no information."),
 			"default":                  discoveryComputed("string", "Default expression; `null` when the column has none."),
-			"remarks":                  discoveryComputed("string", "Comment on the column; `null` when it has none."),
+			"comment":                  discoveryComputed("string", "Comment on the column; `null` when it has none."),
 		},
 		list: columnsList,
 	})
@@ -46,7 +46,7 @@ func newColumnsDataSource() datasource.DataSource {
 func columnsList(ctx context.Context, client *resourceClient, filters types.Object) ([]map[string]attr.Value, error) {
 	database := discoveryDatabase(client, filters)
 
-	rows, err := client.selectRows(ctx, client.database.ValueString(), readColumnsQuery(database, objectString(filters, "schema"), objectString(filters, "table")))
+	rows, err := client.selectRows(ctx, client.database.ValueString(), readColumnsQuery(database, objectString(filters, "schema"), objectString(filters, "relation")))
 	if err != nil {
 		return nil, err
 	}
@@ -64,6 +64,33 @@ func columnsList(ctx context.Context, client *resourceClient, filters types.Obje
 	return items, nil
 }
 
+// columnsType completes the catalog's bare type name with the length or the precision and scale that SVV_ALL_COLUMNS
+// reports separately. A type that lacks them, or already has them, is reported as it is.
+func columnsType(row map[string]string) string {
+	name := sqlclient.CatalogType(row["data_type"])
+
+	var modifier string
+
+	switch name {
+	case "CHARACTER", "CHARACTER VARYING", "VARBYTE":
+		modifier = row["character_maximum_length"]
+	case "NUMERIC":
+		if row["numeric_precision"] != "" && row["numeric_scale"] != "" {
+			modifier = row["numeric_precision"] + "," + row["numeric_scale"]
+		}
+	}
+
+	if modifier == "" {
+		return name
+	}
+
+	if complete, err := sqlclient.TypeName(name + "(" + modifier + ")"); err == nil {
+		return string(complete)
+	}
+
+	return name
+}
+
 // columnsItem converts one SVV_ALL_COLUMNS row; a malformed number is an error rather than a silent null.
 func columnsItem(database string, row map[string]string) (map[string]attr.Value, error) {
 	if row["schema_name"] == "" || row["table_name"] == "" || row["column_name"] == "" {
@@ -71,13 +98,13 @@ func columnsItem(database string, row map[string]string) (map[string]attr.Value,
 	}
 
 	item := map[string]attr.Value{
-		"database":  types.StringValue(database),
-		"schema":    types.StringValue(row["schema_name"]),
-		"table":     types.StringValue(row["table_name"]),
-		"name":      types.StringValue(row["column_name"]),
-		"data_type": discoveryText(sqlclient.CatalogType(row["data_type"])),
-		"default":   discoveryText(row["column_default"]),
-		"remarks":   discoveryText(row["remarks"]),
+		"database": types.StringValue(database),
+		"schema":   types.StringValue(row["schema_name"]),
+		"relation": types.StringValue(row["table_name"]),
+		"name":     types.StringValue(row["column_name"]),
+		"type":     discoveryText(columnsType(row)),
+		"default":  discoveryText(row["column_default"]),
+		"comment":  discoveryText(row["remarks"]),
 	}
 	for _, column := range []string{"ordinal_position", "character_maximum_length", "numeric_precision", "numeric_scale"} {
 		value, err := discoveryInt64(column, row[column])

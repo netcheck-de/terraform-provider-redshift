@@ -72,7 +72,7 @@ data "redshift_procedure" "scale" {
   database  = redshift_procedure.scale.database
   schema    = redshift_procedure.scale.schema
   name      = redshift_procedure.scale.name
-  arguments = [for argument in redshift_procedure.scale.argument : argument.type if argument.mode != "OUT"]
+  arguments = redshift_procedure.scale.arguments
 
   lifecycle {
     postcondition {
@@ -109,11 +109,11 @@ data "redshift_procedures" "local" {
 # tuple owns only the loader's explicit privileges on this overload.
 resource "redshift_object_grant" "loader_label" {
   provider                = redshift.consumer
-  database_name           = redshift_function.label.database
-  schema_name             = redshift_function.label.schema
-  object_name             = redshift_function.label.name
+  database                = redshift_function.label.database
+  schema                  = redshift_function.label.schema
+  object                  = redshift_function.label.name
   object_type             = "FUNCTION"
-  arguments               = join(", ", redshift_function.label.arguments)
+  arguments               = redshift_function.label.arguments
   grantee                 = redshift_user.loader.name
   grantee_type            = "USER"
   privileges              = ["EXECUTE"]
@@ -121,14 +121,14 @@ resource "redshift_object_grant" "loader_label" {
 }
 
 data "redshift_object_grant" "loader_label" {
-  provider      = redshift.consumer
-  database_name = redshift_object_grant.loader_label.database_name
-  schema_name   = redshift_object_grant.loader_label.schema_name
-  object_name   = redshift_object_grant.loader_label.object_name
-  object_type   = redshift_object_grant.loader_label.object_type
-  arguments     = redshift_object_grant.loader_label.arguments
-  grantee       = redshift_object_grant.loader_label.grantee
-  grantee_type  = redshift_object_grant.loader_label.grantee_type
+  provider     = redshift.consumer
+  database     = redshift_object_grant.loader_label.database
+  schema       = redshift_object_grant.loader_label.schema
+  object       = redshift_object_grant.loader_label.object
+  object_type  = redshift_object_grant.loader_label.object_type
+  arguments    = redshift_object_grant.loader_label.arguments
+  grantee      = redshift_object_grant.loader_label.grantee
+  grantee_type = redshift_object_grant.loader_label.grantee_type
 
   lifecycle {
     postcondition {

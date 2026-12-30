@@ -1,1 +1,1 @@
--- error: object_name is required for COLUMN
+-- error: object is required for COLUMN

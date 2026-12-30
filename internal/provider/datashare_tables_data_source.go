@@ -47,9 +47,9 @@ func newDatashareTablesDataSource() datasource.DataSource {
 		databaseField: "database",
 		description:   "Lists the tables, views, late-binding views, and materialized views of the outbound datashares in one producer database from `SVV_DATASHARE_OBJECTS`, without taking ownership. Includes relations added explicitly, in bulk, or by `INCLUDENEW`, which the catalog does not distinguish. " + datashareMemberScope,
 		filters:       filters,
-		element: describedOutputs(collectionElement(newDatashareTableResource, "database", "datashare", "schema", "table"), map[string]string{
-			"schema": "Schema containing the shared relation.",
-			"table":  "Shared table or view.",
+		element: describedOutputs(collectionElement(newDatashareTableResource, "database", "datashare", "schema", "relation"), map[string]string{
+			"schema":   "Schema containing the shared relation.",
+			"relation": "Shared table or view.",
 		}),
 		list: func(ctx context.Context, client *resourceClient, filters types.Object) ([]map[string]attr.Value, error) {
 			database, rows, err := listDatashareObjects(ctx, client, filters, datashareRelationRows)
@@ -83,7 +83,7 @@ func newDatashareTablesDataSource() datasource.DataSource {
 
 				items = append(items, map[string]attr.Value{
 					"database": types.StringValue(database), "datashare": types.StringValue(share),
-					"schema": types.StringValue(schema), "table": types.StringValue(table),
+					"schema": types.StringValue(schema), "relation": types.StringValue(table),
 				})
 			}
 

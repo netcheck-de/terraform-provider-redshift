@@ -65,12 +65,12 @@ run "permissions_apply" {
 
   assert {
     condition = (
-      redshift_column_grant.reader_events.database_name == redshift_database.local.name &&
-      redshift_column_grant.reader_events.object_name == local.local_table_name &&
+      redshift_column_grant.reader_events.database == redshift_database.local.name &&
+      redshift_column_grant.reader_events.relation == local.local_table_name &&
       redshift_column_grant.reader_events.grantee == redshift_role.readers.name && redshift_column_grant.reader_events.grantee_type == "ROLE" &&
       redshift_column_grant.reader_events.privileges["SELECT"] == toset(["id", "label"]) &&
       redshift_column_grant.reader_events.privileges["UPDATE"] == toset(["label"]) &&
-      redshift_column_grant.group_event_labels.object_name == local.local_view_name &&
+      redshift_column_grant.group_event_labels.relation == local.local_view_name &&
       redshift_column_grant.group_event_labels.grantee == redshift_group.readers.name &&
       length(redshift_column_grant.group_event_labels.privileges) == 1 && contains(keys(redshift_column_grant.group_event_labels.privileges), "SELECT")
     )
@@ -79,9 +79,9 @@ run "permissions_apply" {
 
   assert {
     condition = (
-      redshift_column_grant.group_orders.database_name == redshift_table.orders.database &&
-      redshift_column_grant.group_orders.schema_name == redshift_table.orders.schema &&
-      redshift_column_grant.group_orders.object_name == redshift_table.orders.name &&
+      redshift_column_grant.group_orders.database == redshift_table.orders.database &&
+      redshift_column_grant.group_orders.schema == redshift_table.orders.schema &&
+      redshift_column_grant.group_orders.relation == redshift_table.orders.name &&
       redshift_column_grant.group_orders.grantee == redshift_group.readers.name &&
       redshift_column_grant.group_orders.privileges["SELECT"] == toset(["order_id", "account_id", "status", "created_at"]) &&
       length(redshift_column_grant.group_orders.privileges) == 1
@@ -91,10 +91,10 @@ run "permissions_apply" {
 
   assert {
     condition = (
-      redshift_language_grant.operator_procedures.language_name == "PLPGSQL" &&
+      redshift_language_grant.operator_procedures.language == "PLPGSQL" &&
       redshift_language_grant.operator_procedures.grantee == redshift_role.operators.name &&
       redshift_language_grant.operator_procedures.privileges == toset(["USAGE"]) &&
-      redshift_language_grant.loader_sql.language_name == "SQL" && redshift_language_grant.loader_sql.grantee_type == "USER" &&
+      redshift_language_grant.loader_sql.language == "SQL" && redshift_language_grant.loader_sql.grantee_type == "USER" &&
       redshift_language_grant.loader_sql.grantee == redshift_user.loader.name &&
       redshift_language_grant.loader_sql.grant_option_privileges == toset(["USAGE"])
     )
@@ -103,12 +103,12 @@ run "permissions_apply" {
 
   assert {
     condition = (
-      data.redshift_column_grant.reader_events.object_name == redshift_column_grant.reader_events.object_name &&
+      data.redshift_column_grant.reader_events.relation == redshift_column_grant.reader_events.relation &&
       data.redshift_language_grant.loader_sql.grantee == redshift_language_grant.loader_sql.grantee &&
-      data.redshift_object_grants.local_events.object_type == "TABLE" && data.redshift_object_grants.local_events.object_name == local.local_table_name &&
+      data.redshift_object_grants.local_events.object_type == "TABLE" && data.redshift_object_grants.local_events.object == local.local_table_name &&
       data.redshift_object_grants.loader.grantee == redshift_user.loader.name && data.redshift_object_grants.loader.object_type == null &&
-      data.redshift_column_grants.local.schema_name == "public" && data.redshift_column_grants.local.object_name == null &&
-      data.redshift_language_grants.local.database_name == redshift_database.local.name && data.redshift_language_grants.local.grantee == null
+      data.redshift_column_grants.local.schema == "public" && data.redshift_column_grants.local.relation == null &&
+      data.redshift_language_grants.local.database == redshift_database.local.name && data.redshift_language_grants.local.grantee == null
     )
     error_message = "Lookups must select the managed tuples and the intended SHOW GRANTS and column listing forms."
   }

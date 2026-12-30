@@ -81,27 +81,27 @@ resource "redshift_user" "snapshot" {
   password_wo = "Acc1Snapshot%[1]s!"
 }
 resource "redshift_object_grant" "database_usage" {
-  database_name = %[2]q
-  database_type = "shared"
+  database = %[2]q
+  database_type = "SHARED"
   object_type = "DATABASE"
   grantee = redshift_user.single.name
   grantee_type = "USER"
   privileges = ["USAGE"]
 }
 resource "redshift_object_grant" "schema_usage" {
-  database_name = %[2]q
-  database_type = "shared"
-  schema_name = %[3]q
+  database = %[2]q
+  database_type = "SHARED"
+  schema = %[3]q
   object_type = "SCHEMA"
   grantee = redshift_user.single.name
   grantee_type = "USER"
   privileges = ["USAGE"]
 }
 resource "redshift_object_grant" "function" {
-  database_name = %[2]q
-  database_type = "shared"
-  schema_name = %[3]q
-  object_name = %[4]q
+  database = %[2]q
+  database_type = "SHARED"
+  schema = %[3]q
+  object = %[4]q
   object_type = "FUNCTION"
   grantee = redshift_user.single.name
   grantee_type = "USER"
@@ -109,10 +109,10 @@ resource "redshift_object_grant" "function" {
   grant_option_privileges = %[8]s
 }
 resource "redshift_object_grant" "procedure" {
-  database_name = %[2]q
-  database_type = "shared"
-  schema_name = %[3]q
-  object_name = %[5]q
+  database = %[2]q
+  database_type = "SHARED"
+  schema = %[3]q
+  object = %[5]q
   object_type = "PROCEDURE"
   grantee = redshift_user.single.name
   grantee_type = "USER"
@@ -120,10 +120,10 @@ resource "redshift_object_grant" "procedure" {
   grant_option_privileges = %[8]s
 }
 resource "redshift_object_grant" "table" {
-  database_name = %[2]q
-  database_type = "shared"
-  schema_name = %[3]q
-  object_name = "events"
+  database = %[2]q
+  database_type = "SHARED"
+  schema = %[3]q
+  object = "events"
   object_type = "TABLE"
   grantee = redshift_user.single.name
   grantee_type = "USER"
@@ -131,9 +131,9 @@ resource "redshift_object_grant" "table" {
   grant_option_privileges = %[9]s
 }
 resource "redshift_object_grant" "all_tables" {
-  database_name = %[2]q
-  database_type = "shared"
-  schema_name = %[3]q
+  database = %[2]q
+  database_type = "SHARED"
+  schema = %[3]q
   object_type = "ALL TABLES"
   grantee = redshift_user.snapshot.name
   grantee_type = "USER"
@@ -141,9 +141,9 @@ resource "redshift_object_grant" "all_tables" {
   grant_option_privileges = %[9]s
 }
 resource "redshift_object_grant" "all_functions" {
-  database_name = %[2]q
-  database_type = "shared"
-  schema_name = %[3]q
+  database = %[2]q
+  database_type = "SHARED"
+  schema = %[3]q
   object_type = "ALL FUNCTIONS"
   grantee = redshift_user.snapshot.name
   grantee_type = "USER"
@@ -152,18 +152,18 @@ resource "redshift_object_grant" "all_functions" {
 }
 resource "redshift_role" "procedure_reader" { name = "acc_shared_procs_%[1]s" }
 resource "redshift_object_grant" "all_procedures" {
-  database_name = %[2]q
-  database_type = "shared"
-  schema_name = %[3]q
+  database = %[2]q
+  database_type = "SHARED"
+  schema = %[3]q
   object_type = "ALL PROCEDURES"
   grantee = redshift_role.procedure_reader.name
   grantee_type = "ROLE"
   privileges = %[7]s
 }
 data "redshift_object_grant" "all_functions" {
-  database_name = redshift_object_grant.all_functions.database_name
-  database_type = "shared"
-  schema_name = %[3]q
+  database = redshift_object_grant.all_functions.database
+  database_type = "SHARED"
+  schema = %[3]q
   object_type = "ALL FUNCTIONS"
   grantee = redshift_user.snapshot.name
   grantee_type = "USER"

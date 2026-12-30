@@ -35,7 +35,7 @@ output "database_listings" {
     external_schemas = { for schema in data.redshift_external_schemas.local.external_schemas : schema.name => schema.source_type }
     comments = [
       for comment in data.redshift_comments.local.comments :
-      { object_type = comment.object_type, object_name = comment.object_name, text = comment.text }
+      { object_type = comment.object_type, object = comment.object, text = comment.text }
     ]
   }
 }

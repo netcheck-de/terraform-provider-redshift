@@ -29,10 +29,10 @@ Simplified SQL used by the provider to manage this resource.
 
 ```sql
 -- Grant column privileges.
-GRANT privilege (column, ...) ON TABLE database_name.schema_name.object_name TO ...;
+GRANT privilege (column, ...) ON TABLE database.schema.relation TO ...;
 
 -- Revoke column privileges.
-REVOKE privilege (column, ...) ON TABLE database_name.schema_name.object_name FROM ...;
+REVOKE privilege (column, ...) ON TABLE database.schema.relation FROM ...;
 ```
 
 ## Lifecycle and Ownership
@@ -65,7 +65,7 @@ grant.
 
 | Change                                                                       | Result                                                                                                                        |
 |------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
-| `database_name`, `schema_name`, or `object_name`                             | replaces the grant: they name another relation, so the old relation's column privileges are revoked and the new one's granted |
+| `database`, `schema`, or `relation`                                          | replaces the grant: they name another relation, so the old relation's column privileges are revoked and the new one's granted |
 | `grantee` or `grantee_type`                                                  | replaces the grant: the grantee is part of the tuple                                                                          |
 | column added to the `SELECT` or `UPDATE` set of `privileges`, or a key added | `GRANT SELECT (column, ...) ON TABLE ... TO ...` or `GRANT UPDATE (...)` with the added columns                               |
 | column removed from a set, or a key removed                                  | `REVOKE SELECT (column, ...) ON TABLE ... FROM ...` or `REVOKE UPDATE (...)` with the removed columns                         |
@@ -90,9 +90,9 @@ again.
 
 ```terraform
 resource "redshift_column_grant" "readers" {
-  database_name = "warehouse"
-  schema_name   = "serving"
-  object_name   = "events"
+  database = "warehouse"
+  schema   = "serving"
+  relation   = "events"
   grantee_type  = "ROLE"
   grantee       = "example:readers"
 

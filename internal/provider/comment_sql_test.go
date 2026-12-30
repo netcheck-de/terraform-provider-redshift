@@ -10,16 +10,16 @@ import (
 // object kind.
 func TestCommentSQL(t *testing.T) {
 	target := func(kind, schema, name, column string) commentModel {
-		return commentModel{DatabaseName: types.StringValue("analytics"), ObjectType: types.StringValue(kind), ObjectName: types.StringValue(name), SchemaName: types.StringValue(schema), ColumnName: types.StringValue(column)}
+		return commentModel{Database: types.StringValue("analytics"), ObjectType: types.StringValue(kind), Object: types.StringValue(name), Schema: types.StringValue(schema), Column: types.StringValue(column)}
 	}
 	constraint := func(schema, name, constraint string) commentModel {
 		data := target("CONSTRAINT", schema, name, "")
-		data.ConstraintName = types.StringValue(constraint)
+		data.Constraint = types.StringValue(constraint)
 
 		return data
 	}
 	withConstraint := func(data commentModel) commentModel {
-		data.ConstraintName = types.StringValue("orders_pkey")
+		data.Constraint = types.StringValue("orders_pkey")
 		return data
 	}
 	readTarget := func(data commentModel) func() (string, error) {

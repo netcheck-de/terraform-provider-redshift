@@ -33,7 +33,7 @@ var _ = registerReplacementPolicy("redshift_external_function", map[string]repla
 	"return_type":         replaceConditional,
 	"volatility":          replaceNever,
 	"lambda_function":     replaceNever,
-	"iam_role":            replaceNever,
+	"iam_role_arn":        replaceNever,
 	"retry_timeout":       replaceNever,
 	"max_batch_rows":      replaceNever,
 	"max_batch_size":      replaceNever,

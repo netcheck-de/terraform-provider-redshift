@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var _ = registerParity(parityCase{source: newRoutineParametersDataSource, collection: true, filters: []string{"database", "schema", "routine_name", "routine_type"}})
+var _ = registerParity(parityCase{source: newRoutineParametersDataSource, collection: true, filters: []string{"database", "schema", "routine", "routine_type"}})
 
 // routineListingRead reads a listing against client and returns its identity and items.
 func routineListingRead(t *testing.T, source datasource.DataSource, filters map[string]string, client sqlclient.Client) (map[string]string, []map[string]any) {
@@ -60,12 +60,12 @@ func TestRoutineParametersListing(t *testing.T) {
 	_, items = routineListingRead(t, newRoutineParametersDataSource(), map[string]string{"schema": "serving"}, fullCatalog())
 	require.Len(t, items, 4)
 	assert.Equal(t, map[string]any{
-		"database": "admin", "schema": "serving", "routine_name": fakeExternalFunctionName, "routine_type": "FUNCTION",
-		"arguments": []string{"CHARACTER VARYING"}, "parameter_name": "", "ordinal_position": int64(0), "mode": "RETURN", "data_type": "CHARACTER VARYING",
+		"database": "admin", "schema": "serving", "routine": fakeExternalFunctionName, "routine_type": "FUNCTION",
+		"arguments": []string{"CHARACTER VARYING"}, "name": "", "ordinal_position": int64(0), "mode": "RETURN", "type": "CHARACTER VARYING",
 	}, items[0])
 	assert.Equal(t, map[string]any{
-		"database": "admin", "schema": "serving", "routine_name": fakeProcedureName, "routine_type": "PROCEDURE",
-		"arguments": []string{"INTEGER"}, "parameter_name": "refreshed", "ordinal_position": int64(2), "mode": "OUT", "data_type": "BIGINT",
+		"database": "admin", "schema": "serving", "routine": fakeProcedureName, "routine_type": "PROCEDURE",
+		"arguments": []string{"INTEGER"}, "name": "refreshed", "ordinal_position": int64(2), "mode": "OUT", "type": "BIGINT",
 	}, items[3])
 	identity, items = routineListingRead(t, newRoutineParametersDataSource(), map[string]string{"schema": "serving", "routine_type": "PROCEDURE"}, fullCatalog())
 	assert.Equal(t, map[string]string{"database": "admin", "schema": "serving", "routine_type": "PROCEDURE"}, identity)
@@ -104,7 +104,7 @@ func TestRoutineListingsReportFailures(t *testing.T) {
 		"parameters type":          {source: newRoutineParametersDataSource, routines: []sqlclient.Row{with(func(row sqlclient.Row) { row["arguments"] = "integer[]" })}},
 		"parameters show error":    {source: newRoutineParametersDataSource, routines: []sqlclient.Row{routine}, showErr: errors.New("permission denied")},
 		"parameters bad ordinal":   {source: newRoutineParametersDataSource, routines: []sqlclient.Row{routine}, parameters: []sqlclient.Row{{"ordinal_position": "first"}}},
-		"parameters empty ordinal": {source: newRoutineParametersDataSource, routines: []sqlclient.Row{routine}, parameters: []sqlclient.Row{{"parameter_name": "x"}}},
+		"parameters empty ordinal": {source: newRoutineParametersDataSource, routines: []sqlclient.Row{routine}, parameters: []sqlclient.Row{{"name": "x"}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := queryFunc(func(_ context.Context, _ sqlclient.Connection, sql string, _ map[string]string) ([]sqlclient.Row, error) {

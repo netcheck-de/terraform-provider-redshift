@@ -26,7 +26,8 @@ func procedureTestArgument(name, mode, dataType string) procedureArgumentModel {
 // procedureTestModel returns a valid procedure model with the given arguments.
 func procedureTestModel(arguments ...procedureArgumentModel) procedureModel {
 	return procedureModel{
-		ID: types.StringNull(), Database: types.StringValue("analytics"), Schema: types.StringValue("public"), Name: types.StringValue("sp_example"),
+		InputTypes: types.ListNull(types.StringType),
+		ID:         types.StringNull(), Database: types.StringValue("analytics"), Schema: types.StringValue("public"), Name: types.StringValue("sp_example"),
 		Arguments: procedureArgumentList(arguments), Signature: types.StringNull(), Body: types.StringValue("BEGIN total := min_id * 2; END;"),
 		DefinitionFingerprint: types.StringNull(), Security: types.StringValue("INVOKER"), Nonatomic: types.BoolNull(),
 		Configuration: types.MapNull(types.StringType), Owner: types.StringNull(),

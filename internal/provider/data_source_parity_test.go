@@ -175,7 +175,10 @@ func assertLookupParity(t *testing.T, test parityCase) {
 	}
 
 	for _, name := range test.lookupSelectors {
-		assert.NotContains(t, paired.Schema.Attributes, name, "lookup selector %s shadows a resource attribute", name)
+		if attribute, ok := paired.Schema.Attributes[name]; ok {
+			assert.True(t, attribute.IsComputed() && !attribute.IsOptional(), "lookup selector %s shadows an attribute the resource configures", name)
+		}
+
 		assert.NotContains(t, paired.Schema.Blocks, name, "lookup selector %s shadows a resource block", name)
 
 		if actual, ok := source.Attributes[name]; assert.True(t, ok, "missing lookup selector %s", name) {
@@ -191,6 +194,10 @@ func assertLookupParity(t *testing.T, test parityCase) {
 	}
 
 	for name, expected := range readableAttributes(test.resource) {
+		if slices.Contains(test.lookupSelectors, name) {
+			continue // The resource derives it; the lookup takes it as input.
+		}
+
 		actual, ok := source.Attributes[name]
 		require.True(t, ok, "missing readable attribute %s", name)
 		assert.Equal(t, expected.GetType(), actual.GetType(), name)

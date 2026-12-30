@@ -11,7 +11,7 @@ output "shared_database_metadata" {
     datashare_arn      = data.redshift_database.shared.datashare_arn
     database_type      = data.redshift_database.shared.database_type
     with_permissions   = data.redshift_database.shared.with_permissions
-    share_name         = data.redshift_database.shared.share_name
+    datashare          = data.redshift_database.shared.datashare
     producer_account   = data.redshift_database.shared.producer_account
     producer_namespace = data.redshift_database.shared.producer_namespace
   }
@@ -111,8 +111,8 @@ output "fixture" {
   description = "Owned native and external sample data for SQL checks."
   value = {
     producer_database = data.redshift_database.producer.name
-    producer_table    = "${redshift_datashare_table.source.schema}.${redshift_datashare_table.source.table}"
-    datashare_arn     = local.datashare_arn
+    producer_table    = "${redshift_datashare_table.source.schema}.${redshift_datashare_table.source.relation}"
+    datashare_arn     = redshift_datashare.producer.arn
     bucket            = module.fixture_bucket.s3_bucket_id
     glue_database     = aws_glue_catalog_database.fixture.name
     reader_secret_arn = module.reader_secret.secret_arn

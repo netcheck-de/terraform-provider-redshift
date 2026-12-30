@@ -123,7 +123,7 @@ run "grants_apply" {
       output.grant_checks.shared_procedure_snapshot == toset(["EXECUTE"]) &&
       redshift_language_grant.public_sql.restore_default_on_destroy &&
       length(output.grant_checks.public_language_usage) == 0 &&
-      alltrue([for grant in redshift_object_grant.shared_reader : grant.database_type == "shared" && grant.grantee == redshift_user.reader.name]) &&
+      alltrue([for grant in redshift_object_grant.shared_reader : grant.database_type == "SHARED" && grant.grantee == redshift_user.reader.name]) &&
       output.grant_checks.shared_reader["DATABASE"] == toset(["USAGE"]) &&
       output.grant_checks.shared_reader["SCHEMA"] == toset(["USAGE"]) &&
       output.grant_checks.shared_reader["TABLE"] == toset(["SELECT"])
@@ -133,18 +133,18 @@ run "grants_apply" {
 
   assert {
     condition = (
-      redshift_grant.loader_schema_tables.user == redshift_user.loader.name && redshift_grant.loader_schema_tables.role == null &&
+      redshift_grant.loader_schema_tables.grantee == redshift_user.loader.name && redshift_grant.loader_schema_tables.grantee_type == "USER" &&
       redshift_grant.loader_schema_tables.grant_option_privileges == toset(["SELECT"]) &&
-      redshift_grant.operator_languages.scope == "LANGUAGES" && redshift_grant.operator_languages.schema_name == null &&
-      redshift_grant.loader_copy_jobs.scope == "COPY JOBS" && redshift_grant.loader_copy_jobs.user == redshift_user.loader.name &&
-      redshift_grant.reader_templates.scope == "TEMPLATES" && redshift_grant.reader_templates.schema_name == redshift_schema.local.name
+      redshift_grant.operator_languages.scope == "LANGUAGES" && redshift_grant.operator_languages.schema == null &&
+      redshift_grant.loader_copy_jobs.scope == "COPY JOBS" && redshift_grant.loader_copy_jobs.grantee == redshift_user.loader.name &&
+      redshift_grant.reader_templates.scope == "TEMPLATES" && redshift_grant.reader_templates.schema == redshift_schema.local.name
     )
     error_message = "User recipients with grant options and the LANGUAGES, COPY JOBS, and TEMPLATES scopes must be wired."
   }
 
   assert {
     condition = (
-      redshift_object_grant.operators_public_tables.object_type == "ALL TABLES" && redshift_object_grant.operators_public_tables.object_name == null &&
+      redshift_object_grant.operators_public_tables.object_type == "ALL TABLES" && redshift_object_grant.operators_public_tables.object == null &&
       redshift_object_grant.reader_events_option.grant_option_privileges == toset(["SELECT"]) &&
       redshift_default_privilege.loader_functions_public.grantee_type == "PUBLIC" &&
       length(redshift_default_privilege.loader_functions_public.privileges) == 0 &&
@@ -168,11 +168,11 @@ run "grants_apply" {
   # assertions check their selection and output wiring; Go tests cover the listed rows.
   assert {
     condition = (
-      data.redshift_grants.local_schema.database_name == redshift_schema.local.database &&
-      data.redshift_grants.local_schema.schema_name == redshift_schema.local.name && data.redshift_grants.local_schema.role == null &&
+      data.redshift_grants.local_schema.database == redshift_schema.local.database &&
+      data.redshift_grants.local_schema.schema == redshift_schema.local.name && data.redshift_grants.local_schema.grantee == null &&
       data.redshift_system_grants.operators.role == redshift_role.operators.name &&
       data.redshift_assumerole_grants.operators.grantee == redshift_role.operators.name && data.redshift_assumerole_grants.operators.iam_role_arn == null &&
-      data.redshift_default_privileges.loader.owner == redshift_user.loader.name && data.redshift_default_privileges.loader.schema_name == null &&
+      data.redshift_default_privileges.loader.owner == redshift_user.loader.name && data.redshift_default_privileges.loader.schema == null &&
       length(output.grant_checks.local_schema_grants) == length(data.redshift_grants.local_schema.grants) &&
       length(output.grant_checks.operator_system_grants) == length(data.redshift_system_grants.operators.system_grants) &&
       length(output.grant_checks.operator_role_commands) == length(data.redshift_assumerole_grants.operators.assumerole_grants) &&

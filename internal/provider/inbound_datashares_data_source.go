@@ -15,9 +15,9 @@ var _ = registerDataSource(newInboundDatasharesDataSource)
 // newInboundDatasharesDataSource lists the datashares other namespaces share with the provider's namespace. No
 // resource manages an inbound share: a consumer only creates a database from it.
 func newInboundDatasharesDataSource() datasource.DataSource {
-	element := describedOutputs(collectionElement(newDatashareResource, "name", "share_id", "producer_account", "producer_namespace", "created_at"), map[string]string{
+	element := describedOutputs(collectionElement(newDatashareResource, "name", "datashare_id", "producer_account", "producer_namespace", "created_at"), map[string]string{
 		"name":               "Datashare name, as named by the producer.",
-		"share_id":           "Numeric datashare ID reported by `SVV_DATASHARES`.",
+		"datashare_id":       "Numeric datashare ID reported by `SVV_DATASHARES`.",
 		"producer_account":   "AWS account ID of the producer namespace.",
 		"producer_namespace": "Producer namespace UUID; with `producer_account` and `name` it identifies the datashare ARN.",
 		"created_at":         "Creation timestamp reported by `SVV_DATASHARES`, as text without a time zone; `null` when the catalog reports none.",
@@ -44,7 +44,7 @@ func newInboundDatasharesDataSource() datasource.DataSource {
 				}
 
 				items = append(items, map[string]attr.Value{
-					"name": types.StringValue(strings.TrimSpace(row["share_name"])), "share_id": metadata.shareID,
+					"name": types.StringValue(strings.TrimSpace(row["share_name"])), "datashare_id": metadata.shareID,
 					"producer_account": metadata.producerAccount, "producer_namespace": metadata.producerNamespace,
 					"created_at": metadata.createdAt, "consumer_database": datashareText(row["consumer_database"]),
 					"managed_by": datashareText(row["managed_by"]),

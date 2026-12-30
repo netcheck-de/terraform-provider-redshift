@@ -28,10 +28,10 @@ func TestViewFamiliesPartialKnownValidation(t *testing.T) {
 	}{
 		{"comment", newCommentResource, schemaComment(), []validationCase{
 			{"invalid target unknown text", map[string]attr.Value{"object_type": types.StringValue("TABLE"), "text": types.StringUnknown()}, true},
-			{"unknown schema", map[string]attr.Value{"object_type": types.StringValue("TABLE"), "schema_name": types.StringUnknown()}, false},
+			{"unknown schema", map[string]attr.Value{"object_type": types.StringValue("TABLE"), "schema": types.StringUnknown()}, false},
 			{"unknown kind", map[string]attr.Value{"object_type": types.StringUnknown()}, false},
 			{"database mismatch unknown text", map[string]attr.Value{"object_type": types.StringValue("DATABASE"), "text": types.StringUnknown()}, true},
-			{"database unknown name", map[string]attr.Value{"object_type": types.StringValue("DATABASE"), "object_name": types.StringUnknown()}, false},
+			{"database unknown name", map[string]attr.Value{"object_type": types.StringValue("DATABASE"), "object": types.StringUnknown()}, false},
 		}},
 		{"view", newViewResource, testViewModel(), []validationCase{
 			{"invalid query unknown name", map[string]attr.Value{"query": types.StringValue("SELECT 1; SELECT 2"), "name": types.StringUnknown()}, true},
@@ -45,7 +45,7 @@ func TestViewFamiliesPartialKnownValidation(t *testing.T) {
 			{"invalid storage unknown query", map[string]attr.Value{"query": types.StringUnknown(), "distribution": materializedViewDistributionBlock("ALL", "label")}, true},
 		}},
 		{"external function", newExternalFunctionResource, externalFunctionTestModel(), []validationCase{
-			{"invalid return unknown role", map[string]attr.Value{"return_type": types.StringValue("super"), "iam_role": types.StringUnknown()}, true},
+			{"invalid return unknown role", map[string]attr.Value{"return_type": types.StringValue("super"), "iam_role_arn": types.StringUnknown()}, true},
 			{"unknown return", map[string]attr.Value{"return_type": types.StringUnknown()}, false},
 			{"unknown argument", map[string]attr.Value{"arguments": types.ListValueMust(types.StringType, []attr.Value{types.StringUnknown()})}, false},
 			{"invalid known argument", map[string]attr.Value{"arguments": types.ListValueMust(types.StringType, []attr.Value{types.StringUnknown(), types.StringValue("super")})}, true},

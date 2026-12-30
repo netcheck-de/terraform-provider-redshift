@@ -1,9 +1,9 @@
 resource "redshift_copy_job" "events" {
-  database = redshift_table.events.database
-  name     = "events_auto_load"
-  source   = "s3://example-bucket/events/"
-  iam_role = "arn:aws:iam::123456789012:role/redshift-loader"
-  format   = "CSV"
+  database     = redshift_table.events.database
+  name         = "events_auto_load"
+  source       = "s3://example-bucket/events/"
+  iam_role_arn = "arn:aws:iam::123456789012:role/redshift-loader"
+  format       = "CSV"
 
   parameters = {
     IGNOREHEADER = "1"
@@ -22,7 +22,7 @@ resource "redshift_copy_job" "archive" {
   database        = redshift_table.events.database
   name            = "events_archive_load"
   source          = "s3://example-bucket/archive/"
-  iam_role        = "arn:aws:iam::123456789012:role/redshift-loader"
+  iam_role_arn    = "arn:aws:iam::123456789012:role/redshift-loader"
   format          = "JSON"
   format_argument = "auto"
   auto            = false

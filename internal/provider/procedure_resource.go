@@ -41,6 +41,8 @@ type procedureModel struct {
 	Name types.String `tfsdk:"name"`
 	// Arguments are the ordered argument blocks with names and modes.
 	Arguments types.List `tfsdk:"argument"`
+	// InputTypes are the canonical bare IN and INOUT types in order, the list form of Signature.
+	InputTypes types.List `tfsdk:"arguments"`
 	// Signature is the canonical bare IN and INOUT types identifying the overload.
 	Signature types.String `tfsdk:"signature"`
 	// Body is the configured PL/pgSQL block.
@@ -77,6 +79,7 @@ func procedureArgumentsChanged(_ context.Context, req planmodifier.ListRequest, 
 // Schema defines the procedure overload, its definition, and its owner.
 func (r *procedureResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages one PL/pgSQL stored procedure overload.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -95,6 +98,11 @@ func (r *procedureResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
+			"arguments": schema.ListAttribute{
+				ElementType: types.StringType, Computed: true,
+				MarkdownDescription: "Canonical `IN` and `INOUT` argument types in order, without modifiers, as `arguments` of `redshift_object_grant` and of the `redshift_procedure` data source select the procedure; empty without input arguments.",
+				PlanModifiers:       []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+			},
 			"signature": schema.StringAttribute{
 				Computed: true, MarkdownDescription: "Canonical `IN` and `INOUT` argument types without modifiers, as `ALTER PROCEDURE`, `DROP PROCEDURE`, and `GRANT ... ON PROCEDURE` identify the procedure, for example `INTEGER, CHARACTER VARYING`.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
@@ -107,7 +115,7 @@ func (r *procedureResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"security": schema.StringAttribute{
 				Optional: true, Computed: true, Default: stringdefault.StaticString("INVOKER"),
 				MarkdownDescription: "`INVOKER` (default) runs with the caller's privileges, `DEFINER` with the owner's. `DEFINER` is not supported with `nonatomic`. Changed in place with `CREATE OR REPLACE PROCEDURE`.",
-				Validators:          []validator.String{stringvalidator.OneOf("INVOKER", "DEFINER")},
+				Validators:          []validator.String{keywordOneOf("INVOKER", "DEFINER")},
 			},
 			"nonatomic": schema.BoolAttribute{
 				Optional: true, MarkdownDescription: "Creates the procedure in `NONATOMIC` transaction mode, which commits each statement automatically. Redshift does not report the mode in its catalog, so drift is not detected and an import leaves it `null`. Changed in place with `CREATE OR REPLACE PROCEDURE`.",
@@ -132,7 +140,7 @@ func (r *procedureResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 					"name": schema.StringAttribute{Optional: true, MarkdownDescription: "Argument name used in `body`; omit to reference the argument as `$n`."},
 					"mode": schema.StringAttribute{
 						Optional: true, MarkdownDescription: "`IN` (when omitted), `OUT`, or `INOUT`. `OUT` arguments are returned by `CALL` and are not part of the signature.",
-						Validators: []validator.String{stringvalidator.OneOf("IN", "OUT", "INOUT")},
+						Validators: []validator.String{keywordOneOf("IN", "OUT", "INOUT")},
 					},
 					"type": schema.StringAttribute{Required: true, MarkdownDescription: "Argument data type, such as `INTEGER`, `VARCHAR(256)`, or `REFCURSOR`."},
 				}},
@@ -243,10 +251,6 @@ func procedureParameters(rows []sqlclient.Row) ([]procedureArgumentModel, error)
 // catalogRow finds the overload's catalog row and its signature, returning a nil row when it or its database is
 // gone. Delete needs only this, not the parameter listing observe adds.
 func (r *procedureResource) catalogRow(ctx context.Context, data procedureModel) (sqlclient.Row, sqlclient.Keyword, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return nil, "", err
-	}
-
 	signature, err := procedureSignature(procedureArguments(data.Arguments))
 	if err != nil {
 		return nil, "", err
@@ -319,12 +323,17 @@ func procedureCatalogArguments(configured types.List, catalog []procedureArgumen
 	return procedureArgumentList(catalog)
 }
 
+// setSignature records the overload's input types as the signature and as a list.
+func (data *procedureModel) setSignature(signature string) {
+	data.Signature, data.InputTypes = types.StringValue(signature), externalFunctionTypeValues(routineSignatureTypes(signature))
+}
+
 // apply copies a catalog row into the model. nonatomic and configuration keep their state because the catalog
 // does not report them. applied selects recordDefinition after Create or Update, and reconcileDefinition after a
 // refresh.
 func (row procedureRow) apply(data *procedureModel, applied bool) {
 	data.Arguments = procedureCatalogArguments(data.Arguments, row.arguments)
-	data.Signature = types.StringValue(row.signature)
+	data.setSignature(row.signature)
 	data.Security = types.StringValue(procedureSecurity(row.definer))
 
 	data.Owner = routineOwner(data.Owner, row.owner)
@@ -399,7 +408,7 @@ func (r *procedureResource) Create(ctx context.Context, req resource.CreateReque
 	}
 
 	data.ID = r.identityOf(data, spec.signature)
-	data.Signature = types.StringValue(string(spec.signature))
+	data.setSignature(string(spec.signature))
 	// A failed owner change or verification must still return serializable state for the created procedure.
 	planned := data
 
@@ -448,7 +457,6 @@ func (r *procedureResource) Read(ctx context.Context, req resource.ReadRequest, 
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -459,11 +467,6 @@ func (r *procedureResource) Update(ctx context.Context, req resource.UpdateReque
 	resp.Diagnostics.Append(req.State.Get(ctx, &previous)...)
 
 	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.bound(previous.ID, data.Database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update procedure", err.Error())
 		return
 	}
 
@@ -511,13 +514,13 @@ func (r *procedureResource) Delete(ctx context.Context, req resource.DeleteReque
 // ImportState restores the overload from its JSON identity. The identity holds only the input types, so they are
 // imported as IN argument blocks, and the refresh reports the actual names, modes, and OUT arguments.
 func (r *procedureResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	importIdentity(ctx, req, resp, "database", "schema", "name")
+	fields := importFields(ctx, req, resp, routineImport)
 
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	inputs, signature, err := routineImportArguments(req.ID)
+	inputs, signature, err := routineImportArguments(fields)
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid import identity", err.Error())
 		return
@@ -530,4 +533,5 @@ func (r *procedureResource) ImportState(ctx context.Context, req resource.Import
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("argument"), procedureArgumentList(arguments))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("signature"), string(signature))...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("arguments"), externalFunctionTypeValues(routineSignatureTypes(string(signature))))...)
 }

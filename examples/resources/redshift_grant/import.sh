@@ -1,11 +1,11 @@
 # Role grant
 terraform import 'redshift_grant.readers["TABLES"]' \
-  '{"database_name":"analytics","role":"ncidc:analytics-readers","scope":"TABLES"}'
+  '{"database":"analytics","grantee":"ncidc:analytics-readers","grantee_type":"ROLE","scope":"TABLES"}'
 
-# User grant: uses user in place of role and includes schema_name when set
+# User grant limited to one schema
 terraform import redshift_grant.analyst_tables \
-  '{"database_name":"analytics","user":"analyst","schema_name":"serving","scope":"TABLES"}'
+  '{"database":"analytics","grantee":"analyst","grantee_type":"USER","schema":"serving","scope":"TABLES"}'
 
-# Datashare grant: uses datashare in place of role and includes schema_name
+# Datashare grant, which always names a schema
 terraform import redshift_grant.share_tables \
-  '{"database_name":"analytics","datashare":"analytics_share","schema_name":"serving","scope":"TABLES"}'
+  '{"database":"analytics","grantee":"analytics_share","grantee_type":"DATASHARE","schema":"serving","scope":"TABLES"}'

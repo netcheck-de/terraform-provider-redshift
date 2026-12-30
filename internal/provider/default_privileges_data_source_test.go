@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-var _ = registerParity(parityCase{source: newDefaultPrivilegesDataSource, resource: newDefaultPrivilegeResource, collection: true, filters: []string{"database_name", "owner", "schema_name", "object_type", "grantee", "grantee_type"}})
+var _ = registerParity(parityCase{source: newDefaultPrivilegesDataSource, resource: newDefaultPrivilegeResource, collection: true, filters: []string{"database", "owner", "schema", "object_type", "grantee", "grantee_type"}})
 
 // TestDefaultPrivilegesSQL pins the default privilege listing, with the implicit PUBLIC rule, with and without filters.
 func TestDefaultPrivilegesSQL(t *testing.T) {
@@ -44,19 +44,19 @@ func TestDefaultPrivilegesListing(t *testing.T) {
 		}, nil
 	})
 
-	items := listingItems(t, newDefaultPrivilegesDataSource(), map[string]string{"database_name": "warehouse"}, client)
+	items := listingItems(t, newDefaultPrivilegesDataSource(), map[string]string{"database": "warehouse"}, client)
 	assert.Equal(t, "warehouse", database)
 	assert.Empty(t, parameters)
 
 	if assert.Len(t, items, 4) {
 		assert.Equal(t, types.StringValue("FUNCTIONS"), items[0]["object_type"])
 		assert.Equal(t, types.StringValue("PUBLIC"), items[0]["grantee_type"])
-		assert.Equal(t, types.StringNull(), items[0]["schema_name"], "database-wide defaults have no schema")
+		assert.Equal(t, types.StringNull(), items[0]["schema"], "database-wide defaults have no schema")
 		assert.Equal(t, types.StringValue("TABLES"), items[1]["object_type"])
 		assert.Equal(t, types.StringValue("PROCEDURES"), items[2]["object_type"])
-		assert.Equal(t, types.StringValue("serving"), items[3]["schema_name"])
+		assert.Equal(t, types.StringValue("serving"), items[3]["schema"])
 		assert.Equal(t, types.StringValue("loader"), items[3]["owner"])
-		assert.Equal(t, types.StringValue("warehouse"), items[3]["database_name"])
+		assert.Equal(t, types.StringValue("warehouse"), items[3]["database"])
 		assert.Equal(t, stringSet("INSERT", "RULE", "SELECT"), items[3]["privileges"])
 		assert.Equal(t, stringSet("SELECT"), items[3]["grant_option_privileges"])
 	}
@@ -70,7 +70,7 @@ func TestDefaultPrivilegesListing(t *testing.T) {
 	items = listingItems(t, newDefaultPrivilegesDataSource(), map[string]string{"grantee_type": "ROLE"}, client)
 	assert.Equal(t, []string{"operators"}, discoveryNames(items, "grantee"), "only the rules of roles")
 
-	listingItems(t, newDefaultPrivilegesDataSource(), map[string]string{"owner": "loader", "schema_name": "serving", "grantee": "analyst"}, client)
+	listingItems(t, newDefaultPrivilegesDataSource(), map[string]string{"owner": "loader", "schema": "serving", "grantee": "analyst"}, client)
 	assert.Equal(t, "admin", database)
 	assert.Equal(t, map[string]string{"owner": "loader", "schema": "serving", "grantee": "analyst"}, parameters)
 

@@ -1,1 +1,1 @@
--- error: configure exactly one nonempty role, user, or datashare
+-- error: grantee must be nonempty and grantee_type must be ROLE, USER, or DATASHARE

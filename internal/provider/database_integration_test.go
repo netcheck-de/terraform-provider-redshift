@@ -564,11 +564,14 @@ func TestDatabaseIntegrationReplacement(t *testing.T) {
 		state, plan, config types.Object
 		replace             bool
 	}{
-		"added":                  {state: null, plan: object(nil), replace: true},
-		"removed":                {state: object(nil), plan: null, replace: true},
-		"absent":                 {state: null, plan: null},
-		"unknown block":          {state: object(nil), plan: unknown, replace: true},
-		"integration_id":         {state: object(nil), plan: object(func(v map[string]attr.Value) { v["integration_id"] = types.StringValue("other") }), replace: true},
+		"added":          {state: null, plan: object(nil), replace: true},
+		"removed":        {state: object(nil), plan: null, replace: true},
+		"absent":         {state: null, plan: null},
+		"unknown block":  {state: object(nil), plan: unknown, replace: true},
+		"integration_id": {state: object(nil), plan: object(func(v map[string]attr.Value) { v["integration_id"] = types.StringValue("other") }), replace: true},
+		"integration_id as ARN": {state: object(nil), plan: object(func(v map[string]attr.Value) {
+			v["integration_id"] = types.StringValue("arn:aws:redshift:eu-central-1:123456789012:integration:" + fakeIntegrationID)
+		})},
 		"integration_id unknown": {state: object(nil), plan: unknownID, replace: true},
 		"source_database": {state: object(nil), plan: object(func(v map[string]attr.Value) {
 			v["source_database"] = types.StringValue("sales")
