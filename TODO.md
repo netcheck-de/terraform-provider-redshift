@@ -84,9 +84,14 @@ Open work on the provider. Implemented types and their ownership boundaries are 
 
 - **`redshift_user_lockouts`:** Redshift 1.0.613398 (patch 208) still rejects `SHOW USER LOCKOUT` ("account lockout
   security is not supported") on Serverless; 1.0.485645 also rejected it on provisioned. The complete example gates
-  the listing behind `user_lockouts`. Recheck when it rolls out.
+  the listing behind `user_lockouts`. AWS
+  [announces lockouts](https://docs.aws.amazon.com/redshift/latest/mgmt/behavior-changes.html) for patch 210; recheck
+  when it rolls out.
 
 ### Dependencies
 
 - **`go.yaml.in/yaml/v4` held at v4.0.0-rc.3:** v4.0.0 removes the error types `actionlint` v1.7.12 (the latest
   release) uses, so `go tool actionlint` fails to build. Upgrade once a newer `actionlint` supports yaml v4.0.0.
+- **`github.com/gohugoio/hugo` held at v0.169.0:** v0.170.0 and later require yaml v4.0.0, so they wait for the same
+  `actionlint` release. The two Dependabot alerts fixed in v0.170.0 do not affect the provider: only the Markdown
+  formatter `mdox` uses `hugo`, and only its front matter parser.
