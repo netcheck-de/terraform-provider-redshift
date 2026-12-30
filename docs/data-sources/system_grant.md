@@ -42,8 +42,8 @@ SELECT ... FROM svv_system_privileges WHERE identity_name = 'role';
 
 ## Read Behavior
 
-`id` (String, computed) is the permission tuple's JSON identity, using the same warehouse, provider database, and role
-keys as the paired resource. An existing role with no explicit system privileges still has an ID.
+`id` (String, computed) is the permission tuple's JSON identity, using the same `role` key as the paired resource. An
+existing role with no explicit system privileges still has an ID.
 
 `privileges` is empty when no explicit system privileges are granted. A missing role raises an error. Read-only
 observation does not enforce the resource's mutation allowlist or change any permissions.

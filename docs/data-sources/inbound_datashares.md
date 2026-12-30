@@ -40,11 +40,11 @@ Read-Only:
 
 - `consumer_database` (String) Database created from the share in this namespace; `null` when none exists.
 - `created_at` (String) Creation timestamp reported by `SVV_DATASHARES`, as text without a time zone; `null` when the catalog reports none.
+- `datashare_id` (Number) Numeric datashare ID reported by `SVV_DATASHARES`.
 - `managed_by` (String) AWS service managing the share, such as `ADX`; `null` for a share managed with SQL.
 - `name` (String) Datashare name, as named by the producer.
 - `producer_account` (String) AWS account ID of the producer namespace.
 - `producer_namespace` (String) Producer namespace UUID; with `producer_account` and `name` it identifies the datashare ARN.
-- `share_id` (Number) Numeric datashare ID reported by `SVV_DATASHARES`.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements

@@ -65,7 +65,7 @@ run "copy_auto_readback_update" {
     target = data.redshift_copy_job.fixture
     values = {
       auto            = true
-      iam_role        = "arn:aws:iam::111111111111:role/consumer-fixture"
+      iam_role_arn    = "arn:aws:iam::111111111111:role/consumer-fixture"
       source          = "s3://mock-fixture/data/"
       format          = "CSV"
       format_argument = null
@@ -128,7 +128,7 @@ run "copy_job_definition_mismatch_blocks_apply" {
     target = data.redshift_copy_job.fixture
     values = {
       auto            = false
-      iam_role        = "arn:aws:iam::111111111111:role/consumer-fixture"
+      iam_role_arn    = "arn:aws:iam::111111111111:role/consumer-fixture"
       source          = "s3://wrong-bucket/data/"
       format          = "CSV"
       format_argument = null
@@ -186,8 +186,8 @@ run "copy_templates" {
   assert {
     condition = (
       redshift_object_grant.loader_template.object_type == "TEMPLATE" &&
-      redshift_object_grant.loader_template.object_name == redshift_template.csv_events.name &&
-      redshift_object_grant.loader_template.schema_name == redshift_template.csv_events.schema &&
+      redshift_object_grant.loader_template.object == redshift_template.csv_events.name &&
+      redshift_object_grant.loader_template.schema == redshift_template.csv_events.schema &&
       redshift_object_grant.loader_template.grantee == redshift_user.loader.name &&
       redshift_object_grant.loader_template.privileges == toset(["USAGE"])
     )
@@ -225,7 +225,7 @@ run "copy_job_defaults" {
     condition = (
       length(redshift_copy_job.fixture) == 1 &&
       redshift_copy_job.fixture[0].source == "s3://${module.fixture_bucket.s3_bucket_id}/data/" &&
-      redshift_copy_job.fixture[0].iam_role == aws_iam_role.consumer.arn &&
+      redshift_copy_job.fixture[0].iam_role_arn == aws_iam_role.consumer.arn &&
       redshift_copy_job.fixture[0].auto == false &&
       redshift_copy_job.fixture[0].format == "CSV" &&
       redshift_copy_job.fixture[0].parameters == tomap({ IGNOREHEADER = "1" })
@@ -273,7 +273,7 @@ run "copy_job_enable_auto" {
     target = data.redshift_copy_job.fixture
     values = {
       auto            = true
-      iam_role        = "arn:aws:iam::111111111111:role/consumer-fixture"
+      iam_role_arn    = "arn:aws:iam::111111111111:role/consumer-fixture"
       source          = "s3://mock-fixture/data/"
       format          = "CSV"
       format_argument = null

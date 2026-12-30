@@ -19,11 +19,11 @@ For SQL syntax, see AWS
 
 ```terraform
 resource "redshift_datashare_membership" "functions" {
-  database  = redshift_datashare_schema.reporting.database
-  datashare = redshift_datashare_schema.reporting.datashare
-  schema    = redshift_datashare_schema.reporting.schema
-  kind      = "FUNCTIONS"
-  all       = true
+  database    = redshift_datashare_schema.reporting.database
+  datashare   = redshift_datashare_schema.reporting.datashare
+  schema      = redshift_datashare_schema.reporting.schema
+  object_type = "FUNCTIONS"
+  all         = true
 
   # The shared schema must have include_new = false. Do not manage the same kind with per-object members or grants.
   depends_on = [redshift_function.greater]
@@ -40,7 +40,7 @@ resource "redshift_datashare_membership" "functions" {
 - `all` (Boolean) Must be `true` to acknowledge exclusive ownership. Refresh reports `false` when any current source object of this kind is not shared; the next apply adds all current objects. An empty schema is fully covered.
 - `database` (String) Local producer database.
 - `datashare` (String) Producer datashare name.
-- `kind` (String) `TABLES` includes tables and views; `FUNCTIONS` includes SQL UDF overloads. Exclusive ownership covers this whole kind in the share/schema.
+- `object_type` (String) `TABLES` includes tables and views; `FUNCTIONS` includes SQL UDF overloads. Exclusive ownership covers this whole kind in the share/schema.
 - `schema` (String) Schema already included in the share, with `include_new = false`. Periods in schema or source member names are unsupported because the membership catalog does not quote qualification.
 
 ### Read-Only
@@ -103,13 +103,13 @@ and cannot be unambiguously matched. External tables and non-SQL functions are o
 Refresh retains the parent tuple when coverage is incomplete and sets `all` to `false`; the next apply restores it with
 `ALTER DATASHARE ... ADD ALL ... IN SCHEMA`. Identity changes replace the exclusive owner.
 
-| Change      | Result                                                                                                |
-|-------------|-------------------------------------------------------------------------------------------------------|
-| `database`  | replaces the exclusive owner, removing its old kind memberships before adding the new ones            |
-| `datashare` | replaces the exclusive owner, removing its old kind memberships before adding the new ones            |
-| `schema`    | replaces the exclusive owner, removing its old kind memberships before adding the new ones            |
-| `kind`      | replaces the exclusive owner, removing the old kind memberships before adding the new kind            |
-| `all`       | must be `true`; drift to `false` runs `ALTER DATASHARE ... ADD ALL ... IN SCHEMA` to restore coverage |
+| Change        | Result                                                                                                |
+|---------------|-------------------------------------------------------------------------------------------------------|
+| `database`    | replaces the exclusive owner, removing its old kind memberships before adding the new ones            |
+| `datashare`   | replaces the exclusive owner, removing its old kind memberships before adding the new ones            |
+| `schema`      | replaces the exclusive owner, removing its old kind memberships before adding the new ones            |
+| `object_type` | replaces the exclusive owner, removing the old kind memberships before adding the new kind            |
+| `all`         | must be `true`; drift to `false` runs `ALTER DATASHARE ... ADD ALL ... IN SCHEMA` to restore coverage |
 
 **Drift.** Missing memberships and newly created unshared source objects change `all` to `false` instead of removing
 the resource from state. A missing producer database, share, or schema membership removes the owner from state.
@@ -131,10 +131,10 @@ Use an `import` block with a JSON identity:
 import {
   to = redshift_datashare_membership.functions
   id = jsonencode({
-    database  = "analytics"
-    datashare = "reporting"
-    schema    = "reporting"
-    kind      = "FUNCTIONS"
+    database    = "analytics"
+    datashare   = "reporting"
+    schema      = "reporting"
+    object_type = "FUNCTIONS"
   })
 }
 ```
@@ -143,7 +143,7 @@ Alternatively, use `terraform import`:
 
 ```shell
 terraform import redshift_datashare_membership.functions \
-  '{"database":"analytics","datashare":"reporting","schema":"reporting","kind":"FUNCTIONS"}'
+  '{"database":"analytics","datashare":"reporting","schema":"reporting","object_type":"FUNCTIONS"}'
 ```
 
 Import acknowledges ownership of every member of the selected kind, not just the memberships originally added in bulk.

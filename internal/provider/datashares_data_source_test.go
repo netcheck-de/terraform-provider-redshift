@@ -55,7 +55,7 @@ func TestDatasharesList(t *testing.T) {
 			if test.count == 1 {
 				assert.Equal(t, map[string]attr.Value{
 					"database": types.StringValue("admin"), "name": types.StringValue("producer"), "publicly_accessible": types.BoolValue(false),
-					"owner": types.StringValue("admin"), "share_id": types.Int64Value(100), "producer_account": types.StringValue("123456789012"),
+					"owner": types.StringValue("admin"), "datashare_id": types.Int64Value(100), "producer_account": types.StringValue("123456789012"),
 					"producer_namespace": types.StringValue("11111111-2222-3333-4444-555555555555"), "created_at": types.StringValue("2026-01-02 03:04:05"),
 				}, items[0])
 			}

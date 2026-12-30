@@ -88,6 +88,7 @@ func (r *templateResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 	nonEmpty := []validator.String{stringvalidator.LengthAtLeast(1)}
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages a reusable template of `COPY` options in a local schema.",
 		Attributes: map[string]schema.Attribute{
 			"id":       id,
@@ -202,10 +203,6 @@ func (entry templateCatalog) applyCatalog(data *templateModel) {
 
 // read checks the binding and reads the template.
 func (r *templateResource) read(ctx context.Context, data templateModel) (templateCatalog, bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return templateCatalog{}, false, err
-	}
-
 	return readTemplateCatalog(ctx, &r.resourceClient, data)
 }
 
@@ -310,7 +307,6 @@ func (r *templateResource) Read(ctx context.Context, req resource.ReadRequest, r
 	}
 
 	entry.applyCatalog(&data)
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 

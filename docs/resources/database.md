@@ -89,10 +89,10 @@ resource "redshift_database" "dynamodb_replica" {
 ### Read-Only
 
 - `database_type` (String) `LOCAL` or `SHARED`; for a zero-ETL destination database, the type `SHOW DATABASES` reports, in uppercase.
+- `datashare` (String) Producer share name; `null` for local databases.
 - `id` (String) JSON import identity within the configured warehouse; independent of connection method and Data API execution history.
 - `producer_account` (String) Producer account ID; `null` for local databases.
 - `producer_namespace` (String) Producer namespace ID; `null` for local databases.
-- `share_name` (String) Producer share name; `null` for local databases.
 
 <a id="nestedblock--integration"></a>
 ### Nested Schema for `integration`

@@ -14,7 +14,7 @@ override_data {
   values = {
     database_type    = "SHARED"
     datashare_arn    = "arn:aws:redshift:eu-central-1:111111111111:datashare:11111111-2222-3333-4444-555555555555/example_share"
-    share_name       = "example_share"
+    datashare        = "example_share"
     with_permissions = true
   }
 }
@@ -37,11 +37,11 @@ override_data {
   values = {
     id = "comments-listing-identity"
     comments = [
-      { database_name = "example_local", object_type = "DATABASE", schema_name = null, object_name = "example_local", column_name = null, constraint_name = null, text = "Example consumer-local database." },
-      { database_name = "example_local", object_type = "SCHEMA", schema_name = null, object_name = "example_schema", column_name = null, constraint_name = null, text = "Example consumer-local workspace." },
-      { database_name = "example_local", object_type = "TABLE", schema_name = "public", object_name = "example_events", column_name = null, constraint_name = null, text = "Example events table created by bootstrap SQL." },
-      { database_name = "example_local", object_type = "COLUMN", schema_name = "public", object_name = "example_events", column_name = "label", constraint_name = null, text = "Human-readable event label." },
-      { database_name = "example_local", object_type = "VIEW", schema_name = "public", object_name = "example_event_labels", column_name = null, constraint_name = null, text = "Labels projected from the example events table." },
+      { database = "example_local", object_type = "DATABASE", schema = null, object = "example_local", column = null, constraint = null, text = "Example consumer-local database." },
+      { database = "example_local", object_type = "SCHEMA", schema = null, object = "example_schema", column = null, constraint = null, text = "Example consumer-local workspace." },
+      { database = "example_local", object_type = "TABLE", schema = "public", object = "example_events", column = null, constraint = null, text = "Example events table created by bootstrap SQL." },
+      { database = "example_local", object_type = "COLUMN", schema = "public", object = "example_events", column = "label", constraint = null, text = "Human-readable event label." },
+      { database = "example_local", object_type = "VIEW", schema = "public", object = "example_event_labels", column = null, constraint = null, text = "Labels projected from the example events table." },
     ]
   }
 }
@@ -179,7 +179,7 @@ override_data {
 override_data {
   target = data.redshift_constraints.discovery_keys
   values = {
-    constraints = [{ database = "example_local", schema = "public", table = "example_discovery_keys", name = "example_discovery_keys_pkey", constraint_type = "PRIMARY KEY", columns = ["id"] }]
+    constraints = [{ database = "example_local", schema = "public", table = "example_discovery_keys", name = "example_discovery_keys_pkey", type = "PRIMARY KEY", columns = ["id"] }]
   }
 }
 override_data {

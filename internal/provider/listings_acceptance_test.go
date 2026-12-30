@@ -53,7 +53,7 @@ func testAccListingDatabaseBoundary(t *testing.T, selected string) {
 	if os.Getenv("REDSHIFT_ACC_SHARED_DATABASE") != selected {
 		// Grant listings support shared databases, but a missing database must also list nothing.
 		for _, name := range []string{"grants", "debug_grants", "object_grants"} {
-			field := "database_name"
+			field := "database"
 			if name == "debug_grants" {
 				field = "database"
 			}

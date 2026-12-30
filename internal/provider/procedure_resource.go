@@ -77,6 +77,7 @@ func procedureArgumentsChanged(_ context.Context, req planmodifier.ListRequest, 
 // Schema defines the procedure overload, its definition, and its owner.
 func (r *procedureResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages one PL/pgSQL stored procedure overload.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -107,7 +108,7 @@ func (r *procedureResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"security": schema.StringAttribute{
 				Optional: true, Computed: true, Default: stringdefault.StaticString("INVOKER"),
 				MarkdownDescription: "`INVOKER` (default) runs with the caller's privileges, `DEFINER` with the owner's. `DEFINER` is not supported with `nonatomic`. Changed in place with `CREATE OR REPLACE PROCEDURE`.",
-				Validators:          []validator.String{stringvalidator.OneOf("INVOKER", "DEFINER")},
+				Validators:          []validator.String{keywordOneOf("INVOKER", "DEFINER")},
 			},
 			"nonatomic": schema.BoolAttribute{
 				Optional: true, MarkdownDescription: "Creates the procedure in `NONATOMIC` transaction mode, which commits each statement automatically. Redshift does not report the mode in its catalog, so drift is not detected and an import leaves it `null`. Changed in place with `CREATE OR REPLACE PROCEDURE`.",
@@ -132,7 +133,7 @@ func (r *procedureResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 					"name": schema.StringAttribute{Optional: true, MarkdownDescription: "Argument name used in `body`; omit to reference the argument as `$n`."},
 					"mode": schema.StringAttribute{
 						Optional: true, MarkdownDescription: "`IN` (when omitted), `OUT`, or `INOUT`. `OUT` arguments are returned by `CALL` and are not part of the signature.",
-						Validators: []validator.String{stringvalidator.OneOf("IN", "OUT", "INOUT")},
+						Validators: []validator.String{keywordOneOf("IN", "OUT", "INOUT")},
 					},
 					"type": schema.StringAttribute{Required: true, MarkdownDescription: "Argument data type, such as `INTEGER`, `VARCHAR(256)`, or `REFCURSOR`."},
 				}},
@@ -243,10 +244,6 @@ func procedureParameters(rows []sqlclient.Row) ([]procedureArgumentModel, error)
 // catalogRow finds the overload's catalog row and its signature, returning a nil row when it or its database is
 // gone. Delete needs only this, not the parameter listing observe adds.
 func (r *procedureResource) catalogRow(ctx context.Context, data procedureModel) (sqlclient.Row, sqlclient.Keyword, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return nil, "", err
-	}
-
 	signature, err := procedureSignature(procedureArguments(data.Arguments))
 	if err != nil {
 		return nil, "", err
@@ -448,7 +445,6 @@ func (r *procedureResource) Read(ctx context.Context, req resource.ReadRequest, 
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -459,11 +455,6 @@ func (r *procedureResource) Update(ctx context.Context, req resource.UpdateReque
 	resp.Diagnostics.Append(req.State.Get(ctx, &previous)...)
 
 	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.bound(previous.ID, data.Database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update procedure", err.Error())
 		return
 	}
 

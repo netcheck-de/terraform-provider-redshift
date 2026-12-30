@@ -205,7 +205,7 @@ func (p *redshiftProvider) ValidateConfig(ctx context.Context, req provider.Vali
 
 // Resources returns the registered SQL object and permission lifecycle factories in type-name order.
 func (p *redshiftProvider) Resources(context.Context) []func() resource.Resource {
-	return registeredResources()
+	return withKeywords(registeredResources())
 }
 
 // DataSources returns the registered read-only catalog lookup factories in type-name order.

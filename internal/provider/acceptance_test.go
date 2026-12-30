@@ -63,8 +63,8 @@ data "redshift_role_grant" "reader" {
 }
 data "redshift_group" "readers" { name = redshift_group.readers.name }
 resource "redshift_object_grant" "schema" {
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
+  database = redshift_schema.local.database
+  schema   = redshift_schema.local.name
   object_type   = "SCHEMA"
   grantee       = redshift_group.readers.name
   grantee_type  = "GROUP"
@@ -75,7 +75,7 @@ resource "redshift_system_grant" "reader" {
   privileges = ["CREATE ROLE"]
 }
 resource "redshift_default_privilege" "reader" {
-  database_name = redshift_database.local.name
+  database = redshift_database.local.name
   owner         = redshift_user.reader.name
   object_type   = "TABLES"
   grantee       = redshift_role.reader.name
@@ -83,8 +83,8 @@ resource "redshift_default_privilege" "reader" {
   privileges    = ["SELECT"]
 }
 resource "redshift_grant" "schema" {
-  database_name = redshift_schema.local.database
-  schema_name   = redshift_schema.local.name
+  database = redshift_schema.local.database
+  schema   = redshift_schema.local.name
   role          = redshift_role.reader.name
   scope         = "SCHEMA"
   privileges    = %s
@@ -94,8 +94,8 @@ data "redshift_group_membership" "reader" {
   user = redshift_group_membership.reader.user
 }
 data "redshift_object_grant" "schema" {
-  database_name = redshift_object_grant.schema.database_name
-  schema_name = redshift_object_grant.schema.schema_name
+  database = redshift_object_grant.schema.database
+  schema = redshift_object_grant.schema.schema
   object_type = redshift_object_grant.schema.object_type
   grantee = redshift_object_grant.schema.grantee
   grantee_type = redshift_object_grant.schema.grantee_type
@@ -107,15 +107,15 @@ data "redshift_assumerole_grant" "reader" {
   grantee_type = "ROLE"
 }
 data "redshift_default_privilege" "reader" {
-  database_name = redshift_default_privilege.reader.database_name
+  database = redshift_default_privilege.reader.database
   owner = redshift_default_privilege.reader.owner
   object_type = redshift_default_privilege.reader.object_type
   grantee = redshift_default_privilege.reader.grantee
   grantee_type = redshift_default_privilege.reader.grantee_type
 }
 data "redshift_grant" "schema" {
-  database_name = redshift_grant.schema.database_name
-  schema_name = redshift_grant.schema.schema_name
+  database = redshift_grant.schema.database
+  schema = redshift_grant.schema.schema
   role = redshift_grant.schema.role
   scope = redshift_grant.schema.scope
 }

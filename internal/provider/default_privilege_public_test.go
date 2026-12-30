@@ -47,7 +47,7 @@ func (c *defaultPrivilegePublicCatalog) Query(_ context.Context, _ sqlclient.Con
 // never grants it back, so removing the resource cannot widen access; a tuple that kept the default revokes it like
 // any owned privilege.
 func TestDefaultPrivilegeImplicitPublicExecute(t *testing.T) {
-	fields := map[string]string{"database_name": "warehouse", "owner": "loader", "object_type": "FUNCTIONS", "grantee_type": "PUBLIC", "grantee": "public"}
+	fields := map[string]string{"database": "warehouse", "owner": "loader", "object_type": "FUNCTIONS", "grantee_type": "PUBLIC", "grantee": "public"}
 	c := &defaultPrivilegePublicCatalog{}
 	r := newDefaultPrivilegeResource().(*privilegeResource)
 	r.resourceClient = testResourceClient(c)
@@ -76,11 +76,11 @@ func TestDefaultPrivilegeImplicitScope(t *testing.T) {
 	}{
 		{map[string]string{"object_type": "FUNCTIONS", "grantee_type": "PUBLIC", "grantee": "public"}, true},
 		{map[string]string{"object_type": "FUNCTIONS", "grantee_type": "PUBLIC", "grantee": "public", "owner": ""}, true},
-		{map[string]string{"object_type": "FUNCTIONS", "grantee_type": "PUBLIC", "grantee": "public", "schema_name": "serving"}, false},
+		{map[string]string{"object_type": "FUNCTIONS", "grantee_type": "PUBLIC", "grantee": "public", "schema": "serving"}, false},
 		{map[string]string{"object_type": "PROCEDURES", "grantee_type": "PUBLIC", "grantee": "public"}, false},
 		{map[string]string{"object_type": "FUNCTIONS", "grantee_type": "ROLE", "grantee": "readers"}, false},
 	} {
-		fields := map[string]string{"database_name": "warehouse", "owner": "loader"}
+		fields := map[string]string{"database": "warehouse", "owner": "loader"}
 		maps.Copy(fields, test.fields)
 		target, err := r.prepare(privilegeObject(t, r, fields))
 		require.NoError(t, err)
@@ -90,11 +90,11 @@ func TestDefaultPrivilegeImplicitScope(t *testing.T) {
 
 // TestDefaultPrivilegeOptionsAndCurrentUser manages a user's grant options on the connecting user's defaults.
 func TestDefaultPrivilegeOptionsAndCurrentUser(t *testing.T) {
-	exercisePrivilege(t, newDefaultPrivilegeResource, map[string]string{"database_name": "warehouse", "object_type": "TABLES", "grantee_type": "USER", "grantee": "analyst"}, []string{"SELECT", "INSERT"})
+	exercisePrivilege(t, newDefaultPrivilegeResource, map[string]string{"database": "warehouse", "object_type": "TABLES", "grantee_type": "USER", "grantee": "analyst"}, []string{"SELECT", "INSERT"})
 	r := newDefaultPrivilegeResource().(*privilegeResource)
 	c := optionCatalog(map[string]string{"grantee": "analyst"}, []string{"SELECT"}, nil)
 	r.resourceClient = testResourceClient(c)
-	fields := map[string]string{"database_name": "warehouse", "object_type": "TABLES", "grantee_type": "USER", "grantee": "analyst"}
+	fields := map[string]string{"database": "warehouse", "object_type": "TABLES", "grantee_type": "USER", "grantee": "analyst"}
 	require.NoError(t, r.reconcile(context.Background(), optionObject(t, r, fields, []string{"SELECT"}, []string{"SELECT"})))
 	assert.Equal(t, []string{`ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO "analyst" WITH GRANT OPTION`}, c.writes)
 }

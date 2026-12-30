@@ -3,12 +3,10 @@ package provider
 import (
 	"context"
 
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -42,8 +40,8 @@ var _ = registerResource(newRlsPolicyAttachmentResource)
 func newRlsPolicyAttachmentResource() resource.Resource { return &rlsPolicyAttachmentResource{} }
 
 // rlsPolicyAttachmentString defines one replacing identity attribute.
-func rlsPolicyAttachmentString(description string, validators ...validator.String) schema.StringAttribute {
-	return schema.StringAttribute{Required: true, MarkdownDescription: description, Validators: validators, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
+func rlsPolicyAttachmentString(description string) schema.StringAttribute {
+	return schema.StringAttribute{Required: true, MarkdownDescription: description, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
 }
 
 // Metadata identifies the RLS policy attachment resource to Terraform.
@@ -54,6 +52,7 @@ func (r *rlsPolicyAttachmentResource) Metadata(_ context.Context, req resource.M
 // Schema defines the attachment tuple; every attribute is part of the identity.
 func (r *rlsPolicyAttachmentResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Attaches one row-level security policy to one table or view for one user, role, or PUBLIC. Attaching never turns row-level security on: the policy filters rows only once `redshift_table_security` enables it for the relation.",
 		Attributes: map[string]schema.Attribute{
 			"id":           idAttribute(),
@@ -62,7 +61,7 @@ func (r *rlsPolicyAttachmentResource) Schema(_ context.Context, _ resource.Schem
 			"schema":       rlsPolicyAttachmentString("Schema of the relation."),
 			"relation":     rlsPolicyAttachmentString("Table, view, late-binding view, or materialized view the policy filters; it must have every `WITH` column of the policy."),
 			"grantee":      rlsPolicyAttachmentString("User or role name the policy applies to; use `public` with `grantee_type = \"PUBLIC\"`. Policies attached to superusers or `sys:secadmin` holders are ignored."),
-			"grantee_type": rlsPolicyAttachmentString("`USER`, `ROLE`, or `PUBLIC`.", stringvalidator.OneOf(rlsPolicyAttachmentGranteeTypes...)),
+			"grantee_type": privilegeString("`USER`, `ROLE`, or `PUBLIC`.", false, rlsPolicyAttachmentGranteeTypes...),
 		},
 	}
 	foldNames(&resp.Schema, "database", "schema", "relation", "policy")
@@ -79,10 +78,6 @@ func (r *rlsPolicyAttachmentResource) rlsPolicyAttachmentIdentity(data rlsPolicy
 
 // read reports whether the attachment exists; a dropped policy, relation, recipient, or database removes it.
 func (r *rlsPolicyAttachmentResource) read(ctx context.Context, data rlsPolicyAttachmentModel) (bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return false, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, data.Database.ValueString()); err != nil || !exists {
 		return false, err
 	}
@@ -153,7 +148,6 @@ func (r *rlsPolicyAttachmentResource) Read(ctx context.Context, req resource.Rea
 	case !found:
 		resp.State.RemoveResource(ctx)
 	default:
-		data.ID = normalizeLegacyIdentity(data.ID, true)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	}
 }

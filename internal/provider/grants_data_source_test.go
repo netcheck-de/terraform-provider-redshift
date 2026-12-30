@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var _ = registerParity(parityCase{source: newGrantsDataSource, resource: newGrantResource, collection: true, filters: []string{"database_name", "schema_name", "role", "user"}})
+var _ = registerParity(parityCase{source: newGrantsDataSource, resource: newGrantResource, collection: true, filters: []string{"database", "schema", "role", "user"}})
 
 // TestGrantsListing lists the scoped grants of a database or schema from the fake, in the connection
 // redshift_grant reads them from, lists nothing for a missing database, and reports catalog failures as errors.
@@ -24,7 +24,7 @@ func TestGrantsListing(t *testing.T) {
 		return c.Query(ctx, connection, sql, parameters)
 	})
 
-	items := listingItems(t, newGrantsDataSource(), map[string]string{"database_name": "analytics"}, client)
+	items := listingItems(t, newGrantsDataSource(), map[string]string{"database": "analytics"}, client)
 	assert.Equal(t, []string{"admin", "admin"}, connections, "a shared database is read from admin")
 	require.Len(t, items, 2)
 	assert.Equal(t, types.StringValue("example:readers"), items[0]["role"])
@@ -33,15 +33,15 @@ func TestGrantsListing(t *testing.T) {
 	assert.Equal(t, types.StringValue("TABLES"), items[1]["scope"])
 	assert.Equal(t, stringSet("SELECT"), items[1]["grant_option_privileges"])
 
-	items = listingItems(t, newGrantsDataSource(), map[string]string{"database_name": "analytics", "user": grantFakeUser}, client)
+	items = listingItems(t, newGrantsDataSource(), map[string]string{"database": "analytics", "user": grantFakeUser}, client)
 	require.Len(t, items, 1)
 	assert.Equal(t, types.StringNull(), items[0]["role"])
 
-	items = listingItems(t, newGrantsDataSource(), map[string]string{"database_name": "analytics", "schema_name": "serving", "role": "example:readers"}, client)
+	items = listingItems(t, newGrantsDataSource(), map[string]string{"database": "analytics", "schema": "serving", "role": "example:readers"}, client)
 	require.Len(t, items, 2)
 	assert.Equal(t, []types.String{types.StringValue("SCHEMA"), types.StringValue("TABLES")}, []types.String{items[0]["scope"].(types.String), items[1]["scope"].(types.String)})
 
-	items = listingItems(t, newGrantsDataSource(), map[string]string{"database_name": "analytics", "schema_name": "serving"}, client)
+	items = listingItems(t, newGrantsDataSource(), map[string]string{"database": "analytics", "schema": "serving"}, client)
 	assert.Len(t, items, 3, "the datashare's schema USAGE is listed and the group's is not")
 
 	local := queryFunc(func(_ context.Context, connection sqlclient.Connection, sql string, _ map[string]string) ([]sqlclient.Row, error) {
@@ -57,7 +57,7 @@ func TestGrantsListing(t *testing.T) {
 	})
 	connections = nil
 
-	assert.Empty(t, listingItems(t, newGrantsDataSource(), map[string]string{"database_name": "warehouse"}, local))
+	assert.Empty(t, listingItems(t, newGrantsDataSource(), map[string]string{"database": "warehouse"}, local))
 	assert.Equal(t, []string{"admin", "warehouse"}, connections, "a local database is read in that database")
 
 	var statements []string
@@ -66,7 +66,7 @@ func TestGrantsListing(t *testing.T) {
 		statements = append(statements, sql)
 		return nil, nil
 	})
-	assert.Empty(t, listingItems(t, newGrantsDataSource(), map[string]string{"database_name": "missing"}, missing), "a database that does not exist lists nothing")
+	assert.Empty(t, listingItems(t, newGrantsDataSource(), map[string]string{"database": "missing"}, missing), "a database that does not exist lists nothing")
 	assert.Equal(t, []string{`SELECT database_type FROM svv_redshift_databases WHERE database_name = :database`}, statements, "SHOW GRANTS never runs for a missing database")
 
 	assertListingFails(t, newGrantsDataSource(), nil, nil)

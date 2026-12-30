@@ -16,14 +16,14 @@ privileges of one `redshift_grant`. See AWS
 ```terraform
 # Database-wide and scoped grants of one database.
 data "redshift_grants" "analytics" {
-  database_name = "analytics"
+  database = "analytics"
 }
 
 # Grants on one schema and the scoped grants limited to it, for one role.
 data "redshift_grants" "reporting" {
-  database_name = "analytics"
-  schema_name   = "reporting"
-  role          = "analysts"
+  database = "analytics"
+  schema   = "reporting"
+  role     = "analysts"
 }
 
 output "analytics_grants" {
@@ -37,9 +37,9 @@ output "analytics_grants" {
 
 ### Optional
 
-- `database_name` (String) Database whose scoped grants are listed; defaults to the provider's `database`.
+- `database` (String) Database whose scoped grants are listed; defaults to the provider's `database`.
 - `role` (String) Only grants to this role.
-- `schema_name` (String) Lists the grants on this schema and the scoped grants limited to it; database-wide grants when omitted.
+- `schema` (String) Lists the grants on this schema and the scoped grants limited to it; database-wide grants when omitted.
 - `user` (String) Only grants to this user.
 
 ### Read-Only
@@ -52,12 +52,12 @@ output "analytics_grants" {
 
 Read-Only:
 
-- `database_name` (String) Database receiving the grants.
+- `database` (String) Database receiving the grants.
 - `datashare` (String) Receiving producer datashare; `null` for other recipients.
 - `grant_option_privileges` (Set of String) Subset of `privileges` the recipient holds `WITH GRANT OPTION`; only users hold grant options.
 - `privileges` (Set of String) Explicit privileges the recipient holds in this scope, with `TEMP` reported as `TEMPORARY`.
 - `role` (String) Receiving role; `null` for other recipients.
-- `schema_name` (String) Schema the grants apply to; `null` for database-wide grants.
+- `schema` (String) Schema the grants apply to; `null` for database-wide grants.
 - `scope` (String) `DATABASE`, `SCHEMA`, or the object class of a scoped grant: `SCHEMAS`, `TABLES`, `FUNCTIONS`, `PROCEDURES`, `LANGUAGES`, `COPY JOBS`, or `TEMPLATES`.
 - `user` (String) Receiving user; `null` for other recipients.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
@@ -70,17 +70,17 @@ Simplified SQL used by the provider to read this data source.
 -- Read whether the database is local or shared, which selects the connection.
 SELECT database_type FROM svv_redshift_databases WHERE database_name = '...';
 
--- List every identity's grants on the database, without schema_name.
+-- List every identity's grants on the database, without schema.
 SHOW GRANTS ON DATABASE ...;
 
--- List every identity's grants on the schema, with schema_name.
+-- List every identity's grants on the schema, with schema.
 SHOW GRANTS ON SCHEMA ...;
 ```
 
 ## Read Behavior
 
-Without `schema_name`, elements are the `DATABASE` grants and the database-wide scoped grants (`SCHEMAS`, `TABLES`,
-`FUNCTIONS`, `PROCEDURES`, `LANGUAGES`, `COPY JOBS`, `TEMPLATES`). With `schema_name`, they are the `SCHEMA` grants and
+Without `schema`, elements are the `DATABASE` grants and the database-wide scoped grants (`SCHEMAS`, `TABLES`,
+`FUNCTIONS`, `PROCEDURES`, `LANGUAGES`, `COPY JOBS`, `TEMPLATES`). With `schema`, they are the `SCHEMA` grants and
 the scoped grants limited to that schema. `role` and `user` narrow the elements to one recipient.
 
 Local databases are read in their own database and shared databases from the provider database, as `redshift_grant`
@@ -90,5 +90,5 @@ reads them; a database that does not exist lists nothing. Elements cover roles, 
 listed under the name the catalog reports.
 
 Superusers see every grant; other users see only the grants `SHOW GRANTS` shows them. `SHOW GRANTS` fails when more than
-10,000 rows match. `id` is the listing's provider-relative JSON identity: the target `database_name` and the configured
+10,000 rows match. `id` is the listing's provider-relative JSON identity: the target `database` and the configured
 filters.

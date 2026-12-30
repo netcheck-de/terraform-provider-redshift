@@ -18,10 +18,12 @@ connections require endpoint connectivity. See the
 
 ## Upgrade guides
 
-Each release with breaking changes has a guide that lists them and the configuration updates they need.
+Each release with breaking changes has a guide that lists them and the configuration updates they need. Before version
+1.0, minor releases may contain breaking changes; patch releases stay compatible.
 
 | Version | Guide                                                     |
 |---------|-----------------------------------------------------------|
+| 0.8     | [Upgrading to version 0.8](guides/version_0_8_upgrade.md) |
 | 0.5     | [Upgrading to version 0.5](guides/version_0_5_upgrade.md) |
 
 ## Example Usage
@@ -31,7 +33,7 @@ terraform {
   required_providers {
     redshift = {
       source  = "netcheck-de/redshift"
-      version = "~> 0.6"
+      version = "~> 0.8"
     }
   }
 }
@@ -243,6 +245,9 @@ variables to the apply phase of a run that left them unset during plan, and reje
 ([hashicorp/terraform#38974](https://github.com/hashicorp/terraform/issues/38974), fixed in 1.16.0), so the examples'
 mocked tests cannot run on them. Terraform 1.0 to 1.10 can load the provider but reject configurations that set a
 write-only argument.
+
+Arguments that take one of a fixed set of SQL keywords, such as `grantee_type` or `volatility`, accept any case. State
+keeps the configured spelling, and changing only the case runs no SQL. Privilege names must be uppercase.
 
 Write-only arguments, such as `password_wo` on [`redshift_user`](resources/user.md), are never stored in plan or
 state.

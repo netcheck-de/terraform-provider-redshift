@@ -11,7 +11,7 @@ import (
 
 // TestObjectGrantSQL pins the checks, catalog read, and GRANT/REVOKE statements of every object kind.
 func TestObjectGrantSQL(t *testing.T) {
-	table := map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_name": "orders", "object_type": "TABLE", "grantee_type": "GROUP", "grantee": "readers"}
+	table := map[string]string{"database": "warehouse", "schema": "serving", "object": "orders", "object_type": "TABLE", "grantee_type": "GROUP", "grantee": "readers"}
 	render := func(changes map[string]string, privilege sqlclient.Keyword) func() ([]string, error) {
 		fields := maps.Clone(table)
 		maps.Copy(fields, changes)
@@ -19,10 +19,10 @@ func TestObjectGrantSQL(t *testing.T) {
 		return privilegeTargetCase(t, newObjectGrantResource, fields, privilege)
 	}
 	routine := func(kind, name, arguments string) map[string]string {
-		return map[string]string{"object_type": kind, "object_name": name, "arguments": arguments, "grantee_type": "USER", "grantee": "analyst"}
+		return map[string]string{"object_type": kind, "object": name, "arguments": arguments, "grantee_type": "USER", "grantee": "analyst"}
 	}
 	snapshot := func(kind string) map[string]string {
-		return map[string]string{"object_type": kind, "object_name": "", "grantee_type": "ROLE", "grantee": "readers"}
+		return map[string]string{"object_type": kind, "object": "", "grantee_type": "ROLE", "grantee": "readers"}
 	}
 	options := func(changes map[string]string, privilege sqlclient.Keyword) func() ([]string, error) {
 		return func() ([]string, error) {
@@ -53,39 +53,39 @@ func TestObjectGrantSQL(t *testing.T) {
 	checkSQL(t, "object_grant", []sqlCase{
 		{"table_group", render(nil, "SELECT")},
 		{"table_public", render(map[string]string{"grantee_type": "PUBLIC", "grantee": "public"}, "TRUNCATE")},
-		{"schema_user", render(map[string]string{"object_type": "SCHEMA", "object_name": "", "grantee_type": "USER", "grantee": "loader"}, "USAGE")},
-		{"database_role", render(map[string]string{"object_type": "DATABASE", "schema_name": "", "object_name": "", "grantee_type": "ROLE", "grantee": "readers"}, "TEMPORARY")},
-		{"quoted_identifiers", render(map[string]string{"database_name": `Odd"Database`, "schema_name": `Odd"Schema`, "object_name": `Odd"Table`, "grantee_type": "ROLE", "grantee": `Odd"Role`}, "SELECT")},
+		{"schema_user", render(map[string]string{"object_type": "SCHEMA", "object": "", "grantee_type": "USER", "grantee": "loader"}, "USAGE")},
+		{"database_role", render(map[string]string{"object_type": "DATABASE", "schema": "", "object": "", "grantee_type": "ROLE", "grantee": "readers"}, "TEMPORARY")},
+		{"quoted_identifiers", render(map[string]string{"database": `Odd"Database`, "schema": `Odd"Schema`, "object": `Odd"Table`, "grantee_type": "ROLE", "grantee": `Odd"Role`}, "SELECT")},
 		{"function_with_arguments", render(routine("FUNCTION", "f_score", "INT4, VarChar(10), numeric(10,2)"), "EXECUTE")},
 		{"function_without_arguments", render(routine("FUNCTION", "f_now", ""), "EXECUTE")},
 		{"procedure_with_arguments", render(routine("PROCEDURE", "sp_load", "bigint, timestamp"), "EXECUTE")},
-		{"procedure_public", render(map[string]string{"object_type": "PROCEDURE", "object_name": "sp_load", "grantee_type": "PUBLIC", "grantee": "public"}, "EXECUTE")},
-		{"quoted_routine", render(map[string]string{"database_name": `Odd"Database`, "schema_name": `Odd"Schema`, "object_type": "FUNCTION", "object_name": `Odd"Function`, "arguments": "text", "grantee_type": "USER", "grantee": `Odd"User`}, "EXECUTE")},
-		{"model_role", render(map[string]string{"object_type": "MODEL", "object_name": "summarizer", "grantee_type": "ROLE", "grantee": "readers"}, "EXECUTE")},
-		{"model_public", render(map[string]string{"object_type": "MODEL", "object_name": "summarizer", "grantee_type": "PUBLIC", "grantee": "public"}, "EXECUTE")},
-		{"quoted_model", render(map[string]string{"database_name": `Odd"Database`, "schema_name": `Odd"Schema`, "object_type": "MODEL", "object_name": `Odd"Model`, "grantee_type": "USER", "grantee": `Odd"User`}, "EXECUTE")},
+		{"procedure_public", render(map[string]string{"object_type": "PROCEDURE", "object": "sp_load", "grantee_type": "PUBLIC", "grantee": "public"}, "EXECUTE")},
+		{"quoted_routine", render(map[string]string{"database": `Odd"Database`, "schema": `Odd"Schema`, "object_type": "FUNCTION", "object": `Odd"Function`, "arguments": "text", "grantee_type": "USER", "grantee": `Odd"User`}, "EXECUTE")},
+		{"model_role", render(map[string]string{"object_type": "MODEL", "object": "summarizer", "grantee_type": "ROLE", "grantee": "readers"}, "EXECUTE")},
+		{"model_public", render(map[string]string{"object_type": "MODEL", "object": "summarizer", "grantee_type": "PUBLIC", "grantee": "public"}, "EXECUTE")},
+		{"quoted_model", render(map[string]string{"database": `Odd"Database`, "schema": `Odd"Schema`, "object_type": "MODEL", "object": `Odd"Model`, "grantee_type": "USER", "grantee": `Odd"User`}, "EXECUTE")},
 		{"all_tables", render(snapshot("ALL TABLES"), "SELECT")},
 		{"all_functions", render(snapshot("ALL FUNCTIONS"), "EXECUTE")},
 		{"all_procedures", render(snapshot("ALL PROCEDURES"), "EXECUTE")},
-		{"quoted_all_tables", render(map[string]string{"database_name": `Odd"Database`, "schema_name": `Odd"Schema`, "object_type": "ALL TABLES", "object_name": "", "grantee_type": "USER", "grantee": `Odd"User`}, "INSERT")},
+		{"quoted_all_tables", render(map[string]string{"database": `Odd"Database`, "schema": `Odd"Schema`, "object_type": "ALL TABLES", "object": "", "grantee_type": "USER", "grantee": `Odd"User`}, "INSERT")},
 		{"option_table_user", options(map[string]string{"grantee_type": "USER", "grantee": `Odd"User`}, "SELECT")},
 		{"option_function_user", options(routine("FUNCTION", "f_score", "integer"), "EXECUTE")},
-		{"option_model_user", options(map[string]string{"object_type": "MODEL", "object_name": "summarizer", "grantee_type": "USER", "grantee": "analyst"}, "EXECUTE")},
-		{"option_all_tables_user", options(map[string]string{"object_type": "ALL TABLES", "object_name": "", "grantee_type": "USER", "grantee": "analyst"}, "SELECT")},
-		{"database_with_schema", render(map[string]string{"object_type": "DATABASE", "object_name": ""}, "TEMPORARY")},
-		{"schema_without_schema_name", render(map[string]string{"object_type": "SCHEMA", "schema_name": "", "object_name": ""}, "USAGE")},
+		{"option_model_user", options(map[string]string{"object_type": "MODEL", "object": "summarizer", "grantee_type": "USER", "grantee": "analyst"}, "EXECUTE")},
+		{"option_all_tables_user", options(map[string]string{"object_type": "ALL TABLES", "object": "", "grantee_type": "USER", "grantee": "analyst"}, "SELECT")},
+		{"database_with_schema", render(map[string]string{"object_type": "DATABASE", "object": ""}, "TEMPORARY")},
+		{"schema_without_schema_name", render(map[string]string{"object_type": "SCHEMA", "schema": "", "object": ""}, "USAGE")},
 		{"schema_with_object_name", render(map[string]string{"object_type": "SCHEMA"}, "USAGE")},
-		{"table_without_object_name", render(map[string]string{"object_name": ""}, "SELECT")},
-		{"model_without_object_name", render(map[string]string{"object_type": "MODEL", "object_name": ""}, "EXECUTE")},
+		{"table_without_object_name", render(map[string]string{"object": ""}, "SELECT")},
+		{"model_without_object_name", render(map[string]string{"object_type": "MODEL", "object": ""}, "EXECUTE")},
 		{"model_with_arguments", render(map[string]string{"object_type": "MODEL", "arguments": "integer"}, "EXECUTE")},
 		{"function_without_object_name", render(routine("FUNCTION", "", "integer"), "EXECUTE")},
 		{"all_tables_with_object_name", render(map[string]string{"object_type": "ALL TABLES"}, "SELECT")},
-		{"all_functions_without_schema", render(map[string]string{"object_type": "ALL FUNCTIONS", "schema_name": "", "object_name": ""}, "EXECUTE")},
+		{"all_functions_without_schema", render(map[string]string{"object_type": "ALL FUNCTIONS", "schema": "", "object": ""}, "EXECUTE")},
 		{"table_with_arguments", render(map[string]string{"arguments": "integer"}, "SELECT")},
 		{"unsupported_argument_type", render(routine("FUNCTION", "f_score", "integer, money"), "EXECUTE")},
 		{"unsupported_object_type", render(map[string]string{"object_type": "VIEW"}, "SELECT")},
 		{"unsupported_grantee_type", render(map[string]string{"grantee_type": "DATASHARE"}, "SELECT")},
-		{"empty_database_name", render(map[string]string{"object_type": "DATABASE", "database_name": "", "schema_name": "", "object_name": ""}, "TEMPORARY")},
+		{"empty_database_name", render(map[string]string{"object_type": "DATABASE", "database": "", "schema": "", "object": ""}, "TEMPORARY")},
 	})
 }
 
@@ -100,13 +100,13 @@ func TestObjectGrantSignature(t *testing.T) {
 		"numeric(10,2), decimal , float8":     "NUMERIC, NUMERIC, DOUBLE PRECISION",
 		"timestamptz,bool, character varying": "TIMESTAMP WITH TIME ZONE, BOOLEAN, CHARACTER VARYING",
 	} {
-		signature, err := objectGrantSignature(arguments)
+		signature, err := objectGrantSignature(objectGrantArgumentTypes(arguments))
 		require.NoError(t, err, arguments)
 		assert.Equal(t, expected, signature, arguments)
 	}
 
 	for _, arguments := range []string{"integer,", "money", "varchar(10", "integer; DROP TABLE x"} {
-		_, err := objectGrantSignature(arguments)
+		_, err := objectGrantSignature(objectGrantArgumentTypes(arguments))
 		require.Error(t, err, arguments)
 	}
 }

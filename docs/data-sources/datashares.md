@@ -44,12 +44,12 @@ Read-Only:
 
 - `created_at` (String) Creation timestamp reported by `SVV_DATASHARES`, as text without a time zone.
 - `database` (String) Producer database owning the datashare.
+- `datashare_id` (Number) Numeric datashare ID reported by `SVV_DATASHARES`.
 - `name` (String) Datashare name, unique within the producer namespace.
 - `owner` (String) Database user owning the datashare.
 - `producer_account` (String) AWS account ID of the producer namespace.
 - `producer_namespace` (String) Producer namespace UUID; with `producer_account` and `name` it identifies the datashare ARN.
 - `publicly_accessible` (Boolean) Whether public workgroups may consume the share.
-- `share_id` (Number) Numeric datashare ID reported by `SVV_DATASHARES`.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements

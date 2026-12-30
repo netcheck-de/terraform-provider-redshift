@@ -352,7 +352,7 @@ func TestTablePlanningWithPartialColumns(t *testing.T) {
 	assert.True(t, (&tableSpec{primaryKey: []string{"id"}}).constrained("id"))
 
 	model := tableMinimalModel()
-	model.Backup = types.StringUnknown()
+	model.Backup = types.BoolUnknown()
 	observed, _, err := tableReconcile(model, tableCatalog{owner: "admin", distStyle: "AUTO", columns: []tableCatalogColumn{{name: "payload", dataType: "SUPER", encoding: "RAW"}}})
 	require.NoError(t, err)
 	assert.True(t, observed.Backup.IsNull())

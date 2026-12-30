@@ -78,7 +78,8 @@ func externalSchemaSourceName(value types.String) string {
 		return externalSchemaDefaultSource
 	}
 
-	return value.ValueString()
+	// Plan modifiers see the configured spelling, which may be in any case.
+	return strings.ToUpper(value.ValueString())
 }
 
 // externalSchemaSourceOf returns the form of a known source type.

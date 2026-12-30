@@ -4,11 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
-	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,8 +15,8 @@ var _ = registerLifecycleExemption("redshift_default_privilege", "TestDefaultPri
 
 var _ = registerReplacementPolicy("redshift_default_privilege", map[string]replaceRule{
 	"restore_default_on_destroy": replaceNever,
-	"database_name":              replaceAlways,
-	"schema_name":                replaceAlways,
+	"database":                   replaceAlways,
+	"schema":                     replaceAlways,
 	"owner":                      replaceAlways,
 	"object_type":                replaceAlways,
 	"grantee":                    replaceAlways,
@@ -29,14 +27,14 @@ var _ = registerReplacementPolicy("redshift_default_privilege", map[string]repla
 
 // TestDefaultPrivilegeLifecycle exercises schema-specific creator default permissions.
 func TestDefaultPrivilegeLifecycle(t *testing.T) {
-	exercisePrivilege(t, newDefaultPrivilegeResource, map[string]string{"database_name": "warehouse", "owner": "loader", "schema_name": "serving", "object_type": "TABLES", "grantee_type": "ROLE", "grantee": "readers"}, []string{"SELECT", "INSERT"})
+	exercisePrivilege(t, newDefaultPrivilegeResource, map[string]string{"database": "warehouse", "owner": "loader", "schema": "serving", "object_type": "TABLES", "grantee_type": "ROLE", "grantee": "readers"}, []string{"SELECT", "INSERT"})
 }
 
 // TestDefaultPrivilegeObjectTypes checks routine/table defaults and global parameter handling.
 func TestDefaultPrivilegeObjectTypes(t *testing.T) {
 	r := newDefaultPrivilegeResource().(*privilegeResource)
 	for _, kind := range []string{"FUNCTIONS", "PROCEDURES", "TABLES", "invalid"} {
-		target, err := r.prepare(privilegeObject(t, r, map[string]string{"database_name": "warehouse", "owner": "loader", "object_type": kind, "grantee_type": "ROLE", "grantee": "readers"}))
+		target, err := r.prepare(privilegeObject(t, r, map[string]string{"database": "warehouse", "owner": "loader", "object_type": kind, "grantee_type": "ROLE", "grantee": "readers"}))
 		if kind == "invalid" {
 			require.Error(t, err)
 		} else {
@@ -77,18 +75,15 @@ func TestDefaultPrivilegeAllowlist(t *testing.T) {
 }
 
 // TestDefaultPrivilegeMovesFromPreviousName lets a moved block transfer state recorded as redshift_default_privileges
-// unchanged, while other sources stay unmatched so Terraform reports that nothing accepts them.
+// under its renamed attributes, while other sources stay unmatched so Terraform reports that nothing accepts them.
 func TestDefaultPrivilegeMovesFromPreviousName(t *testing.T) {
 	ctx := context.Background()
-	movers := newDefaultPrivilegeResource().(resource.ResourceWithMoveState).MoveState(ctx)
+	r := newDefaultPrivilegeResource()
+	movers := r.(resource.ResourceWithMoveState).MoveState(ctx)
 	require.Len(t, movers, 1)
 
-	stateSchema := *movers[0].SourceSchema
-	source := tfsdk.State{Schema: stateSchema, Raw: tftypes.NewValue(stateSchema.Type().TerraformType(ctx), nil)}
-
-	for name, value := range map[string]string{"id": `{"database_name":"warehouse"}`, "database_name": "warehouse", "owner": "loader", "object_type": "TABLES", "grantee": "readers", "grantee_type": "ROLE"} {
-		require.False(t, source.SetAttribute(ctx, path.Root(name), value).HasError(), name)
-	}
+	source := &tfprotov6.RawState{JSON: []byte(`{"id":"{\"database_name\":\"warehouse\",\"owner\":\"loader\"}","database_name":"warehouse","schema_name":null,
+		"owner":"loader","object_type":"TABLES","grantee":"readers","grantee_type":"ROLE","privileges":["SELECT"]}`)}
 
 	for _, test := range []struct {
 		name, provider, typeName string
@@ -100,15 +95,20 @@ func TestDefaultPrivilegeMovesFromPreviousName(t *testing.T) {
 		{"other provider", "registry.terraform.io/brainly/redshift", "redshift_default_privileges", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			response := resource.MoveStateResponse{TargetState: tfsdk.State{Schema: stateSchema, Raw: tftypes.NewValue(stateSchema.Type().TerraformType(ctx), nil)}}
-			movers[0].StateMover(ctx, resource.MoveStateRequest{SourceProviderAddress: test.provider, SourceTypeName: test.typeName, SourceState: &source}, &response)
-			require.False(t, response.Diagnostics.HasError())
+			response := resource.MoveStateResponse{TargetState: emptyState(t, r)}
+			movers[0].StateMover(ctx, resource.MoveStateRequest{SourceProviderAddress: test.provider, SourceTypeName: test.typeName, SourceRawState: source}, &response)
+			require.False(t, response.Diagnostics.HasError(), "%v", response.Diagnostics)
+			require.Equal(t, !test.moved, response.TargetState.Raw.IsNull())
 
-			if test.moved {
-				assert.True(t, response.TargetState.Raw.Equal(source.Raw))
-			} else {
-				assert.True(t, response.TargetState.Raw.IsNull())
+			if !test.moved {
+				return
 			}
+
+			var data types.Object
+			require.False(t, response.TargetState.Get(ctx, &data).HasError())
+			assert.JSONEq(t, `{"database":"warehouse","owner":"loader"}`, objectString(data, "id"))
+			assert.Equal(t, "warehouse", objectString(data, "database"))
+			assert.Equal(t, "loader", objectString(data, "owner"))
 		})
 	}
 }

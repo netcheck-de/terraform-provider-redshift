@@ -43,6 +43,7 @@ func (r *datashareTableResource) Metadata(_ context.Context, req resource.Metada
 // Schema defines one share/schema/table membership.
 func (r *datashareTableResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Adds one existing table or view to a producer datashare schema.",
 		Attributes: map[string]schema.Attribute{
 			"id":        idAttribute(),
@@ -57,10 +58,6 @@ func (r *datashareTableResource) Schema(_ context.Context, _ resource.SchemaRequ
 
 // read checks explicit table membership under the configured warehouse binding.
 func (r *datashareTableResource) read(ctx context.Context, data datashareTableModel) (bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return false, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, data.Database.ValueString()); err != nil || !exists {
 		return false, err
 	}
@@ -130,7 +127,6 @@ func (r *datashareTableResource) Read(ctx context.Context, req resource.ReadRequ
 	case !found:
 		resp.State.RemoveResource(ctx)
 	default:
-		data.ID = normalizeLegacyIdentity(data.ID, true)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	}
 }

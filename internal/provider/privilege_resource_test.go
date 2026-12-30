@@ -142,6 +142,13 @@ func privilegeObject(t *testing.T, r *privilegeResource, fields map[string]strin
 		if value, ok := fields[name]; ok {
 			attributes[name] = types.StringValue(value)
 		}
+
+		if _, ok := attribute.GetType().(types.ListType); ok {
+			attributes[name] = types.ListNull(types.StringType)
+			if names := objectGrantArgumentTypes(fields[name]); names != nil {
+				attributes[name] = externalFunctionTypeValues(names)
+			}
+		}
 	}
 
 	attributes["privileges"] = types.SetValueMust(types.StringType, nil)
@@ -223,7 +230,7 @@ func exercisePrivilege(t *testing.T, factory func() resource.Resource, fields ma
 	_, _, err := r.read(context.Background(), &data)
 	require.NoError(t, err)
 
-	for _, invalid := range []string{"admin", "catalog privilege", "desired privilege", "stuck", "binding", "configuration"} {
+	for _, invalid := range []string{"admin", "catalog privilege", "desired privilege", "stuck", "configuration"} {
 		t.Run(invalid, func(t *testing.T) {
 			c := &privilegeCatalog{values: map[string]bool{privileges[1]: true}, grantee: fields["grantee"], kind: strings.ToLower(fields["grantee_type"]), scope: fields["object_type"]}
 			r := factory().(*privilegeResource)
@@ -239,10 +246,6 @@ func exercisePrivilege(t *testing.T, factory func() resource.Resource, fields ma
 				data = withPrivileges(data, []string{"UNKNOWN"})
 			case "stuck":
 				c.stuck = true
-			case "binding":
-				attributes := data.Attributes()
-				attributes["id"] = types.StringValue(`{"workgroup_name":"other","database":"admin"}`)
-				data = types.ObjectValueMust(data.AttributeTypes(context.Background()), attributes)
 			case "configuration":
 				r.warehouse.value = types.StringUnknown()
 			}
@@ -286,7 +289,7 @@ func TestPrivilegeReadHandlesPublicAndCatalogAliases(t *testing.T) {
 
 	r = newObjectGrantResource().(*privilegeResource)
 	r.resourceClient = testResourceClient(&privilegeCatalog{values: map[string]bool{"TEMP": true}, grantee: "reader", kind: "user", scope: "DATABASE"})
-	data = privilegeObject(t, r, map[string]string{"database_name": "warehouse", "object_type": "DATABASE", "grantee_type": "USER", "grantee": "reader"})
+	data = privilegeObject(t, r, map[string]string{"database": "warehouse", "object_type": "DATABASE", "grantee_type": "USER", "grantee": "reader"})
 	_, _, err = r.read(context.Background(), &data)
 	require.NoError(t, err)
 	assert.Equal(t, types.SetValueMust(types.StringType, []attr.Value{types.StringValue("TEMPORARY")}), data.Attributes()["privileges"])
@@ -303,7 +306,7 @@ func TestPrivilegeReadHandlesPublicAndCatalogAliases(t *testing.T) {
 // TestPrivilegeCreateRejectsInvalidTupleBeforeState reports invalid tuples at plan time and keeps them out of state.
 func TestPrivilegeCreateRejectsInvalidTupleBeforeState(t *testing.T) {
 	for name, mutate := range map[string]func(map[string]attr.Value){
-		"tuple": func(values map[string]attr.Value) { values["schema_name"] = types.StringValue("serving") },
+		"tuple": func(values map[string]attr.Value) { values["schema"] = types.StringValue("serving") },
 		"privilege": func(values map[string]attr.Value) {
 			values["privileges"] = types.SetValueMust(types.StringType, []attr.Value{types.StringValue("SELECT")})
 		},
@@ -324,10 +327,14 @@ func TestPrivilegeCreateRejectsInvalidTupleBeforeState(t *testing.T) {
 				if set, ok := objectType.AttrTypes[key].(types.SetType); ok {
 					values[key] = types.SetValueMust(set.ElemType, nil)
 				}
+
+				if list, ok := objectType.AttrTypes[key].(types.ListType); ok {
+					values[key] = types.ListNull(list.ElemType)
+				}
 			}
 
 			values["privileges"] = types.SetValueMust(types.StringType, nil)
-			values["database_name"], values["object_type"] = types.StringValue("analytics"), types.StringValue("DATABASE")
+			values["database"], values["object_type"] = types.StringValue("analytics"), types.StringValue("DATABASE")
 			values["grantee"], values["grantee_type"] = types.StringValue("readers"), types.StringValue("ROLE")
 			mutate(values)
 

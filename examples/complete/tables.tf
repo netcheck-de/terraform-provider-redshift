@@ -195,22 +195,22 @@ data "redshift_table" "orders" {
 
 # Redshift names an unnamed primary key <table>_pkey. The comment owns only the annotation; the key stays with the table.
 resource "redshift_comment" "orders_key" {
-  provider        = redshift.consumer
-  database_name   = redshift_table.orders.database
-  object_type     = "CONSTRAINT"
-  schema_name     = redshift_table.orders.schema
-  object_name     = redshift_table.orders.name
-  constraint_name = "${redshift_table.orders.name}_pkey"
-  text            = "Surrogate key of an example order."
+  provider    = redshift.consumer
+  database    = redshift_table.orders.database
+  object_type = "CONSTRAINT"
+  schema      = redshift_table.orders.schema
+  object      = redshift_table.orders.name
+  constraint  = "${redshift_table.orders.name}_pkey"
+  text        = "Surrogate key of an example order."
 }
 
 data "redshift_comment" "orders_key" {
-  provider        = redshift.consumer
-  database_name   = redshift_comment.orders_key.database_name
-  object_type     = redshift_comment.orders_key.object_type
-  schema_name     = redshift_comment.orders_key.schema_name
-  object_name     = redshift_comment.orders_key.object_name
-  constraint_name = redshift_comment.orders_key.constraint_name
+  provider    = redshift.consumer
+  database    = redshift_comment.orders_key.database
+  object_type = redshift_comment.orders_key.object_type
+  schema      = redshift_comment.orders_key.schema
+  object      = redshift_comment.orders_key.object
+  constraint  = redshift_comment.orders_key.constraint
 
   lifecycle {
     postcondition {

@@ -1,13 +1,13 @@
 # Database-wide and scoped grants of one database.
 data "redshift_grants" "analytics" {
-  database_name = "analytics"
+  database = "analytics"
 }
 
 # Grants on one schema and the scoped grants limited to it, for one role.
 data "redshift_grants" "reporting" {
-  database_name = "analytics"
-  schema_name   = "reporting"
-  role          = "analysts"
+  database = "analytics"
+  schema   = "reporting"
+  role     = "analysts"
 }
 
 output "analytics_grants" {

@@ -20,8 +20,8 @@ func TestGrantRestoreDefaultOnDestroy(t *testing.T) {
 		fields               map[string]string
 		privilege, statement string
 	}{
-		{"language", newLanguageGrantResource, map[string]string{"database_name": "warehouse", "language_name": "sql", "grantee": "public", "grantee_type": "PUBLIC"}, "USAGE", `GRANT USAGE ON LANGUAGE SQL TO PUBLIC`},
-		{"functions", newDefaultPrivilegeResource, map[string]string{"database_name": "warehouse", "owner": "loader", "object_type": "FUNCTIONS", "grantee": "public", "grantee_type": "PUBLIC"}, "EXECUTE", `ALTER DEFAULT PRIVILEGES FOR USER "loader" GRANT EXECUTE ON FUNCTIONS TO PUBLIC`},
+		{"language", newLanguageGrantResource, map[string]string{"database": "warehouse", "language": "sql", "grantee": "public", "grantee_type": "PUBLIC"}, "USAGE", `GRANT USAGE ON LANGUAGE SQL TO PUBLIC`},
+		{"functions", newDefaultPrivilegeResource, map[string]string{"database": "warehouse", "owner": "loader", "object_type": "FUNCTIONS", "grantee": "public", "grantee_type": "PUBLIC"}, "EXECUTE", `ALTER DEFAULT PRIVILEGES FOR USER "loader" GRANT EXECUTE ON FUNCTIONS TO PUBLIC`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			// Old states and imports have no cleanup policy until configuration is applied.
@@ -57,12 +57,12 @@ func TestGrantRestoreDefaultOnDestroy(t *testing.T) {
 // it out of lookup schemas.
 func TestDefaultPrivilegeRestoreScope(t *testing.T) {
 	r := newDefaultPrivilegeResource().(*privilegeResource)
-	data := privilegeObject(t, r, map[string]string{"database_name": "warehouse", "object_type": "FUNCTIONS", "grantee": "public", "grantee_type": "PUBLIC"})
+	data := privilegeObject(t, r, map[string]string{"database": "warehouse", "object_type": "FUNCTIONS", "grantee": "public", "grantee_type": "PUBLIC"})
 	lookupValue(&data, "restore_default_on_destroy", types.BoolValue(true))
 	require.NoError(t, r.validate(data), "connecting user's defaults can also be restored")
-	lookupValue(&data, "schema_name", types.StringValue("public"))
+	lookupValue(&data, "schema", types.StringValue("public"))
 	require.ErrorContains(t, r.validate(data), "restore_default_on_destroy")
-	lookupValue(&data, "schema_name", types.StringNull())
+	lookupValue(&data, "schema", types.StringNull())
 	lookupValue(&data, "object_type", types.StringValue("PROCEDURES"))
 	require.ErrorContains(t, r.validate(data), "restore_default_on_destroy")
 	// Cleanup policy is not a catalog observation and must not leak into lookup schemas.
@@ -73,7 +73,7 @@ func TestDefaultPrivilegeRestoreScope(t *testing.T) {
 func TestDefaultPrivilegeRestoreRequiresDefaults(t *testing.T) {
 	r := newDefaultPrivilegeResource().(*privilegeResource)
 	r.resourceClient = testResourceClient(&privilegeCatalog{values: map[string]bool{}, grantee: "reader", kind: "user"})
-	data := privilegeObject(t, r, map[string]string{"database_name": "warehouse", "grantee": "reader", "grantee_type": "USER", "object_type": "TABLES"})
+	data := privilegeObject(t, r, map[string]string{"database": "warehouse", "grantee": "reader", "grantee_type": "USER", "object_type": "TABLES"})
 	attributes := data.Attributes()
 	attributes["restore_default_on_destroy"] = types.BoolValue(true)
 	data = types.ObjectValueMust(data.AttributeTypes(context.Background()), attributes)

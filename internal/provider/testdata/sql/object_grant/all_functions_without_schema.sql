@@ -1,1 +1,1 @@
--- error: schema_name is required for ALL FUNCTIONS
+-- error: schema is required for ALL FUNCTIONS

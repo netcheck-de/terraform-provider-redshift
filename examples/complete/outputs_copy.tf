@@ -9,7 +9,7 @@ output "copy_checks" {
     shapefile_simplify  = data.redshift_template.shapefile.format_argument
     database_templates  = [for template in data.redshift_templates.database.templates : "${template.schema}.${template.name}"]
     copy_job_auto       = one(data.redshift_copy_job.fixture[*].auto)
-    copy_job_role       = one(data.redshift_copy_job.fixture[*].iam_role)
+    copy_job_role       = one(data.redshift_copy_job.fixture[*].iam_role_arn)
     copy_job_source     = one(data.redshift_copy_job.fixture[*].source)
     copy_job_table      = one(data.redshift_copy_job.fixture[*].table)
     copy_job_format     = one(data.redshift_copy_job.fixture[*].format)

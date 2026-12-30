@@ -61,15 +61,15 @@ resource "redshift_schema" "local" {
 }
 resource "redshift_role" "reader" { name = %q }
 resource "redshift_grant" "schema" {
-  database_name = redshift_schema.local.database
-  schema_name = redshift_schema.local.name
+  database = redshift_schema.local.database
+  schema = redshift_schema.local.name
   role = redshift_role.reader.name
   scope = "SCHEMA"
   privileges = %s
 }
 data "redshift_grant" "schema" {
-  database_name = redshift_grant.schema.database_name
-  schema_name = redshift_grant.schema.schema_name
+  database = redshift_grant.schema.database
+  schema = redshift_grant.schema.schema
   role = redshift_grant.schema.role
   scope = redshift_grant.schema.scope
 }`, region, database, selector, name, name+"_reader", privileges)

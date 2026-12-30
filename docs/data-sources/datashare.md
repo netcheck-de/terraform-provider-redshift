@@ -29,12 +29,12 @@ data "redshift_datashare" "analytics" {
 ### Read-Only
 
 - `created_at` (String) Creation timestamp reported by `SVV_DATASHARES`, as text without a time zone.
+- `datashare_id` (Number) Numeric datashare ID reported by `SVV_DATASHARES`.
 - `id` (String) JSON identity of the observed object, using the same format as the paired resource. `null` for a missing relationship.
 - `owner` (String) Database user owning the datashare: the user that ran `CREATE DATASHARE`. Read-only, because `ALTER DATASHARE` has no `OWNER TO` clause.
 - `producer_account` (String) AWS account ID of the producer namespace.
 - `producer_namespace` (String) Producer namespace UUID; with `producer_account` and `name` it identifies the datashare ARN.
 - `publicly_accessible` (Boolean) Whether public workgroups may consume the share.
-- `share_id` (Number) Numeric datashare ID reported by `SVV_DATASHARES`.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements
@@ -48,8 +48,8 @@ SELECT ... FROM svv_datashares WHERE share_name = 'name' ...;
 
 ## Read Behavior
 
-`id` (String, computed) is the observed datashare's JSON identity, using the same warehouse, producer database, and name
-keys as the paired resource.
+`id` (String, computed) is the observed datashare's JSON identity, using the same producer database and name keys as the
+paired resource.
 
 A missing share, a share owned by another database, or a share managed by another service is an error. The owner,
 share ID, producer account and namespace, and creation time come from

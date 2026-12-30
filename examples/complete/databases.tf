@@ -140,18 +140,18 @@ data "redshift_schema" "local" {
 }
 
 resource "redshift_comment" "local_schema" {
-  provider      = redshift.consumer
-  database_name = redshift_schema.local.database
-  object_type   = "SCHEMA"
-  object_name   = redshift_schema.local.name
-  text          = "Example consumer-local workspace."
+  provider    = redshift.consumer
+  database    = redshift_schema.local.database
+  object_type = "SCHEMA"
+  object      = redshift_schema.local.name
+  text        = "Example consumer-local workspace."
 }
 
 data "redshift_comment" "local_schema" {
-  provider      = redshift.consumer
-  database_name = redshift_comment.local_schema.database_name
-  object_type   = redshift_comment.local_schema.object_type
-  object_name   = redshift_comment.local_schema.object_name
+  provider    = redshift.consumer
+  database    = redshift_comment.local_schema.database
+  object_type = redshift_comment.local_schema.object_type
+  object      = redshift_comment.local_schema.object
 
   lifecycle {
     postcondition {
@@ -162,51 +162,51 @@ data "redshift_comment" "local_schema" {
 }
 
 resource "redshift_comment" "local_database" {
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
-  object_type   = "DATABASE"
-  object_name   = redshift_database.local.name
-  text          = "Example consumer-local database."
+  provider    = redshift.consumer
+  database    = redshift_database.local.name
+  object_type = "DATABASE"
+  object      = redshift_database.local.name
+  text        = "Example consumer-local database."
 }
 
 resource "redshift_comment" "local_table" {
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
-  schema_name   = "public"
-  object_type   = "TABLE"
-  object_name   = local.local_table_name
-  text          = "Example events table created by bootstrap SQL."
+  provider    = redshift.consumer
+  database    = redshift_database.local.name
+  schema      = "public"
+  object_type = "TABLE"
+  object      = local.local_table_name
+  text        = "Example events table created by bootstrap SQL."
 
   depends_on = [aws_redshiftdata_statement.local_table]
 }
 
 resource "redshift_comment" "local_column" {
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
-  schema_name   = "public"
-  object_type   = "COLUMN"
-  object_name   = local.local_table_name
-  column_name   = "label"
-  text          = "Human-readable event label."
+  provider    = redshift.consumer
+  database    = redshift_database.local.name
+  schema      = "public"
+  object_type = "COLUMN"
+  object      = local.local_table_name
+  column      = "label"
+  text        = "Human-readable event label."
 
   depends_on = [aws_redshiftdata_statement.local_table]
 }
 
 resource "redshift_comment" "local_view" {
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
-  schema_name   = "public"
-  object_type   = "VIEW"
-  object_name   = local.local_view_name
-  text          = "Labels projected from the example events table."
+  provider    = redshift.consumer
+  database    = redshift_database.local.name
+  schema      = "public"
+  object_type = "VIEW"
+  object      = local.local_view_name
+  text        = "Labels projected from the example events table."
 
   depends_on = [aws_redshiftdata_statement.local_view]
 }
 
 # Lists every comment in the consumer-local database: the database, schema, table, column, and view comments above.
 data "redshift_comments" "local" {
-  provider      = redshift.consumer
-  database_name = redshift_database.local.name
+  provider = redshift.consumer
+  database = redshift_database.local.name
 
   depends_on = [
     redshift_comment.local_database, redshift_comment.local_schema, redshift_comment.local_table,
@@ -221,9 +221,9 @@ data "redshift_comments" "local" {
           redshift_comment.local_column, redshift_comment.local_view,
           ] : anytrue([
             for observed in self.comments :
-            observed.database_name == expected.database_name && observed.object_type == expected.object_type &&
-            observed.schema_name == expected.schema_name && observed.object_name == expected.object_name &&
-            observed.column_name == expected.column_name && observed.constraint_name == expected.constraint_name &&
+            observed.database == expected.database && observed.object_type == expected.object_type &&
+            observed.schema == expected.schema && observed.object == expected.object &&
+            observed.column == expected.column && observed.constraint == expected.constraint &&
             observed.text == expected.text
         ])
       ])

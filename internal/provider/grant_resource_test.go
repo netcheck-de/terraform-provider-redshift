@@ -18,14 +18,14 @@ import (
 
 var _ = registerValidateConfigCase("grant", validateConfigCase{
 	new:     newGrantResource,
-	valid:   grantTestModel(grantModel{DatabaseName: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("DATABASE"), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("USAGE")})}),
-	invalid: grantTestModel(grantModel{DatabaseName: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("SCHEMA"), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("USAGE")})}),
-	unknown: grantTestModel(grantModel{DatabaseName: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("SCHEMA"), SchemaName: types.StringUnknown(), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("USAGE")})}),
+	valid:   grantTestModel(grantModel{Database: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("DATABASE"), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("USAGE")})}),
+	invalid: grantTestModel(grantModel{Database: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("SCHEMA"), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("USAGE")})}),
+	unknown: grantTestModel(grantModel{Database: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("SCHEMA"), Schema: types.StringUnknown(), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("USAGE")})}),
 })
 
 var _ = registerLifecycleCase(lifecycleCase{
 	name: "grant", kind: lifecyclePermission, new: newGrantResource,
-	model:  grantTestModel(grantModel{DatabaseName: types.StringValue("analytics"), Role: types.StringValue("example:readers"), Scope: types.StringValue("TABLES"), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("SELECT")})}),
+	model:  grantTestModel(grantModel{Database: types.StringValue("analytics"), Role: types.StringValue("example:readers"), Scope: types.StringValue("TABLES"), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("SELECT")})}),
 	absent: func(c *catalog) { clear(c.privileges) },
 	prepare: func(c *catalog, operation string) {
 		if operation == "update" {
@@ -36,8 +36,8 @@ var _ = registerLifecycleCase(lifecycleCase{
 })
 
 var _ = registerReplacementPolicy("redshift_grant", map[string]replaceRule{
-	"database_name":           replaceAlways,
-	"schema_name":             replaceAlways,
+	"database":                replaceAlways,
+	"schema":                  replaceAlways,
 	"role":                    replaceAlways,
 	"user":                    replaceAlways,
 	"datashare":               replaceAlways,
@@ -62,8 +62,8 @@ func TestGrantObservesExactPrivileges(t *testing.T) {
 	c := &catalog{role: true, database: true, privileges: map[string]bool{"SELECT": true, "INSERT": true}}
 	r := &grantResource{testResourceClient(c)}
 	data := grantModel{
-		DatabaseName: types.StringValue("analytics"),
-		Role:         types.StringValue("example:readers"), Scope: types.StringValue("TABLES"),
+		Database: types.StringValue("analytics"),
+		Role:     types.StringValue("example:readers"), Scope: types.StringValue("TABLES"),
 	}
 	_, found, err := r.read(context.Background(), &data)
 	require.NoError(t, err)
@@ -99,7 +99,7 @@ func TestGrantConnectionContext(t *testing.T) {
 					}, nil
 				}
 			}))}
-			data := grantModel{DatabaseName: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("TABLES")}
+			data := grantModel{Database: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("TABLES")}
 			_, found, err := r.read(context.Background(), &data)
 
 			last := "admin"
@@ -131,7 +131,7 @@ func TestGrantPreflightsUnsupportedPrivileges(t *testing.T) {
 			return nil, fmt.Errorf("unexpected mutation")
 		}
 	}))}
-	data := grantModel{DatabaseName: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("TABLES"), Privileges: types.SetValueMust(types.StringType, nil)}
+	data := grantModel{Database: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("TABLES"), Privileges: types.SetValueMust(types.StringType, nil)}
 	require.ErrorContains(t, r.reconcile(context.Background(), data), "unsupported catalog privilege")
 	assert.Zero(t, writes)
 }
@@ -143,7 +143,7 @@ func TestGrantRejectsUnsupportedTargets(t *testing.T) {
 			r := &grantResource{testResourceClient(queryFunc(func(context.Context, sqlclient.Connection, string, map[string]string) ([]sqlclient.Row, error) {
 				return []sqlclient.Row{{"database_type": "external"}}, nil
 			}))}
-			data := grantModel{DatabaseName: types.StringValue("analytics")}
+			data := grantModel{Database: types.StringValue("analytics")}
 
 			if name == "unknown connection" {
 				r.warehouse.value = types.StringUnknown()
@@ -188,7 +188,7 @@ func TestSchemaGrantsUseSchemaObjectAndScope(t *testing.T) {
 					return nil, fmt.Errorf("unexpected SQL %q", sql)
 				}
 			}))}
-			data := grantTestModel(grantModel{DatabaseName: types.StringValue("analytics"), SchemaName: types.StringValue("serving"), Role: types.StringValue("example:readers"), Scope: types.StringValue(scope), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue(privilege)})})
+			data := grantTestModel(grantModel{Database: types.StringValue("analytics"), Schema: types.StringValue("serving"), Role: types.StringValue("example:readers"), Scope: types.StringValue(scope), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue(privilege)})})
 			require.NoError(t, r.reconcile(context.Background(), data))
 
 			granted = false
@@ -209,27 +209,27 @@ func TestSchemaGrantsUseSchemaObjectAndScope(t *testing.T) {
 func TestSchemaGrantRequiresConsistentScope(t *testing.T) {
 	r := &grantResource{testResourceClient(&catalog{})}
 	for _, data := range []grantModel{
-		{DatabaseName: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("SCHEMA"), SchemaName: types.StringNull()},
-		{DatabaseName: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("DATABASE"), SchemaName: types.StringValue("serving")},
+		{Database: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("SCHEMA"), Schema: types.StringNull()},
+		{Database: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("DATABASE"), Schema: types.StringValue("serving")},
 	} {
 		_, _, err := r.read(context.Background(), &data)
-		require.ErrorContains(t, err, "schema_name")
+		require.ErrorContains(t, err, "schema")
 	}
 
-	empty := grantTestModel(grantModel{ID: types.StringNull(), DatabaseName: types.StringNull(), SchemaName: types.StringNull(), Role: types.StringNull(), Scope: types.StringNull(), Privileges: types.SetNull(types.StringType)})
+	empty := grantTestModel(grantModel{ID: types.StringNull(), Database: types.StringNull(), Schema: types.StringNull(), Role: types.StringNull(), Scope: types.StringNull(), Privileges: types.SetNull(types.StringType)})
 	resp := resource.ImportStateResponse{State: testState(t, r, empty)}
-	r.ImportState(context.Background(), resource.ImportStateRequest{ID: `{"database_name":"analytics","role":"readers","scope":"SCHEMA","schema_name":"serving"}`}, &resp)
+	r.ImportState(context.Background(), resource.ImportStateRequest{ID: `{"database":"analytics","role":"readers","scope":"SCHEMA","schema":"serving"}`}, &resp)
 	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 
 	var imported grantModel
 	require.False(t, resp.State.Get(context.Background(), &imported).HasError())
-	assert.Equal(t, "serving", imported.SchemaName.ValueString())
+	assert.Equal(t, "serving", imported.Schema.ValueString())
 }
 
 // TestRoutineScopesShareCatalogPermissions checks Redshift's shared function/procedure permission scope.
 func TestRoutineScopesShareCatalogPermissions(t *testing.T) {
 	for _, scope := range []string{"FUNCTIONS", "PROCEDURES"} {
-		data := grantModel{DatabaseName: types.StringValue("analytics"), SchemaName: types.StringValue("serving"), Role: types.StringValue("readers"), Scope: types.StringValue(scope)}
+		data := grantModel{Database: types.StringValue("analytics"), Schema: types.StringValue("serving"), Role: types.StringValue("readers"), Scope: types.StringValue(scope)}
 		r := &grantResource{testResourceClient(queryFunc(func(_ context.Context, _ sqlclient.Connection, sql string, _ map[string]string) ([]sqlclient.Row, error) {
 			switch {
 			case strings.HasPrefix(sql, "SELECT database_type"):
@@ -285,13 +285,13 @@ func TestDatashareScopedGrantLifecycle(t *testing.T) {
 					return nil, fmt.Errorf("unexpected SQL %s", sql)
 				}
 			}))}
-			data := grantTestModel(grantModel{DatabaseName: types.StringValue("analytics"), SchemaName: types.StringValue("serving"), Datashare: types.StringValue("share"), Scope: types.StringValue(scope), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue(privilege)})})
+			data := grantTestModel(grantModel{Database: types.StringValue("analytics"), Schema: types.StringValue("serving"), Datashare: types.StringValue("share"), Scope: types.StringValue(scope), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue(privilege)})})
 			require.False(t, invoke(t, r, "create", data).HasError())
 			assert.True(t, granted)
 			require.False(t, invoke(t, r, "delete", data).HasError())
 			assert.False(t, granted)
 			resp := resource.ImportStateResponse{State: testState(t, r, data)}
-			r.ImportState(context.Background(), resource.ImportStateRequest{ID: `{"database_name":"analytics","datashare":"share","scope":"` + scope + `","schema_name":"serving"}`}, &resp)
+			r.ImportState(context.Background(), resource.ImportStateRequest{ID: `{"database":"analytics","datashare":"share","scope":"` + scope + `","schema":"serving"}`}, &resp)
 			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 
 			var imported grantModel
@@ -312,7 +312,7 @@ func TestDatashareScopedGrantRejectsInvalidTuples(t *testing.T) {
 	}))}
 
 	for _, mode := range []string{"role", "scope", "schema", "privilege", "empty recipient"} {
-		data := grantModel{DatabaseName: types.StringValue("analytics"), SchemaName: types.StringValue("serving"), Datashare: types.StringValue("share"), Scope: types.StringValue("SCHEMA"), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("USAGE")})}
+		data := grantModel{Database: types.StringValue("analytics"), Schema: types.StringValue("serving"), Datashare: types.StringValue("share"), Scope: types.StringValue("SCHEMA"), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("USAGE")})}
 
 		switch mode {
 		case "role":
@@ -320,7 +320,7 @@ func TestDatashareScopedGrantRejectsInvalidTuples(t *testing.T) {
 		case "scope":
 			data.Scope = types.StringValue("FUNCTIONS")
 		case "schema":
-			data.SchemaName = types.StringNull()
+			data.Schema = types.StringNull()
 		case "privilege":
 			data.Privileges = types.SetValueMust(types.StringType, []attr.Value{types.StringValue("CREATE")})
 		case "empty recipient":
@@ -343,7 +343,7 @@ func TestScopedGrantNormalizesTemporary(t *testing.T) {
 			return []sqlclient.Row{{"database_name": "analytics", "identity_name": "readers", "object_type": "DATABASE", "privilege_scope": "DATABASE", "privilege_type": "TEMP"}}, nil
 		}
 	}))}
-	data := grantModel{DatabaseName: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("DATABASE"), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("TEMPORARY")})}
+	data := grantModel{Database: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("DATABASE"), Privileges: types.SetValueMust(types.StringType, []attr.Value{types.StringValue("TEMPORARY")})}
 	require.NoError(t, r.reconcile(context.Background(), data))
 }
 
@@ -361,7 +361,7 @@ func TestScopedGrantMissingSchemaIsNotFound(t *testing.T) {
 			return nil, fmt.Errorf("unexpected SQL %q", sql)
 		}
 	}))}
-	data := grantModel{DatabaseName: types.StringValue("analytics"), SchemaName: types.StringValue("serving"), Role: types.StringValue("readers"), Scope: types.StringValue("SCHEMA")}
+	data := grantModel{Database: types.StringValue("analytics"), Schema: types.StringValue("serving"), Role: types.StringValue("readers"), Scope: types.StringValue("SCHEMA")}
 	_, found, err := r.read(context.Background(), &data)
 	require.NoError(t, err)
 	assert.False(t, found)
@@ -372,7 +372,7 @@ func TestScopedGrantCreateRejectsInvalidTupleBeforeState(t *testing.T) {
 	r := &grantResource{testResourceClient(queryFunc(func(_ context.Context, _ sqlclient.Connection, sql string, _ map[string]string) ([]sqlclient.Row, error) {
 		return nil, fmt.Errorf("unexpected SQL %q", sql)
 	}))}
-	data := grantTestModel(grantModel{ID: types.StringNull(), DatabaseName: types.StringValue("analytics"), SchemaName: types.StringValue("serving"), Role: types.StringValue("readers"), Datashare: types.StringNull(), Scope: types.StringValue("DATABASE"), Privileges: types.SetValueMust(types.StringType, nil)})
+	data := grantTestModel(grantModel{ID: types.StringNull(), Database: types.StringValue("analytics"), Schema: types.StringValue("serving"), Role: types.StringValue("readers"), Datashare: types.StringNull(), Scope: types.StringValue("DATABASE"), Privileges: types.SetValueMust(types.StringType, nil)})
 	plan := testState(t, r, data)
 	resp := resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
 	r.Create(context.Background(), resource.CreateRequest{Plan: tfsdk.Plan(plan)}, &resp)
@@ -391,9 +391,9 @@ func TestScopedGrantRejectsUnsupportedDatabases(t *testing.T) {
 				client.warehouse.value = types.StringUnknown()
 			}
 
-			data := grantModel{DatabaseName: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("DATABASE")}
+			data := grantModel{Database: types.StringValue("analytics"), Role: types.StringValue("readers"), Scope: types.StringValue("DATABASE")}
 			if databaseType == "shared" {
-				data = grantModel{DatabaseName: types.StringValue("analytics"), SchemaName: types.StringValue("serving"), Datashare: types.StringValue("share"), Scope: types.StringValue("SCHEMA")}
+				data = grantModel{Database: types.StringValue("analytics"), Schema: types.StringValue("serving"), Datashare: types.StringValue("share"), Scope: types.StringValue("SCHEMA")}
 			}
 
 			_, _, err := (&grantResource{client}).read(context.Background(), &data)

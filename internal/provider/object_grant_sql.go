@@ -1,9 +1,15 @@
 package provider
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/netcheck-de/terraform-provider-redshift/internal/sqlclient"
 )
@@ -147,12 +153,65 @@ func readObjectGrantSnapshotQuery(kind, database, schema, grantee, granteeType s
 // objectGrantSignature canonicalizes a comma-separated argument type list into the uppercase spelling of the type
 // names the routine catalogs report, without length or precision, which do not distinguish overloads.
 // https://docs.aws.amazon.com/redshift/latest/dg/stored-procedure-naming.html
-func objectGrantSignature(arguments string) (sqlclient.Keyword, error) {
-	if strings.TrimSpace(arguments) == "" {
-		return "", nil
+func objectGrantSignature(arguments []string) (sqlclient.Keyword, error) {
+	names := make([]string, len(arguments))
+	for i, argument := range arguments {
+		name, err := sqlclient.TypeName(strings.TrimSpace(argument))
+		if err != nil {
+			return "", fmt.Errorf("arguments: %w", err)
+		}
+
+		if open := strings.IndexByte(string(name), '('); open >= 0 {
+			name = name[:open]
+		}
+
+		names[i] = string(name)
 	}
 
-	var types []string
+	return sqlclient.Signature(names...)
+}
+
+// objectGrantArguments returns the configured argument types of a tuple.
+func objectGrantArguments(data types.Object) []string {
+	list, _ := data.Attributes()["arguments"].(types.List)
+
+	return routineStrings(list)
+}
+
+// objectGrantArgumentsKnown reports whether the list and every argument type in it are known.
+func objectGrantArgumentsKnown(data types.Object) bool {
+	list, ok := data.Attributes()["arguments"].(types.List)
+
+	return ok && !list.IsUnknown() && !slices.ContainsFunc(list.Elements(), attr.Value.IsUnknown)
+}
+
+// objectGrantArgumentsChanged replaces the grant only when the types select another overload.
+func objectGrantArgumentsChanged(_ context.Context, req planmodifier.ListRequest, resp *listplanmodifier.RequiresReplaceIfFuncResponse) {
+	if req.PlanValue.IsUnknown() || slices.ContainsFunc(req.PlanValue.Elements(), attr.Value.IsUnknown) {
+		resp.RequiresReplace = true
+		return
+	}
+
+	before, errBefore := objectGrantSignature(routineStrings(req.StateValue))
+	after, errAfter := objectGrantSignature(routineStrings(req.PlanValue))
+	resp.RequiresReplace = errBefore != nil || errAfter != nil || before != after
+}
+
+// objectGrantCanonical records the argument types in an ID as the signature that identifies the overload.
+func objectGrantCanonical(fields map[string]string) {
+	if signature, err := objectGrantSignature(objectGrantArgumentTypes(fields["arguments"])); err == nil && signature != "" {
+		fields["arguments"] = string(signature)
+	}
+}
+
+// objectGrantArgumentTypes splits the comma-separated argument types of an ID, or of state written before version 0.8,
+// at the commas outside type modifiers.
+func objectGrantArgumentTypes(arguments string) []string {
+	if strings.TrimSpace(arguments) == "" {
+		return nil
+	}
+
+	var names []string
 
 	depth, start := 0, 0
 
@@ -164,27 +223,32 @@ func objectGrantSignature(arguments string) (sqlclient.Keyword, error) {
 			depth--
 		case ',':
 			if depth == 0 {
-				types = append(types, arguments[start:i])
+				names = append(names, strings.TrimSpace(arguments[start:i]))
 				start = i + 1
 			}
 		}
 	}
 
-	types = append(types, arguments[start:])
-	for i, argument := range types {
-		name, err := sqlclient.TypeName(strings.TrimSpace(argument))
-		if err != nil {
-			return "", fmt.Errorf("arguments: %w", err)
-		}
+	return append(names, strings.TrimSpace(arguments[start:]))
+}
 
-		if open := strings.IndexByte(string(name), '('); open >= 0 {
-			name = name[:open]
+// objectGrantUpgradeArguments turns the comma-separated arguments of version 0 state into a list.
+func objectGrantUpgradeArguments(attributes map[string]json.RawMessage) error {
+	var arguments *string
+	if recorded, present := attributes["arguments"]; present {
+		if err := json.Unmarshal(recorded, &arguments); err != nil {
+			return fmt.Errorf("decode the recorded arguments: %w", err)
 		}
-
-		types[i] = string(name)
 	}
 
-	return sqlclient.Signature(types...)
+	if arguments == nil {
+		return nil
+	}
+
+	encoded, err := json.Marshal(objectGrantArgumentTypes(*arguments))
+	attributes["arguments"] = encoded
+
+	return err
 }
 
 // objectGrantTarget validates an object tuple and renders its checks, catalog read, and grants.
@@ -198,8 +262,8 @@ func objectGrantTarget(data types.Object) (privilegeTarget, error) {
 		return privilegeTarget{}, err
 	}
 
-	database, schemaName, name, kind := objectString(data, "database_name"), objectString(data, "schema_name"), objectString(data, "object_name"), objectString(data, "object_type")
-	arguments := objectString(data, "arguments")
+	database, schemaName, name, kind := objectString(data, "database"), objectString(data, "schema"), objectString(data, "object"), objectString(data, "object_type")
+	arguments := objectGrantArguments(data)
 
 	allowed, ok := objectGrantPrivileges[kind]
 	if !ok {
@@ -207,20 +271,20 @@ func objectGrantTarget(data types.Object) (privilegeTarget, error) {
 	}
 
 	routine := kind == "FUNCTION" || kind == "PROCEDURE"
-	if arguments != "" && !routine {
+	if len(arguments) != 0 && !routine {
 		return privilegeTarget{}, fmt.Errorf("arguments is only valid for FUNCTION and PROCEDURE")
 	}
 
 	named := kind == "TABLE" || kind == "MODEL" || kind == "TEMPLATE" || routine
 	switch {
 	case kind == "DATABASE" && (schemaName != "" || name != ""):
-		return privilegeTarget{}, fmt.Errorf("DATABASE does not accept schema_name or object_name")
+		return privilegeTarget{}, fmt.Errorf("DATABASE does not accept schema or object")
 	case kind != "DATABASE" && schemaName == "":
-		return privilegeTarget{}, fmt.Errorf("schema_name is required for %s", kind)
+		return privilegeTarget{}, fmt.Errorf("schema is required for %s", kind)
 	case named && name == "":
-		return privilegeTarget{}, fmt.Errorf("object_name is required for %s", kind)
+		return privilegeTarget{}, fmt.Errorf("object is required for %s", kind)
 	case !named && name != "":
-		return privilegeTarget{}, fmt.Errorf("%s does not accept object_name", kind)
+		return privilegeTarget{}, fmt.Errorf("%s does not accept object", kind)
 	}
 
 	signature, err := objectGrantSignature(arguments)

@@ -23,11 +23,11 @@ func datashareMembershipKind(data datashareMembershipModel) (sqlclient.Keyword, 
 		return "", fmt.Errorf("exclusive membership cannot distinguish catalog names for a schema containing a period")
 	}
 
-	if data.Kind.ValueString() != "TABLES" && data.Kind.ValueString() != "FUNCTIONS" {
+	if data.ObjectType.ValueString() != "TABLES" && data.ObjectType.ValueString() != "FUNCTIONS" {
 		return "", fmt.Errorf("kind must be TABLES or FUNCTIONS")
 	}
 
-	return sqlclient.OneOf(data.Kind.ValueString(), "TABLES", "FUNCTIONS")
+	return sqlclient.OneOf(data.ObjectType.ValueString(), "TABLES", "FUNCTIONS")
 }
 
 // createDatashareMembershipStatement adds every current member of the kind in the schema to the share.
@@ -55,7 +55,7 @@ func readDatashareMembershipObjectsQuery(data datashareMembershipModel) sqlclien
 	query := sqlclient.Select("object_name").From("svv_datashare_objects").
 		Where("share_type = 'OUTBOUND'").
 		Where("share_name = :share", sqlclient.Bind("share", data.Datashare.ValueString()))
-	if data.Kind.ValueString() == "FUNCTIONS" {
+	if data.ObjectType.ValueString() == "FUNCTIONS" {
 		return query.Where("object_type = 'function'")
 	}
 
@@ -64,7 +64,7 @@ func readDatashareMembershipObjectsQuery(data datashareMembershipModel) sqlclien
 
 // readDatashareMembershipCandidatesQuery lists the schema's objects that ADD ALL of the kind would share.
 func readDatashareMembershipCandidatesQuery(data datashareMembershipModel) sqlclient.Query {
-	if data.Kind.ValueString() == "FUNCTIONS" {
+	if data.ObjectType.ValueString() == "FUNCTIONS" {
 		// Each SQL overload contributes one row; names alone cannot identify an individual overload, but counts
 		// per name can verify that every overload is included by ADD ALL FUNCTIONS.
 		return sqlclient.Select("p.proname AS member_name").

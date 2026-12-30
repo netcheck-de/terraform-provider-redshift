@@ -38,8 +38,8 @@ func TestSchemaCatalogOwnership(t *testing.T) {
 // TestSchemaRejectsIncompleteMetadata rejects missing or ambiguous catalog fields.
 func TestSchemaRejectsIncompleteMetadata(t *testing.T) {
 	for _, rows := range [][]sqlclient.Row{
-		{{"schema_name": "serving"}},
-		{{"schema_name": "serving", "owner": "admin"}, {"schema_name": "serving", "owner": "admin"}},
+		{{"schema": "serving"}},
+		{{"schema": "serving", "owner": "admin"}, {"schema": "serving", "owner": "admin"}},
 	} {
 		r := &schemaResource{testResourceClient(queryFunc(func(context.Context, sqlclient.Connection, string, map[string]string) ([]sqlclient.Row, error) {
 			return rows, nil
@@ -77,7 +77,7 @@ func TestDroppedParentDatabaseIsNotFound(t *testing.T) {
 			return (&datashareTableResource{client}).read(context.Background(), datashareTableModel{Database: database, Datashare: types.StringValue("share"), Schema: types.StringValue("serving"), Table: types.StringValue("t")})
 		},
 		"datashare_grant": func() (bool, error) {
-			return (&datashareGrantResource{client}).read(context.Background(), datashareGrantModel{Database: database, Datashare: types.StringValue("share"), AccountID: types.StringValue("123456789012")})
+			return (&datashareGrantResource{client}).read(context.Background(), datashareGrantModel{Database: database, Datashare: types.StringValue("share"), ConsumerAccount: types.StringValue("123456789012")})
 		},
 	}
 	for name, read := range reads {

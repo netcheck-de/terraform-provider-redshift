@@ -31,7 +31,7 @@ func TestDatabaseLookup(t *testing.T) {
 				assert.True(t, data.Owner.IsNull(), "shared databases have no managed owner")
 				assert.True(t, data.IsolationLevel.IsNull())
 				assert.True(t, data.WithPermissions.ValueBool())
-				assert.Equal(t, "source", data.ShareName.ValueString())
+				assert.Equal(t, "source", data.Datashare.ValueString())
 				assert.Equal(t, "123456789012", data.ProducerAccount.ValueString())
 				assert.Equal(t, shareARN, data.DatashareARN.ValueString())
 				assert.JSONEq(t, `{"name":"analytics","datashare_arn":"`+shareARN+`"}`, data.ID.ValueString())
@@ -41,7 +41,7 @@ func TestDatabaseLookup(t *testing.T) {
 				assert.Equal(t, int64(-1), data.ConnectionLimit.ValueInt64())
 				assert.Equal(t, "CASE_SENSITIVE", data.Collation.ValueString())
 				assert.Equal(t, "SNAPSHOT", data.IsolationLevel.ValueString())
-				assert.True(t, data.ShareName.IsNull())
+				assert.True(t, data.Datashare.IsNull())
 				assert.True(t, data.DatashareARN.IsNull())
 				assert.JSONEq(t, `{"name":"warehouse"}`, data.ID.ValueString())
 			}
@@ -107,14 +107,14 @@ func TestDatabaseLookupRejectsFailedARNDiscovery(t *testing.T) {
 
 // TestLocalDatabaseLookupClearsShareMetadataWithoutAWS checks local reads never need a metadata client.
 func TestLocalDatabaseLookupClearsShareMetadataWithoutAWS(t *testing.T) {
-	input := databaseData{Name: types.StringValue("warehouse"), DatashareARN: types.StringValue(shareARN), ShareName: types.StringValue("stale")}
+	input := databaseData{Name: types.StringValue("warehouse"), DatashareARN: types.StringValue(shareARN), Datashare: types.StringValue("stale")}
 	state, diagnostics := readSource(t, newDatabaseDataSource(), input, &catalog{localDB: true}, nil)
 	require.False(t, diagnostics.HasError(), "%v", diagnostics)
 
 	var observed databaseData
 	require.False(t, state.Get(context.Background(), &observed).HasError())
 	assert.True(t, observed.DatashareARN.IsNull())
-	assert.True(t, observed.ShareName.IsNull())
+	assert.True(t, observed.Datashare.IsNull())
 	assert.True(t, observed.ProducerAccount.IsNull())
 	assert.True(t, observed.ProducerNamespace.IsNull())
 	assert.False(t, observed.WithPermissions.ValueBool())

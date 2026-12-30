@@ -89,6 +89,7 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 		return description + " When unset, the current catalog value is recorded and left alone. Updated in place."
 	}
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages a database user. Password input is write-only and rotations require an explicit version change.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -141,7 +142,7 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"syslog_access": schema.StringAttribute{
 				Optional: true, Computed: true,
 				MarkdownDescription: observed("System table visibility (`SYSLOG ACCESS`): `RESTRICTED`, the Redshift default, shows a regular user only their own rows in user-visible system tables and views; `UNRESTRICTED` shows rows of other users too, including the query text of their statements."),
-				Validators:          []validator.String{stringvalidator.OneOf(userSyslogNames()...)},
+				Validators:          []validator.String{keywordOneOf(userSyslogNames()...)},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"external_id": schema.StringAttribute{
@@ -423,10 +424,6 @@ func userLookupValidUntil(value types.String) types.String {
 
 // read refreshes user capabilities and options without reading a password.
 func (r *userResource) read(ctx context.Context, data *userModel) (bool, error) {
-	if err := r.bound(data.ID, r.database.ValueString()); err != nil {
-		return false, err
-	}
-
 	rows, err := r.selectRows(ctx, r.database.ValueString(), readUserQuery(*data))
 	if err != nil || len(rows) == 0 {
 		return false, err
@@ -588,7 +585,6 @@ func (r *userResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -602,10 +598,6 @@ func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		return
 	}
 
-	if err := r.bound(previous.ID, r.database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update Redshift user", err.Error())
-		return
-	}
 	// The plan never carries the write-only secret, so a rotation or re-enable reads it from configuration.
 	desired := data
 	if userRotates(previous, data) || userEnables(previous, data) {

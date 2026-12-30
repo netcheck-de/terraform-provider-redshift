@@ -22,10 +22,6 @@ func tableValidateKnown(data tableModel) error {
 		}
 	}
 
-	if _, err := tableKeyword(data.Backup, "backup", tableBackupModes...); err != nil {
-		return err
-	}
-
 	columns := map[string]tableColumnModel{}
 	columnTypes := map[string]sqlclient.Keyword{}
 

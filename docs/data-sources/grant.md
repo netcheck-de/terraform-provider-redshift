@@ -13,10 +13,10 @@ Reads an explicit scoped privilege set, excluding inherited role access and othe
 
 ```terraform
 data "redshift_grant" "readers" {
-  database_name = "analytics"
-  role          = "report_readers"
-  scope         = "TABLES"
-  schema_name   = "reporting"
+  database = "analytics"
+  role     = "report_readers"
+  scope    = "TABLES"
+  schema   = "reporting"
 }
 ```
 
@@ -26,14 +26,14 @@ data "redshift_grant" "readers" {
 
 ### Required
 
-- `database_name` (String) Local or shared database receiving scoped grants.
+- `database` (String) Local or shared database receiving scoped grants.
 - `scope` (String) `DATABASE` or `SCHEMA` for the database or schema itself, or the object class of a scoped grant that covers current and future objects: `SCHEMAS`, `TABLES`, `FUNCTIONS`, `PROCEDURES`, `LANGUAGES`, `COPY JOBS`, or `TEMPLATES`. `FUNCTIONS` and `PROCEDURES` share one Redshift catalog scope.
 
 ### Optional
 
-- `datashare` (String) Producer datashare receiving `SCHEMA` `USAGE` or schema-scoped `TABLES` `SELECT`; requires a local database and `schema_name`. Conflicts with datashare membership resources for the same tuple.
+- `datashare` (String) Producer datashare receiving `SCHEMA` `USAGE` or schema-scoped `TABLES` `SELECT`; requires a local database and `schema`. Conflicts with datashare membership resources for the same tuple.
 - `role` (String) Receiving Redshift role; configure exactly one of `role`, `user`, or `datashare`.
-- `schema_name` (String) Required for `SCHEMA`; optional for `TABLES`, `FUNCTIONS`, `PROCEDURES`, and `TEMPLATES` to limit the grant to one schema. Omit for `DATABASE`, `SCHEMAS`, `LANGUAGES`, and `COPY JOBS`.
+- `schema` (String) Required for `SCHEMA`; optional for `TABLES`, `FUNCTIONS`, `PROCEDURES`, and `TEMPLATES` to limit the grant to one schema. Omit for `DATABASE`, `SCHEMAS`, `LANGUAGES`, and `COPY JOBS`.
 - `user` (String) Receiving database user; the only recipient that can hold grant options.
 
 ### Read-Only
@@ -54,9 +54,9 @@ SHOW GRANTS ...;
 
 ## Read Behavior
 
-`id` (String, computed) is the permission tuple's JSON identity in the paired resource format. It includes the
-warehouse, provider database, `database_name`, `scope`, and the selected `role`, `user`, or `datashare`; `schema_name`
-is included when configured. An existing tuple with no explicit privileges still has an ID.
+`id` (String, computed) is the permission tuple's JSON identity in the paired resource format. It includes `database`,
+`scope`, and the selected `role`, `user`, or `datashare`; `schema` is included when configured. An existing tuple with
+no explicit privileges still has an ID.
 
 `privileges` is empty when no matching grants exist. For a `user`, `grant_option_privileges` lists the privileges the
 user holds `WITH GRANT OPTION`, read from `SHOW GRANTS ON DATABASE … FOR` or `SHOW GRANTS ON SCHEMA … FOR`; roles and

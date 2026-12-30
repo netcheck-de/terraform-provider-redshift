@@ -12,9 +12,9 @@ var _ = registerDataSource(newDatashareGrantDataSource)
 
 // newDatashareGrantDataSource checks explicit SQL usage granted to a consumer account or namespace.
 func newDatashareGrantDataSource() datasource.DataSource {
-	source := newCatalogDataSource(catalogSpec{name: "datashare_grant", factory: newDatashareGrantResource, exists: true, identityFields: []string{"datashare", "account_id", "namespace_id", "via_data_catalog"}, identityDatabase: "database", lookup: func(ctx context.Context, client *resourceClient, data *types.Object) (bool, error) {
+	source := newCatalogDataSource(catalogSpec{name: "datashare_grant", factory: newDatashareGrantResource, exists: true, identityFields: []string{"datashare", "consumer_account", "consumer_namespace", "via_data_catalog"}, identityDatabase: "database", lookup: func(ctx context.Context, client *resourceClient, data *types.Object) (bool, error) {
 		attributes := data.Attributes()
-		model := datashareGrantModel{Database: attributes["database"].(types.String), Datashare: attributes["datashare"].(types.String), AccountID: attributes["account_id"].(types.String), NamespaceID: attributes["namespace_id"].(types.String), ViaDataCatalog: attributes["via_data_catalog"].(types.Bool)}
+		model := datashareGrantModel{Database: attributes["database"].(types.String), Datashare: attributes["datashare"].(types.String), ConsumerAccount: attributes["consumer_account"].(types.String), ConsumerNamespace: attributes["consumer_namespace"].(types.String), ViaDataCatalog: attributes["via_data_catalog"].(types.Bool)}
 
 		return (&datashareGrantResource{*client}).read(ctx, model)
 	}}).(*catalogDataSource)

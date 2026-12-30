@@ -43,13 +43,13 @@ resource "redshift_masking_policy" "email" {
 }
 
 resource "redshift_policy_grant" "masking_lookup" {
-  provider      = redshift.consumer
-  database_name = redshift_masking_policy.email.database
-  schema_name   = redshift_table.masking_exempt.schema
-  object_name   = redshift_table.masking_exempt.name
-  policy_type   = "MASKING"
-  policy_name   = redshift_masking_policy.email.name
-  privileges    = ["SELECT"]
+  provider    = redshift.consumer
+  database    = redshift_masking_policy.email.database
+  schema      = redshift_table.masking_exempt.schema
+  table       = redshift_table.masking_exempt.name
+  policy_type = "MASKING"
+  policy      = redshift_masking_policy.email.name
+  privileges  = ["SELECT"]
 }
 
 resource "redshift_masking_policy_attachment" "email_readers" {

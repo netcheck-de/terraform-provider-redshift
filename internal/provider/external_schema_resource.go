@@ -102,14 +102,15 @@ func (r *externalSchemaResource) Schema(_ context.Context, _ resource.SchemaRequ
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	computedReplace := []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages one external schema in a local Redshift database: an AWS Glue Data Catalog, Hive metastore, PostgreSQL or MySQL federated, Redshift cross-database, Kinesis, or MSK source.",
 		Attributes: map[string]schema.Attribute{
 			"id":       idAttribute(),
 			"database": schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Local Redshift database owning the external schema."},
 			"name":     schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Local external schema name."},
 			"source_type": schema.StringAttribute{
-				Optional: true, Computed: true, Default: stringdefault.StaticString(externalSchemaDefaultSource), PlanModifiers: replace,
-				Validators:          []validator.String{stringvalidator.OneOf("DATA_CATALOG", "HIVE_METASTORE", "POSTGRES", "MYSQL", "REDSHIFT", "KINESIS", "MSK")},
+				Optional: true, Computed: true, Default: stringdefault.StaticString(externalSchemaDefaultSource), PlanModifiers: []planmodifier.String{replaceKeyword()},
+				Validators:          []validator.String{keywordOneOf("DATA_CATALOG", "HIVE_METASTORE", "POSTGRES", "MYSQL", "REDSHIFT", "KINESIS", "MSK")},
 				MarkdownDescription: "Source form after `FROM`: `DATA_CATALOG` (default; AWS Glue Data Catalog), `HIVE_METASTORE`, `POSTGRES`, `MYSQL`, `REDSHIFT`, `KINESIS`, or `MSK`. It decides which options are required or accepted; see the table on this page.",
 			},
 			"glue_database": schema.StringAttribute{Optional: true, PlanModifiers: replace, MarkdownDescription: "AWS Glue database referenced by a `DATA_CATALOG` schema, which requires it."},
@@ -238,10 +239,6 @@ func externalSchemaObserved(options map[string]string, key string, prior types.S
 
 // read verifies the external schema's form and refreshes its catalog options and owner.
 func (r *externalSchemaResource) read(ctx context.Context, data *externalSchemaModel) (bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return false, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, data.Database.ValueString()); err != nil || !exists {
 		return false, err
 	}
@@ -442,7 +439,6 @@ func (r *externalSchemaResource) Read(ctx context.Context, req resource.ReadRequ
 	case !found:
 		resp.State.RemoveResource(ctx)
 	default:
-		data.ID = normalizeLegacyIdentity(data.ID, true)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	}
 }

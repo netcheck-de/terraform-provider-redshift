@@ -6,7 +6,7 @@ import (
 )
 
 // languageGrantBaseFields is a role tuple on plpgsql in the fixture database.
-var languageGrantBaseFields = map[string]string{"database_name": "warehouse", "language_name": "PLPGSQL", "grantee": "example:readers", "grantee_type": "ROLE"}
+var languageGrantBaseFields = map[string]string{"database": "warehouse", "language": "PLPGSQL", "grantee": "example:readers", "grantee_type": "ROLE"}
 
 // TestLanguageGrantSQL pins the checks, catalog read, and GRANT/REVOKE USAGE ON LANGUAGE statements, including the
 // grant option forms a user grantee receives.
@@ -47,13 +47,13 @@ func TestLanguageGrantSQL(t *testing.T) {
 	}
 	checkSQL(t, "language_grant", []sqlCase{
 		{"plpgsql_role", render(nil)},
-		{"sql_user_with_grant_option", options(map[string]string{"language_name": "sql", "grantee_type": "USER", "grantee": "analyst"})},
-		{"sql_group", render(map[string]string{"language_name": "sql", "grantee_type": "GROUP", "grantee": "udf_devs"})},
+		{"sql_user_with_grant_option", options(map[string]string{"language": "sql", "grantee_type": "USER", "grantee": "analyst"})},
+		{"sql_group", render(map[string]string{"language": "sql", "grantee_type": "GROUP", "grantee": "udf_devs"})},
 		{"plpgsql_public", render(map[string]string{"grantee_type": "PUBLIC", "grantee": "public"})},
-		{"canonical_language_case", render(map[string]string{"language_name": "SQL"})},
-		{"quoted_identifiers", render(map[string]string{"database_name": `Odd"Database`, "grantee_type": "USER", "grantee": `Odd"O'Reilly\User`})},
-		{"python_rejected", render(map[string]string{"language_name": "plpythonu"})},
+		{"canonical_language_case", render(map[string]string{"language": "SQL"})},
+		{"quoted_identifiers", render(map[string]string{"database": `Odd"Database`, "grantee_type": "USER", "grantee": `Odd"O'Reilly\User`})},
+		{"python_rejected", render(map[string]string{"language": "plpythonu"})},
 		{"unsupported_grantee_type", render(map[string]string{"grantee_type": "DATASHARE"})},
-		{"empty_database_name", render(map[string]string{"database_name": ""})},
+		{"empty_database_name", render(map[string]string{"database": ""})},
 	})
 }

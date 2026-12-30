@@ -46,35 +46,35 @@ func commentKnownTarget(data commentModel) error {
 	}
 
 	if kind == "DATABASE" || kind == "SCHEMA" {
-		if knownString(data.SchemaName) != "" || knownString(data.ColumnName) != "" {
-			return fmt.Errorf("%s does not accept schema_name or column_name", kind)
+		if knownString(data.Schema) != "" || knownString(data.Column) != "" {
+			return fmt.Errorf("%s does not accept schema or column", kind)
 		}
 
-		if knownString(data.ConstraintName) != "" {
-			return fmt.Errorf("constraint_name is required only for CONSTRAINT")
+		if knownString(data.Constraint) != "" {
+			return fmt.Errorf("constraint is required only for CONSTRAINT")
 		}
 
-		if kind == "DATABASE" && !data.ObjectName.IsUnknown() && !data.DatabaseName.IsUnknown() && !data.ObjectName.Equal(data.DatabaseName) {
-			return fmt.Errorf("DATABASE object_name must equal database_name")
+		if kind == "DATABASE" && !data.Object.IsUnknown() && !data.Database.IsUnknown() && !data.Object.Equal(data.Database) {
+			return fmt.Errorf("DATABASE object must equal database")
 		}
 
 		return nil
 	}
 
-	if !data.SchemaName.IsUnknown() && data.SchemaName.ValueString() == "" {
-		return fmt.Errorf("schema_name is required for %s", kind)
+	if !data.Schema.IsUnknown() && data.Schema.ValueString() == "" {
+		return fmt.Errorf("schema is required for %s", kind)
 	}
 
-	if !data.ColumnName.IsUnknown() && (kind == "COLUMN") != (data.ColumnName.ValueString() != "") {
-		return fmt.Errorf("column_name is required only for COLUMN")
+	if !data.Column.IsUnknown() && (kind == "COLUMN") != (data.Column.ValueString() != "") {
+		return fmt.Errorf("column is required only for COLUMN")
 	}
 
-	if !data.ConstraintName.IsUnknown() && (kind == "CONSTRAINT") != (data.ConstraintName.ValueString() != "") {
-		return fmt.Errorf("constraint_name is required only for CONSTRAINT")
+	if !data.Constraint.IsUnknown() && (kind == "CONSTRAINT") != (data.Constraint.ValueString() != "") {
+		return fmt.Errorf("constraint is required only for CONSTRAINT")
 	}
 
-	if !data.ObjectName.IsUnknown() && data.ObjectName.ValueString() == "" {
-		return fmt.Errorf("object_name is required for %s", kind)
+	if !data.Object.IsUnknown() && data.Object.ValueString() == "" {
+		return fmt.Errorf("object is required for %s", kind)
 	}
 
 	return nil
@@ -82,8 +82,8 @@ func commentKnownTarget(data commentModel) error {
 
 // commentTarget validates and renders the same target for both COMMENT ON and catalog reads.
 func commentTarget(data commentModel) (sqlclient.Statement, sqlclient.Query, error) {
-	kind, name, schemaName, column := data.ObjectType.ValueString(), data.ObjectName.ValueString(), data.SchemaName.ValueString(), data.ColumnName.ValueString()
-	constraint := data.ConstraintName.ValueString()
+	kind, name, schemaName, column := data.ObjectType.ValueString(), data.Object.ValueString(), data.Schema.ValueString(), data.Column.ValueString()
+	constraint := data.Constraint.ValueString()
 
 	keyword, supported := commentKinds[kind]
 	if !supported {
@@ -96,39 +96,39 @@ func commentTarget(data commentModel) (sqlclient.Statement, sqlclient.Query, err
 	switch kind {
 	case "DATABASE", "SCHEMA":
 		if schemaName != "" || column != "" {
-			return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("%s does not accept schema_name or column_name", kind)
+			return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("%s does not accept schema or column", kind)
 		}
 
 		if constraint != "" {
-			return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("constraint_name is required only for CONSTRAINT")
+			return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("constraint is required only for CONSTRAINT")
 		}
 
 		if kind == "SCHEMA" {
 			return statement.Ident(name), query.From(commentSchemaSource).Where("o.nspname = :name", nameBinding), nil
 		}
 
-		if name != data.DatabaseName.ValueString() {
-			return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("DATABASE object_name must equal database_name")
+		if name != data.Database.ValueString() {
+			return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("DATABASE object must equal database")
 		}
 
 		return statement.Ident(name), query.From(commentDatabaseSource).Where("o.datname = :name", nameBinding), nil
 	}
 
 	if schemaName == "" {
-		return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("schema_name is required for %s", kind)
+		return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("schema is required for %s", kind)
 	}
 
 	if (kind == "COLUMN") != (column != "") {
-		return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("column_name is required only for COLUMN")
+		return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("column is required only for COLUMN")
 	}
 
 	if (kind == "CONSTRAINT") != (constraint != "") {
-		return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("constraint_name is required only for CONSTRAINT")
+		return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("constraint is required only for CONSTRAINT")
 	}
 
 	if name == "" {
 		// Qualified omits empty qualifiers, which would turn schema.""."column" into a different column.
-		return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("object_name is required for %s", kind)
+		return sqlclient.Statement{}, sqlclient.Query{}, fmt.Errorf("object is required for %s", kind)
 	}
 
 	schemaBinding := sqlclient.Bind("schema", schemaName)
@@ -183,7 +183,7 @@ func readCommentQuery(data commentModel) (sqlclient.Query, error) {
 func commentDatabaseQuery(data commentModel) sqlclient.Query {
 	return sqlclient.Select("database_name").
 		From("svv_redshift_databases").
-		Where("database_name = :database", sqlclient.Bind("database", data.DatabaseName.ValueString())).
+		Where("database_name = :database", sqlclient.Bind("database", data.Database.ValueString())).
 		Where("database_type = 'local'")
 }
 

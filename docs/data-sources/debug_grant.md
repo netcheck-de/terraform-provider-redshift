@@ -78,6 +78,5 @@ never `exists = false`; inspecting the authentication event requires a SQL super
 connect the provider to the producer and
 use its local database name instead.
 
-`id` (String, computed) is the grant's JSON identity, using the same warehouse, database, `grantee`, and upper-case
-`grantee_type` keys as the paired resource. It is `null` when `exists` is `false`. No grant is created, adopted, or
-revoked.
+`id` (String, computed) is the grant's JSON identity, using the same database, `grantee`, and upper-case `grantee_type`
+keys as the paired resource. It is `null` when `exists` is `false`. No grant is created, adopted, or revoked.

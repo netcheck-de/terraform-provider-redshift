@@ -183,17 +183,6 @@ func TestUserCatalogReadRejectsInvalidRows(t *testing.T) {
 	}
 }
 
-// TestUserReadRejectsOtherWarehouse prevents reading a same-named user through a changed binding.
-func TestUserReadRejectsOtherWarehouse(t *testing.T) {
-	c := &catalog{user: true}
-	r := &userResource{testResourceClient(c)}
-	data := grafanaUser()
-	data.ID = types.StringValue(`{"workgroup_name":"other","database":"admin","name":"grafana"}`)
-	_, err := r.read(context.Background(), &data)
-	require.ErrorContains(t, err, "provider warehouse")
-	assert.Empty(t, c.writes)
-}
-
 // TestUserCreateWithAdministrativeFlags checks creation SQL for superuser and database privileges.
 func TestUserCreateWithAdministrativeFlags(t *testing.T) {
 	c := &catalog{}
@@ -239,15 +228,11 @@ func TestUserOperationsReportCatalogErrors(t *testing.T) {
 	}
 }
 
-// TestUserUpdateDetectsMismatchedBindingAndPrivileges checks update ownership and convergence.
-func TestUserUpdateDetectsMismatchedBindingAndPrivileges(t *testing.T) {
+// TestUserUpdateDetectsUnappliedPrivileges requires an update whose privileges did not change to fail.
+func TestUserUpdateDetectsUnappliedPrivileges(t *testing.T) {
 	c := &catalog{user: true}
 	r := &userResource{testResourceClient(c)}
 	data := grafanaUser()
-	data.ID = types.StringValue(`{"workgroup_name":"other","database":"admin","name":"grafana"}`)
-	assert.True(t, runUser(t, r, "update", data, data, "").HasError())
-	assert.Empty(t, c.writes)
-
 	data.ID = identity(map[string]string{"name": "grafana"})
 	previous := data
 	data.Superuser = types.BoolValue(true)

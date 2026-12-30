@@ -25,7 +25,7 @@ resource "redshift_external_model" "summarizer" {
   schema        = "ml"
   name          = "summarizer"
   function      = "f_summarize"
-  iam_role      = aws_iam_role.redshift_bedrock.arn
+  iam_role_arn  = aws_iam_role.redshift_bedrock.arn
   model_id      = "anthropic.claude-3-haiku-20240307-v1:0"
   prompt        = "Summarize the following support ticket in one sentence:"
   request_type  = "UNIFIED"
@@ -34,13 +34,13 @@ resource "redshift_external_model" "summarizer" {
 
 # Bedrock calls are granted on the model; its inference function cannot be granted directly.
 resource "redshift_object_grant" "summarizer" {
-  database_name = redshift_external_model.summarizer.database
-  schema_name   = redshift_external_model.summarizer.schema
-  object_name   = redshift_external_model.summarizer.name
-  object_type   = "MODEL"
-  grantee_type  = "ROLE"
-  grantee       = "support_analysts"
-  privileges    = ["EXECUTE"]
+  database     = redshift_external_model.summarizer.database
+  schema       = redshift_external_model.summarizer.schema
+  object       = redshift_external_model.summarizer.name
+  object_type  = "MODEL"
+  grantee_type = "ROLE"
+  grantee      = "support_analysts"
+  privileges   = ["EXECUTE"]
 }
 ```
 
@@ -53,7 +53,7 @@ resource "redshift_object_grant" "summarizer" {
 
 - `database` (String) Local database containing the model.
 - `function` (String) Name of the inference function the model creates in `schema`. The model owns the function: `DROP MODEL` drops it, `EXECUTE` is granted on the model, and `redshift_function` must not manage it.
-- `iam_role` (String) `DEFAULT`, in any case, for the warehouse's default IAM role, or the ARN of an associated IAM role allowed to invoke the Amazon Bedrock model. Another case of `DEFAULT` is recorded in place.
+- `iam_role_arn` (String) `DEFAULT`, in any case, for the warehouse's default IAM role, or the ARN of an associated IAM role allowed to invoke the Amazon Bedrock model. Another case of `DEFAULT` is recorded in place.
 - `model_id` (String) Amazon Bedrock model ID, such as `anthropic.claude-v2`.
 - `name` (String) Model name, unique among the models of the schema.
 - `schema` (String) Existing schema containing the model and its inference function.
@@ -117,14 +117,14 @@ rows; Redshift has no `ALTER MODEL`, so no change runs SQL in place, and every c
 |-------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
 | `database`, `schema`, or `name`                             | replaces the model: the provider never moves or renames a model                                                                 |
 | `function`                                                  | replaces the model: the inference function is created with the model                                                            |
-| `iam_role` changed                                          | replaces the model, except when adopting an unread value after import                                                           |
-| `iam_role` respelled as another case of `DEFAULT`           | no SQL; the state records the configured spelling                                                                               |
+| `iam_role_arn` changed                                      | replaces the model, except when adopting an unread value after import                                                           |
+| `iam_role_arn` respelled as another case of `DEFAULT`       | no SQL; the state records the configured spelling                                                                               |
 | `model_id`, `prompt`, or `suffix` set, changed, or removed  | replaces the model                                                                                                              |
 | `request_type` or `response_type` changed                   | replaces the model, except when adopting an unread response type after import; omitted values default to `UNIFIED` or `VARCHAR` |
 | `request_type` or `response_type` respelled in another case | no SQL; the state records the configured spelling                                                                               |
 
 **Drift.** `SHOW MODEL` documents the owner and the function name, but not the keys of the Bedrock settings, so refresh
-reads `function`, `iam_role`, `model_id`, `prompt`, `suffix`, `request_type`, and `response_type` only where
+reads `function`, `iam_role_arn`, `model_id`, `prompt`, `suffix`, `request_type`, and `response_type` only where
 `SHOW MODEL` prints a matching key (such as `Function Name`, `IAM Role`, or `Model ID`), and otherwise keeps the
 state. A reported value that differs from the state replaces the model in the next plan. A configured `DEFAULT` role
 matches whichever role the catalog reports, and only the model's owner sees the IAM role. `owner` reports the catalog

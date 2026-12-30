@@ -13,11 +13,11 @@ Reads a local database, schema, table, view, column, or table constraint annotat
 
 ```terraform
 data "redshift_comment" "column" {
-  database_name = "analytics"
-  object_type   = "COLUMN"
-  object_name   = "daily_summary"
-  schema_name   = "reporting"
-  column_name   = "day"
+  database    = "analytics"
+  object_type = "COLUMN"
+  object      = "daily_summary"
+  schema      = "reporting"
+  column      = "day"
 }
 ```
 
@@ -27,15 +27,15 @@ data "redshift_comment" "column" {
 
 ### Required
 
-- `database_name` (String) Local database containing the target object.
-- `object_name` (String) Name of the database or schema itself; for `TABLE` and `VIEW` the relation; for `COLUMN` and `CONSTRAINT` the table that holds it.
+- `database` (String) Local database containing the target object.
+- `object` (String) Name of the database or schema itself; for `TABLE` and `VIEW` the relation; for `COLUMN` and `CONSTRAINT` the table that holds it.
 - `object_type` (String) Kind of the annotated object: `DATABASE`, `SCHEMA`, `TABLE`, `VIEW`, `COLUMN`, or `CONSTRAINT`.
 
 ### Optional
 
-- `column_name` (String) Column within `object_name`; required for `COLUMN` and rejected otherwise.
-- `constraint_name` (String) Primary key, unique, or foreign key constraint on the table `object_name`; required for `CONSTRAINT` and rejected otherwise.
-- `schema_name` (String) Schema of the relation; required for `TABLE`, `VIEW`, `COLUMN`, and `CONSTRAINT`, and rejected for `DATABASE` and `SCHEMA`.
+- `column` (String) Column within `object`; required for `COLUMN` and rejected otherwise.
+- `constraint` (String) Primary key, unique, or foreign key constraint on the table `object`; required for `CONSTRAINT` and rejected otherwise.
+- `schema` (String) Schema of the relation; required for `TABLE`, `VIEW`, `COLUMN`, and `CONSTRAINT`, and rejected for `DATABASE` and `SCHEMA`.
 
 ### Read-Only
 
@@ -54,9 +54,9 @@ SELECT ... FROM pg_description ...;
 
 ## Read Behavior
 
-`id` (String, computed) is the object's JSON identity in the paired resource format. It includes the warehouse, provider
-database, `database_name`, `object_type`, and `object_name`; `schema_name`, `column_name`, and `constraint_name` are
-included when configured. An existing object with no annotation still has an ID.
+`id` (String, computed) is the object's JSON identity in the paired resource format. It includes `database`,
+`object_type`, and `object`; `schema`, `column`, and `constraint` are included when configured. An
+existing object with no annotation still has an ID.
 
 An unannotated existing object returns an empty `text` string. A missing object raises an error. Shared objects,
 external relation comments, and late-binding view column comments are unsupported. The lookup never

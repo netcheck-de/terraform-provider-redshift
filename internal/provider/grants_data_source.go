@@ -18,19 +18,19 @@ var _ = registerDataSource(newGrantsDataSource)
 func newGrantsDataSource() datasource.DataSource {
 	return newCollectionDataSource(collectionSpec{
 		name:          "grants",
-		databaseField: "database_name",
+		databaseField: "database",
 		description: "Lists the grants `redshift_grant` manages on one local or shared database, or on one schema of it, one element per recipient and scope, from `SHOW GRANTS ON DATABASE` or `SHOW GRANTS ON SCHEMA`, without taking ownership. " +
 			"Elements cover roles, users, and producer datashares; grants to groups and `PUBLIC` are left out. `FUNCTIONS` and `PROCEDURES` share one Redshift catalog scope, which is listed under the name the catalog reports. " +
 			"Superusers see every grant; other users see only the grants `SHOW GRANTS` shows them. " + discoverySharedScope,
 		filters: map[string]schema.Attribute{
-			"database_name": discoveryDatabaseFilter("scoped grants"),
-			"schema_name":   discoveryFilter("Lists the grants on this schema and the scoped grants limited to it; database-wide grants when omitted."),
-			"role":          schema.StringAttribute{Optional: true, MarkdownDescription: "Only grants to this role.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.ConflictsWith(path.MatchRoot("user"))}},
-			"user":          discoveryFilter("Only grants to this user."),
+			"database": discoveryDatabaseFilter("scoped grants"),
+			"schema":   discoveryFilter("Lists the grants on this schema and the scoped grants limited to it; database-wide grants when omitted."),
+			"role":     schema.StringAttribute{Optional: true, MarkdownDescription: "Only grants to this role.", Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.ConflictsWith(path.MatchRoot("user"))}},
+			"user":     discoveryFilter("Only grants to this user."),
 		},
-		element: describedOutputs(collectionElement(newGrantResource, "database_name", "schema_name", "role", "user", "datashare", "scope", "privileges", "grant_option_privileges"), map[string]string{
-			"database_name":           "Database receiving the grants.",
-			"schema_name":             "Schema the grants apply to; `null` for database-wide grants.",
+		element: describedOutputs(collectionElement(newGrantResource, "database", "schema", "role", "user", "datashare", "scope", "privileges", "grant_option_privileges"), map[string]string{
+			"database":                "Database receiving the grants.",
+			"schema":                  "Schema the grants apply to; `null` for database-wide grants.",
 			"role":                    "Receiving role; `null` for other recipients.",
 			"user":                    "Receiving user; `null` for other recipients.",
 			"datashare":               "Receiving producer datashare; `null` for other recipients.",
@@ -39,7 +39,7 @@ func newGrantsDataSource() datasource.DataSource {
 			"grant_option_privileges": "Subset of `privileges` the recipient holds `WITH GRANT OPTION`; only users hold grant options.",
 		}),
 		list: func(ctx context.Context, client *resourceClient, data types.Object) ([]map[string]attr.Value, error) {
-			database, schemaName := discoveryDatabaseOf(client, data, "database_name"), objectString(data, "schema_name")
+			database, schemaName := discoveryDatabaseOf(client, data, "database"), objectString(data, "schema")
 
 			// Local grants are read in their database and shared ones from admin, as redshift_grant reads them.
 			target, exists, err := discoveryGrantTarget(ctx, client, database)

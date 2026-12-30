@@ -23,7 +23,7 @@ func newDatasharesDataSource() datasource.DataSource {
 		name:        "datashares",
 		description: "Lists the outbound datashares of every producer database of the provider's namespace from `SVV_DATASHARES`, without taking ownership. Superusers, share owners, and users with `ALTER` or `USAGE` on a share see it; other users see no shares.",
 		filters:     map[string]schema.Attribute{"name": datashareNameFilter},
-		element: describedOutputs(collectionElement(newDatashareResource, "database", "name", "publicly_accessible", "owner", "share_id", "producer_account", "producer_namespace", "created_at"), map[string]string{
+		element: describedOutputs(collectionElement(newDatashareResource, "database", "name", "publicly_accessible", "owner", "datashare_id", "producer_account", "producer_namespace", "created_at"), map[string]string{
 			"database":            "Producer database owning the datashare.",
 			"publicly_accessible": datasharePublicObservation.MarkdownDescription,
 			"owner":               "Database user owning the datashare.",
@@ -60,7 +60,7 @@ func datasharesList(ctx context.Context, client *resourceClient, filters types.O
 
 		items = append(items, map[string]attr.Value{
 			"database": datashareText(row["source_database"]), "name": types.StringValue(strings.TrimSpace(row["share_name"])),
-			"publicly_accessible": public, "owner": metadata.owner, "share_id": metadata.shareID,
+			"publicly_accessible": public, "owner": metadata.owner, "datashare_id": metadata.shareID,
 			"producer_account": metadata.producerAccount, "producer_namespace": metadata.producerNamespace, "created_at": metadata.createdAt,
 		})
 	}

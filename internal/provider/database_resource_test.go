@@ -131,7 +131,7 @@ func TestDatabaseCreationErrorsRetainKnownMetadata(t *testing.T) {
 					return []sqlclient.Row{{"database_name": "analytics", "database_type": "shared", "parameters": `{"datashare_name":"source","datashare_producer_account":"123456789012","datashare_producer_namespace":"11111111-2222-3333-4444-555555555555","permissions":false}`}}, nil
 				}
 			}))}
-			data := databaseModel{Name: types.StringValue("analytics"), DatashareARN: types.StringValue(shareARN), WithPermissions: types.BoolValue(true), DatabaseType: types.StringUnknown(), ShareName: types.StringUnknown(), ProducerAccount: types.StringUnknown(), ProducerNamespace: types.StringUnknown()}
+			data := databaseModel{Name: types.StringValue("analytics"), DatashareARN: types.StringValue(shareARN), WithPermissions: types.BoolValue(true), DatabaseType: types.StringUnknown(), Datashare: types.StringUnknown(), ProducerAccount: types.StringUnknown(), ProducerNamespace: types.StringUnknown()}
 			state := testState(t, r, data)
 			response := resource.CreateResponse{State: tfsdk.State{Schema: state.Schema}}
 			r.Create(context.Background(), resource.CreateRequest{Plan: tfsdk.Plan(state)}, &response)
@@ -436,7 +436,7 @@ func TestWithPermissionsReplacesOnlySharedDatabases(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			state := testState(t, newDatabaseResource(), &databaseModel{
 				ID: types.StringValue("{}"), Name: types.StringValue("analytics"), DatashareARN: arn, WithPermissions: types.BoolValue(true),
-				DatabaseType: types.StringNull(), ShareName: types.StringNull(), ProducerAccount: types.StringNull(), ProducerNamespace: types.StringNull(),
+				DatabaseType: types.StringNull(), Datashare: types.StringNull(), ProducerAccount: types.StringNull(), ProducerNamespace: types.StringNull(),
 			})
 			request := planmodifier.BoolRequest{State: state, StateValue: types.BoolValue(true), PlanValue: types.BoolValue(false), ConfigValue: types.BoolValue(false)}
 

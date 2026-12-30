@@ -71,7 +71,7 @@ resource "redshift_external_function" "upper" {
   return_type     = "VARCHAR"
   volatility      = "STABLE"
   lambda_function = aws_lambda_function.extfunctions_upper.function_name
-  iam_role        = aws_iam_role.consumer.arn
+  iam_role_arn    = aws_iam_role.consumer.arn
   retry_timeout   = 3000
   max_batch_rows  = 500
   # Creation does not invoke Lambda, but the first query does.
@@ -110,7 +110,7 @@ data "redshift_routine_parameters" "upper" {
   provider     = redshift.consumer
   database     = redshift_external_function.upper.database
   schema       = redshift_external_function.upper.schema
-  routine_name = redshift_external_function.upper.name
+  routine      = redshift_external_function.upper.name
   routine_type = "FUNCTION"
 
   lifecycle {
@@ -119,7 +119,7 @@ data "redshift_routine_parameters" "upper" {
         length(self.routine_parameters) == 2 &&
         { for parameter in self.routine_parameters : tostring(parameter.ordinal_position) => {
           mode = parameter.mode
-          type = lookup(local.ingestion_type_aliases, upper(replace(parameter.data_type, " ", "")), upper(replace(parameter.data_type, " ", "")))
+          type = lookup(local.ingestion_type_aliases, upper(replace(parameter.type, " ", "")), upper(replace(parameter.type, " ", "")))
           } } == {
           "0" = { mode = "RETURN", type = lookup(local.ingestion_type_aliases, upper(replace(redshift_external_function.upper.return_type, " ", "")), upper(replace(redshift_external_function.upper.return_type, " ", ""))) }
           "1" = { mode = "IN", type = lookup(local.ingestion_type_aliases, upper(replace(redshift_external_function.upper.arguments[0], " ", "")), upper(replace(redshift_external_function.upper.arguments[0], " ", ""))) }
@@ -127,7 +127,7 @@ data "redshift_routine_parameters" "upper" {
         alltrue([for parameter in self.routine_parameters :
           parameter.database == redshift_external_function.upper.database &&
           parameter.schema == redshift_external_function.upper.schema &&
-          parameter.routine_name == redshift_external_function.upper.name &&
+          parameter.routine == redshift_external_function.upper.name &&
           parameter.routine_type == "FUNCTION" &&
           [for type in parameter.arguments : lookup(local.ingestion_type_aliases, upper(replace(type, " ", "")), upper(replace(type, " ", "")))] ==
           [for type in redshift_external_function.upper.arguments : lookup(local.ingestion_type_aliases, upper(replace(type, " ", "")), upper(replace(type, " ", "")))]

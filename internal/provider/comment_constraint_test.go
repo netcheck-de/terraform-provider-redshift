@@ -15,7 +15,7 @@ import (
 
 // commentConstraintModel supplies an annotation on a table's primary key.
 func commentConstraintModel() commentModel {
-	return commentModel{DatabaseName: types.StringValue("analytics"), ObjectType: types.StringValue("CONSTRAINT"), SchemaName: types.StringValue("serving"), ObjectName: types.StringValue("orders"), ConstraintName: types.StringValue("orders_pkey"), ColumnName: types.StringNull(), Text: types.StringValue("note")}
+	return commentModel{Database: types.StringValue("analytics"), ObjectType: types.StringValue("CONSTRAINT"), Schema: types.StringValue("serving"), Object: types.StringValue("orders"), Constraint: types.StringValue("orders_pkey"), Column: types.StringNull(), Text: types.StringValue("note")}
 }
 
 // TestCommentConstraintTranscripts records the full SQL conversation for constraint annotations. It owns its own
@@ -26,7 +26,7 @@ func TestCommentConstraintTranscripts(t *testing.T) {
 	}
 	model := commentConstraintModel()
 	quoted := model
-	quoted.SchemaName, quoted.ObjectName, quoted.ConstraintName = types.StringValue(`Odd"Schema`), types.StringValue(`Odd"Table`), types.StringValue(`Odd"Key`)
+	quoted.Schema, quoted.Object, quoted.Constraint = types.StringValue(`Odd"Schema`), types.StringValue(`Odd"Table`), types.StringValue(`Odd"Key`)
 	revised := quoted
 	revised.Text = types.StringValue(`Owner's \notes`)
 	runTranscripts(t, "lifecycle/comment_constraint", newCommentResource, []transcriptCase{
@@ -79,13 +79,13 @@ func TestCommentConstraintLifecycle(t *testing.T) {
 	assert.False(t, invoke(t, r, "delete", commentConstraintModel()).HasError(), "clearing a vanished constraint's comment is a no-op")
 
 	imported := resource.ImportStateResponse{State: emptyState(t, r)}
-	r.ImportState(context.Background(), resource.ImportStateRequest{ID: `{"database_name":"analytics","object_type":"CONSTRAINT","object_name":"orders","schema_name":"serving","constraint_name":"orders_pkey"}`}, &imported)
+	r.ImportState(context.Background(), resource.ImportStateRequest{ID: `{"database":"analytics","object_type":"CONSTRAINT","object":"orders","schema":"serving","constraint":"orders_pkey"}`}, &imported)
 	require.False(t, imported.Diagnostics.HasError(), "%v", imported.Diagnostics)
 
 	var restored commentModel
 	require.False(t, imported.State.Get(context.Background(), &restored).HasError())
-	assert.Equal(t, types.StringValue("orders_pkey"), restored.ConstraintName)
-	assert.True(t, restored.ColumnName.IsNull())
+	assert.Equal(t, types.StringValue("orders_pkey"), restored.Constraint)
+	assert.True(t, restored.Column.IsNull())
 }
 
 // TestCommentConstraintValidateConfig mirrors the Create-time target check for constraint annotations at plan time.
@@ -97,11 +97,11 @@ func TestCommentConstraintValidateConfig(t *testing.T) {
 		invalid bool
 	}{
 		"valid":              {func(*commentModel) {}, false},
-		"missing constraint": {func(m *commentModel) { m.ConstraintName = types.StringNull() }, true},
-		"with column":        {func(m *commentModel) { m.ColumnName = types.StringValue("id") }, true},
+		"missing constraint": {func(m *commentModel) { m.Constraint = types.StringNull() }, true},
+		"with column":        {func(m *commentModel) { m.Column = types.StringValue("id") }, true},
 		"on table kind":      {func(m *commentModel) { m.ObjectType = types.StringValue("TABLE") }, true},
-		"missing schema":     {func(m *commentModel) { m.SchemaName = types.StringNull() }, true},
-		"unknown constraint": {func(m *commentModel) { m.ConstraintName = types.StringUnknown() }, false},
+		"missing schema":     {func(m *commentModel) { m.Schema = types.StringNull() }, true},
+		"unknown constraint": {func(m *commentModel) { m.Constraint = types.StringUnknown() }, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			data := commentConstraintModel()

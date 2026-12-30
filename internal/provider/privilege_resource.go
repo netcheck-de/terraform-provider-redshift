@@ -53,9 +53,12 @@ type privilegeResource struct {
 	partialAllowed func(types.Object) ([]sqlclient.Keyword, error)
 	// folded lists the identity attributes that name objects Redshift folds to lowercase.
 	folded []string
-	// previousNames lists earlier resource suffixes of this contract with an identical schema, whose state a moved
-	// block transfers unchanged.
+	// previousNames lists earlier resource suffixes of this contract, whose state a moved block transfers.
 	previousNames []string
+	// renamed overrides renamedAttributes for a contract whose object_name has a more specific name.
+	renamed map[string]string
+	// upgrade optionally converts version 0 values whose type changed.
+	upgrade func(map[string]json.RawMessage) error
 }
 
 // catalogCheck is a parameterized statement used for parent existence or permission reads.
@@ -102,27 +105,19 @@ type privilegeTarget struct {
 	completeCatalog bool
 }
 
-// privilegeString defines an immutable nonempty permission identity field.
+// privilegeString defines an immutable nonempty permission identity field. With choices it is a keyword, which
+// configuration may spell in any case.
 func privilegeString(description string, optional bool, choices ...string) schema.StringAttribute {
-	validators := []validator.String{stringvalidator.LengthAtLeast(1)}
-	if len(choices) != 0 {
-		validators = append(validators, stringvalidator.OneOf(choices...))
-	}
-
-	return schema.StringAttribute{
+	attribute := schema.StringAttribute{
 		Required: !optional, Optional: optional, MarkdownDescription: description,
-		PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, Validators: validators,
+		PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}, Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 	}
-}
 
-// privilegeKeyword defines an immutable keyword-like identity field. Configuration may spell it in any case: another
-// case of the same keyword is recorded in place, and the identity holds the canonical uppercase spelling.
-func privilegeKeyword(description string, choices ...string) schema.StringAttribute {
-	return schema.StringAttribute{
-		Required: true, MarkdownDescription: description,
-		PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(keywordChanged, "Changing it replaces the grant.", "Changing it replaces the grant.")},
-		Validators:    []validator.String{stringvalidator.OneOfCaseInsensitive(choices...)},
+	if len(choices) != 0 {
+		attribute.PlanModifiers, attribute.Validators = []planmodifier.String{replaceKeyword()}, []validator.String{keywordOneOf(choices...)}
 	}
+
+	return attribute
 }
 
 // objectString retrieves a string field, treating absent or null fields as empty.
@@ -178,27 +173,39 @@ func grantOptionPrivileges(data types.Object) []string {
 const providerSourceAddress = "netcheck-de/redshift"
 
 // MoveState transfers state recorded under one of the contract's previous type names of this provider, so a moved
-// block renames the resource without reimporting it. The schema is unchanged, so the state transfers as is.
-func (r *privilegeResource) MoveState(ctx context.Context) []resource.StateMover {
+// block renames the resource without reimporting it. Those types were retired before the attributes were renamed, so
+// their state always needs the version 0 upgrade too.
+func (r *privilegeResource) MoveState(context.Context) []resource.StateMover {
 	if len(r.previousNames) == 0 {
 		return nil
 	}
 
-	var current resource.SchemaResponse
-	r.Schema(ctx, resource.SchemaRequest{}, &current)
-
 	return []resource.StateMover{{
-		SourceSchema: &current.Schema,
-		StateMover: func(_ context.Context, req resource.MoveStateRequest, resp *resource.MoveStateResponse) {
-			if !strings.HasSuffix(req.SourceProviderAddress, providerSourceAddress) || req.SourceState == nil ||
+		StateMover: func(ctx context.Context, req resource.MoveStateRequest, resp *resource.MoveStateResponse) {
+			if !strings.HasSuffix(req.SourceProviderAddress, providerSourceAddress) ||
 				!slices.Contains(r.previousNames, strings.TrimPrefix(req.SourceTypeName, "redshift_")) {
 				// Leaving the target state unset lets Terraform report that no mover accepts the source.
 				return
 			}
 
-			resp.TargetState.Raw = req.SourceState.Raw.Copy()
+			value, err := convertState(req.SourceRawState, resp.TargetState.Schema.Type().TerraformType(ctx), renamedAttributes, r.upgrade)
+			if err != nil {
+				resp.Diagnostics.AddError("Move resource state", err.Error())
+				return
+			}
+
+			resp.TargetState.Raw = value
 		},
 	}}
+}
+
+// UpgradeState upgrades version 0 state with the contract's own names and value conversion.
+func (r *privilegeResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	if r.renamed == nil {
+		return stateUpgraders(renamedAttributes, r.upgrade)
+	}
+
+	return stateUpgraders(r.renamed, r.upgrade)
 }
 
 // Metadata identifies the concrete permission resource selected by its SQL contract.
@@ -217,7 +224,7 @@ func (r *privilegeResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 		attributes["grant_option_privileges"] = grantOptionAttribute()
 	}
 
-	resp.Schema = schema.Schema{MarkdownDescription: description, Attributes: maps.Clone(attributes)}
+	resp.Schema = schema.Schema{Version: stateVersion, MarkdownDescription: description, Attributes: maps.Clone(attributes)}
 	foldNames(&resp.Schema, r.folded...)
 }
 
@@ -268,10 +275,6 @@ func (r *privilegeResource) read(ctx context.Context, data *types.Object) (privi
 
 // readPrivileges normalizes catalog permissions; managed reads additionally reject unsafe mutation cases.
 func (r *privilegeResource) readPrivileges(ctx context.Context, data *types.Object, managed bool) (privilegeTarget, bool, error) {
-	if err := r.bound(data.Attributes()["id"].(types.String), r.database.ValueString()); err != nil {
-		return privilegeTarget{}, false, err
-	}
-
 	target, err := r.target(*data)
 	if err != nil {
 		return target, false, err
@@ -331,7 +334,6 @@ func (r *privilegeResource) readPrivileges(ctx context.Context, data *types.Obje
 	}
 
 	*data = withGrantOptions(withPrivileges(*data, fold.names(false)), fold.names(true))
-	lookupValue(data, "id", normalizeLegacyIdentity(data.Attributes()["id"].(types.String), false))
 
 	return target, true, nil
 }
@@ -624,7 +626,7 @@ func (r *privilegeResource) Create(ctx context.Context, req resource.CreateReque
 
 	fields := map[string]string{}
 	for _, field := range r.fields {
-		if value := objectString(data, field); value != "" {
+		if value := identityText(data, field); value != "" {
 			fields[field] = value
 		}
 	}
@@ -759,9 +761,16 @@ func (r *privilegeResource) ImportState(ctx context.Context, req resource.Import
 	}
 
 	for _, field := range r.fields {
-		if r.attributes[field].IsOptional() && values[field] != "" {
-			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(field), values[field])...)
+		if !r.attributes[field].IsOptional() || values[field] == "" {
+			continue
 		}
+
+		var value any = values[field]
+		if _, ok := r.attributes[field].(schema.ListAttribute); ok {
+			value = objectGrantArgumentTypes(values[field])
+		}
+
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(field), value)...)
 	}
 }
 

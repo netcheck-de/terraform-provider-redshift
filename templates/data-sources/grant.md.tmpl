@@ -28,9 +28,9 @@ SHOW GRANTS ...;
 
 ## Read Behavior
 
-`id` (String, computed) is the permission tuple's JSON identity in the paired resource format. It includes the
-warehouse, provider database, `database_name`, `scope`, and the selected `role`, `user`, or `datashare`; `schema_name`
-is included when configured. An existing tuple with no explicit privileges still has an ID.
+`id` (String, computed) is the permission tuple's JSON identity in the paired resource format. It includes `database`,
+`scope`, and the selected `role`, `user`, or `datashare`; `schema` is included when configured. An existing tuple with
+no explicit privileges still has an ID.
 
 `privileges` is empty when no matching grants exist. For a `user`, `grant_option_privileges` lists the privileges the
 user holds `WITH GRANT OPTION`, read from `SHOW GRANTS ON DATABASE … FOR` or `SHOW GRANTS ON SCHEMA … FOR`; roles and

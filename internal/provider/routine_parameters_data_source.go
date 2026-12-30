@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -20,31 +19,31 @@ var _ = registerDataSource(newRoutineParametersDataSource)
 // overloads from pg_proc_info and then runs SHOW PARAMETERS for each one, because the catalog keeps parameter
 // modes and names in arrays that only SHOW PARAMETERS resolves to type names.
 func newRoutineParametersDataSource() datasource.DataSource {
-	filters := routineCollectionFilters("routine_name", "routines")
+	filters := routineCollectionFilters("routine", "routines")
 	filters["routine_type"] = schema.StringAttribute{
 		Optional: true, MarkdownDescription: "Only routines of this type: `FUNCTION` or `PROCEDURE`.",
-		Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.OneOf("FUNCTION", "PROCEDURE")},
+		Validators: []validator.String{keywordOneOf("FUNCTION", "PROCEDURE")},
 	}
 	element := map[string]schema.Attribute{
 		"database":         schema.StringAttribute{Computed: true, MarkdownDescription: "Database containing the routine."},
 		"schema":           schema.StringAttribute{Computed: true, MarkdownDescription: "Schema containing the routine."},
-		"routine_name":     schema.StringAttribute{Computed: true, MarkdownDescription: "Name of the function or procedure."},
+		"routine":          schema.StringAttribute{Computed: true, MarkdownDescription: "Name of the function or procedure."},
 		"routine_type":     schema.StringAttribute{Computed: true, MarkdownDescription: "`FUNCTION` or `PROCEDURE`."},
 		"arguments":        schema.ListAttribute{ElementType: types.StringType, Computed: true, MarkdownDescription: "Input argument types that identify the routine's overload, as the catalog reports them but in uppercase, such as `INTEGER`."},
-		"parameter_name":   schema.StringAttribute{Computed: true, MarkdownDescription: "Parameter name; empty for unnamed parameters and the `RETURN` row."},
+		"name":             schema.StringAttribute{Computed: true, MarkdownDescription: "Parameter name; empty for unnamed parameters and the `RETURN` row."},
 		"ordinal_position": schema.Int64Attribute{Computed: true, MarkdownDescription: "Position of the parameter, starting at 1; `0` for a function's `RETURN` row."},
 		"mode":             schema.StringAttribute{Computed: true, MarkdownDescription: "`IN`, `OUT`, `INOUT`, or `RETURN` for a function's result."},
-		"data_type":        schema.StringAttribute{Computed: true, MarkdownDescription: "Parameter data type, as `SHOW PARAMETERS` reports it but in uppercase, such as `CHARACTER VARYING`."},
+		"type":             schema.StringAttribute{Computed: true, MarkdownDescription: "Parameter data type, as `SHOW PARAMETERS` reports it but in uppercase, such as `CHARACTER VARYING`."},
 	}
 
 	return newCollectionDataSource(collectionSpec{
 		name:          "routine_parameters",
 		databaseField: "database",
-		description:   "Lists the parameters of user-defined functions and stored procedures in one database, one item per parameter and overload, without managing them. Narrow the listing with `schema` and `routine_name`, because each matching overload costs one `SHOW PARAMETERS` call. " + discoveryLocalScope,
+		description:   "Lists the parameters of user-defined functions and stored procedures in one database, one item per parameter and overload, without managing them. Narrow the listing with `schema` and `routine`, because each matching overload costs one `SHOW PARAMETERS` call. " + discoveryLocalScope,
 		filters:       filters,
 		element:       element,
 		list: func(ctx context.Context, client *resourceClient, filters types.Object) ([]map[string]attr.Value, error) {
-			database, routines, err := routineListingRows(ctx, client, filters, "routine_name", routineListingTypes[objectString(filters, "routine_type")])
+			database, routines, err := routineListingRows(ctx, client, filters, "routine", routineListingTypes[objectString(filters, "routine_type")])
 			if err != nil {
 				return nil, err
 			}
@@ -76,13 +75,13 @@ func newRoutineParametersDataSource() datasource.DataSource {
 					items = append(items, map[string]attr.Value{
 						"database":         types.StringValue(database),
 						"schema":           types.StringValue(routine["schema_name"]),
-						"routine_name":     types.StringValue(routine["routine_name"]),
+						"routine":          types.StringValue(routine["routine_name"]),
 						"routine_type":     types.StringValue(string(kind)),
 						"arguments":        externalFunctionTypeValues(externalFunctionSignatureTypes(routineCatalogSignature(routine["arguments"]))),
-						"parameter_name":   types.StringValue(parameter["parameter_name"]),
+						"name":             types.StringValue(parameter["parameter_name"]),
 						"ordinal_position": types.Int64Value(position),
 						"mode":             types.StringValue(strings.ToUpper(parameter["parameter_type"])),
-						"data_type":        types.StringValue(sqlclient.CatalogType(parameter["data_type"])),
+						"type":             types.StringValue(sqlclient.CatalogType(parameter["data_type"])),
 					})
 				}
 			}

@@ -16,18 +16,18 @@ or role in one database. Each element matches the identity and privileges of one
 ```terraform
 # Every grant on one table, including group and PUBLIC grantees.
 data "redshift_object_grants" "events" {
-  database_name = "analytics"
-  object_type   = "TABLE"
-  schema_name   = "reporting"
-  object_name   = "events"
+  database    = "analytics"
+  object_type = "TABLE"
+  schema      = "reporting"
+  object      = "events"
 }
 
 # Every object grant one role holds in one database, narrowed to one schema.
 data "redshift_object_grants" "analysts" {
-  database_name = "analytics"
-  grantee       = "analysts"
-  grantee_type  = "ROLE"
-  schema_name   = "reporting"
+  database     = "analytics"
+  grantee      = "analysts"
+  grantee_type = "ROLE"
+  schema       = "reporting"
 }
 
 output "events_grants" {
@@ -41,12 +41,12 @@ output "events_grants" {
 
 ### Optional
 
-- `database_name` (String) Database whose grants are listed; defaults to the provider's `database`.
+- `database` (String) Database whose grants are listed; defaults to the provider's `database`.
 - `grantee` (String) Only grants to this identity name; `public` for `PUBLIC`.
 - `grantee_type` (String) Only grants to `USER`, `ROLE`, `GROUP`, or `PUBLIC` identities.
-- `object_name` (String) Table, view, or template whose grants are listed with `object_type`; otherwise only grants on objects of this name.
-- `object_type` (String) `DATABASE`, `SCHEMA`, `TABLE` (including views), or `TEMPLATE` lists `SHOW GRANTS ON` that object, named by `database_name`, `schema_name`, and `object_name`. Omit it to list `SHOW GRANTS FOR` the `USER` or `ROLE` named by `grantee` and `grantee_type`. One of the two forms is required.
-- `schema_name` (String) Only grants on objects in this schema.
+- `object` (String) Table, view, or template whose grants are listed with `object_type`; otherwise only grants on objects of this name.
+- `object_type` (String) `DATABASE`, `SCHEMA`, `TABLE` (including views), or `TEMPLATE` lists `SHOW GRANTS ON` that object, named by `database`, `schema`, and `object`. Omit it to list `SHOW GRANTS FOR` the `USER` or `ROLE` named by `grantee` and `grantee_type`. One of the two forms is required.
+- `schema` (String) Only grants on objects in this schema.
 
 ### Read-Only
 
@@ -58,14 +58,14 @@ output "events_grants" {
 
 Read-Only:
 
-- `database_name` (String) Database of the granted object.
+- `database` (String) Database of the granted object.
 - `grant_option_privileges` (Set of String) Subset of `privileges` the grantee holds `WITH GRANT OPTION`; `null` for grantee listings, because `SHOW GRANTS FOR` does not report grant options.
 - `grantee` (String) Receiving identity name; `public` for `PUBLIC`.
 - `grantee_type` (String) `USER`, `ROLE`, `GROUP`, or `PUBLIC`.
-- `object_name` (String) Table, view, or template name; `null` for `DATABASE` and `SCHEMA`.
+- `object` (String) Table, view, or template name; `null` for `DATABASE` and `SCHEMA`.
 - `object_type` (String) `DATABASE`, `SCHEMA`, `TABLE` (including views), or `TEMPLATE`.
 - `privileges` (Set of String) Explicit privileges the grantee holds on the object, with `TEMP` reported as `TEMPORARY`.
-- `schema_name` (String) Schema of the granted object; `null` for `DATABASE`.
+- `schema` (String) Schema of the granted object; `null` for `DATABASE`.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements
@@ -87,7 +87,7 @@ SHOW GRANTS FOR [ROLE] ... FROM DATABASE ...;
 
 Set `object_type` to list the grants on that object; `grantee` and `grantee_type` then narrow the elements, which also
 covers groups and `PUBLIC`. Without `object_type`, `grantee` and `grantee_type` (`USER` or `ROLE`) select
-`SHOW GRANTS FOR`; `schema_name` and `object_name` then narrow the elements. Other combinations are errors. Local
+`SHOW GRANTS FOR`; `schema` and `object` then narrow the elements. Other combinations are errors. Local
 databases are read in their own database and shared (datashare consumer) databases from the provider database, as
 `redshift_object_grant` reads them; a database that does not exist lists nothing.
 
@@ -99,5 +99,5 @@ read them with the [`redshift_object_grant`](object_grant.md) lookup. `grant_opt
 
 `SHOW GRANTS` documents no column that separates grants inherited through roles from explicit ones, so the listing
 exposes none. Superusers see every grant; other users see only the grants `SHOW GRANTS` shows them. `SHOW GRANTS` fails
-when more than 10,000 rows match. `id` is the listing's provider-relative JSON identity: the target `database_name` and
+when more than 10,000 rows match. `id` is the listing's provider-relative JSON identity: the target `database` and
 the configured filters.

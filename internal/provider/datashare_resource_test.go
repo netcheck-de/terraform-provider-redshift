@@ -50,7 +50,7 @@ func TestDatashareObservesCatalogMetadata(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, types.StringValue("admin"), data.Owner)
-	assert.Equal(t, types.Int64Value(100), data.ShareID)
+	assert.Equal(t, types.Int64Value(100), data.DatashareID)
 	assert.Equal(t, types.StringValue("123456789012"), data.ProducerAccount)
 	assert.Equal(t, types.StringValue("11111111-2222-3333-4444-555555555555"), data.ProducerNamespace)
 	assert.Equal(t, types.StringValue("2026-01-02 03:04:05"), data.CreatedAt)
@@ -75,7 +75,7 @@ func TestDatashareCreateFailureLeavesKnownState(t *testing.T) {
 
 	var schema resource.SchemaResponse
 	r.Schema(context.Background(), resource.SchemaRequest{}, &schema)
-	plan := testState(t, r, datashareModel{Database: types.StringValue("admin"), Name: types.StringValue("producer"), PublicAccessible: types.BoolValue(false), Owner: types.StringUnknown(), ShareID: types.Int64Unknown(), ProducerAccount: types.StringUnknown(), ProducerNamespace: types.StringUnknown(), CreatedAt: types.StringUnknown()})
+	plan := testState(t, r, datashareModel{Database: types.StringValue("admin"), Name: types.StringValue("producer"), PublicAccessible: types.BoolValue(false), Owner: types.StringUnknown(), DatashareID: types.Int64Unknown(), ProducerAccount: types.StringUnknown(), ProducerNamespace: types.StringUnknown(), CreatedAt: types.StringUnknown()})
 	resp := resource.CreateResponse{State: tfsdk.State{Schema: schema.Schema}}
 	r.Create(context.Background(), resource.CreateRequest{Plan: tfsdk.Plan(plan)}, &resp)
 	require.True(t, resp.Diagnostics.HasError())

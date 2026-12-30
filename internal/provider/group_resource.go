@@ -45,7 +45,7 @@ func (r *groupResource) Metadata(_ context.Context, req resource.MetadataRequest
 
 // Schema defines group identity while leaving membership ownership separate.
 func (r *groupResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	resp.Schema = schema.Schema{MarkdownDescription: "Manages a SQL user group. Memberships and grants are separate resources.", Attributes: map[string]schema.Attribute{
+	resp.Schema = schema.Schema{Version: stateVersion, MarkdownDescription: "Manages a SQL user group. Memberships and grants are separate resources.", Attributes: map[string]schema.Attribute{
 		"id":   idAttribute(),
 		"name": schema.StringAttribute{Required: true, MarkdownDescription: "SQL group name.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 		"group_id": schema.Int64Attribute{
@@ -62,10 +62,6 @@ func (r *groupResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 
 // read verifies the binding, checks group existence in pg_group, and records its ID and members.
 func (r *groupResource) read(ctx context.Context, data *groupModel) (bool, error) {
-	if err := r.bound(data.ID, r.database.ValueString()); err != nil {
-		return false, err
-	}
-
 	rows, err := r.selectRows(ctx, r.database.ValueString(), readGroupQuery(*data))
 	if err != nil || len(rows) == 0 {
 		return false, err
@@ -176,7 +172,6 @@ func (r *groupResource) Read(ctx context.Context, req resource.ReadRequest, resp
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 

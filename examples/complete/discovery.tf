@@ -17,13 +17,13 @@ resource "aws_redshiftdata_statement" "discovery_keys" {
 }
 
 resource "redshift_comment" "discovery_key" {
-  provider        = redshift.consumer
-  database_name   = redshift_database.local.name
-  object_type     = "CONSTRAINT"
-  schema_name     = "public"
-  object_name     = local.discovery_table_name
-  constraint_name = local.discovery_key_name
-  text            = "Example primary key found by redshift_constraints."
+  provider    = redshift.consumer
+  database    = redshift_database.local.name
+  object_type = "CONSTRAINT"
+  schema      = "public"
+  object      = local.discovery_table_name
+  constraint  = local.discovery_key_name
+  text        = "Example primary key found by redshift_constraints."
 
   depends_on = [aws_redshiftdata_statement.discovery_keys]
 }
@@ -85,7 +85,7 @@ data "redshift_columns" "fixture" {
       condition = (
         [for column in self.columns : column.name] == ["id", "label"] &&
         [for column in self.columns : column.ordinal_position] == [1, 2] &&
-        [for column in self.columns : column.data_type] == ["INTEGER", "CHARACTER VARYING"]
+        [for column in self.columns : column.type] == ["INTEGER", "CHARACTER VARYING"]
       )
       error_message = "Producer column discovery must find the fixture's ordered INTEGER id and VARCHAR label columns."
     }
@@ -93,17 +93,17 @@ data "redshift_columns" "fixture" {
 }
 
 data "redshift_constraints" "discovery_keys" {
-  provider        = redshift.consumer
-  database        = redshift_database.local.name
-  schema          = redshift_comment.discovery_key.schema_name
-  table           = redshift_comment.discovery_key.object_name
-  constraint_type = "PRIMARY KEY"
+  provider = redshift.consumer
+  database = redshift_database.local.name
+  schema   = redshift_comment.discovery_key.schema
+  table    = redshift_comment.discovery_key.object
+  type     = "PRIMARY KEY"
 
   lifecycle {
     postcondition {
       condition = anytrue([for key in self.constraints :
-        key.name == redshift_comment.discovery_key.constraint_name && key.constraint_type == "PRIMARY KEY" &&
-        key.schema == redshift_comment.discovery_key.schema_name && key.table == redshift_comment.discovery_key.object_name &&
+        key.name == redshift_comment.discovery_key.constraint && key.type == "PRIMARY KEY" &&
+        key.schema == redshift_comment.discovery_key.schema && key.table == redshift_comment.discovery_key.object &&
         key.columns == tolist(["id"])
       ])
       error_message = "Constraint discovery must find the bootstrap keyed table's named primary key on id."
@@ -112,12 +112,12 @@ data "redshift_constraints" "discovery_keys" {
 }
 
 data "redshift_comment" "discovery_key" {
-  provider        = redshift.consumer
-  database_name   = redshift_comment.discovery_key.database_name
-  object_type     = redshift_comment.discovery_key.object_type
-  schema_name     = redshift_comment.discovery_key.schema_name
-  object_name     = redshift_comment.discovery_key.object_name
-  constraint_name = redshift_comment.discovery_key.constraint_name
+  provider    = redshift.consumer
+  database    = redshift_comment.discovery_key.database
+  object_type = redshift_comment.discovery_key.object_type
+  schema      = redshift_comment.discovery_key.schema
+  object      = redshift_comment.discovery_key.object
+  constraint  = redshift_comment.discovery_key.constraint
 
   lifecycle {
     postcondition {

@@ -21,7 +21,7 @@ data "redshift_datashare_memberships" "reporting" {
 }
 
 output "incomplete_memberships" {
-  value = [for item in data.redshift_datashare_memberships.reporting.datashare_memberships : "${item.schema}/${item.kind}" if !item.all]
+  value = [for item in data.redshift_datashare_memberships.reporting.datashare_memberships : "${item.schema}/${item.object_type}" if !item.all]
 }
 ```
 
@@ -48,7 +48,7 @@ Read-Only:
 - `all` (Boolean) Whether every currently visible source object of the kind has a visible share membership; `true` for an empty source set.
 - `database` (String) Local producer database.
 - `datashare` (String) Producer datashare name.
-- `kind` (String) `TABLES` compares visible tables and views; `FUNCTIONS` compares visible SQL UDF overloads.
+- `object_type` (String) `TABLES` compares visible tables and views; `FUNCTIONS` compares visible SQL UDF overloads.
 - `schema` (String) Shared schema whose members are compared.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 

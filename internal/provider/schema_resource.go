@@ -53,6 +53,7 @@ func (r *schemaResource) Metadata(_ context.Context, req resource.MetadataReques
 // Schema defines local schema identity, owner, and quota.
 func (r *schemaResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages one local schema in a Redshift database, with its owner and disk quota; external schemas are managed by `redshift_external_schema`.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -84,10 +85,6 @@ func (r *schemaResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 // catalogRow finds the schema's catalog row, returning a nil row when it or its database is gone. Delete needs only
 // this, not the quota lookup read adds.
 func (r *schemaResource) catalogRow(ctx context.Context, data schemaModel) (sqlclient.Row, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return nil, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, data.Database.ValueString()); err != nil || !exists {
 		return nil, err
 	}
@@ -289,7 +286,6 @@ func (r *schemaResource) Read(ctx context.Context, req resource.ReadRequest, res
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 

@@ -1,1 +1,1 @@
--- error: TEMPLATE requires schema_name and object_name
+-- error: TEMPLATE requires schema and object

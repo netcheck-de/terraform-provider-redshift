@@ -132,7 +132,7 @@ resource "redshift_datashare_membership" "tables" {
   database = redshift_datashare_schema.local.database
   datashare = redshift_datashare_schema.local.datashare
   schema = redshift_datashare_schema.local.schema
-  kind = "TABLES"
+  object_type = "TABLES"
   all = true
   depends_on = [redshift_table.events, redshift_table.audit]
 }
@@ -140,7 +140,7 @@ resource "redshift_datashare_membership" "functions" {
   database = redshift_datashare_schema.local.database
   datashare = redshift_datashare_schema.local.datashare
   schema = redshift_datashare_schema.local.schema
-  kind = "FUNCTIONS"
+  object_type = "FUNCTIONS"
   all = true
   depends_on = [redshift_function.integer, redshift_function.varchar]
 }
@@ -148,13 +148,13 @@ data "redshift_datashare_membership" "tables" {
   database = redshift_datashare_membership.tables.database
   datashare = redshift_datashare_membership.tables.datashare
   schema = redshift_datashare_membership.tables.schema
-  kind = redshift_datashare_membership.tables.kind
+  object_type = redshift_datashare_membership.tables.kind
 }
 data "redshift_datashare_membership" "functions" {
   database = redshift_datashare_membership.functions.database
   datashare = redshift_datashare_membership.functions.datashare
   schema = redshift_datashare_membership.functions.schema
-  kind = redshift_datashare_membership.functions.kind
+  object_type = redshift_datashare_membership.functions.kind
 }
 data "redshift_datashare_schemas" "local" {
   database = redshift_datashare_schema.local.database

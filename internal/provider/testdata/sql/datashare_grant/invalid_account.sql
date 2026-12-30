@@ -1,1 +1,1 @@
--- error: account_id must contain exactly 12 digits
+-- error: consumer_account must contain exactly 12 digits

@@ -26,15 +26,15 @@ var _ = registerResource(newPolicyGrantResource)
 func newPolicyGrantResource() resource.Resource {
 	attributes := privilegeAttributes()
 	attributes["privileges"] = schema.SetAttribute{Required: true, ElementType: types.StringType, MarkdownDescription: "Privileges Terraform grants: `[\"SELECT\"]`, the only permission a policy can hold, or empty to revoke it. Redshift does not report grants to policies, so this records what Terraform applied and does not detect changes made outside Terraform."}
-	attributes["database_name"] = privilegeString("Local database that holds the lookup table and the policy.", false)
-	attributes["schema_name"] = privilegeString("Schema of the lookup table.", false)
-	attributes["object_name"] = privilegeString("Lookup table that the policy's expression reads.", false)
+	attributes["database"] = privilegeString("Local database that holds the lookup table and the policy.", false)
+	attributes["schema"] = privilegeString("Schema of the lookup table.", false)
+	attributes["table"] = privilegeString("Lookup table that the policy's expression reads.", false)
 	attributes["policy_type"] = privilegeString("`RLS` for a row-level security policy or `MASKING` for a dynamic data masking policy.", false, "RLS", "MASKING")
-	attributes["policy_name"] = privilegeString("Policy that receives the permission.", false)
+	attributes["policy"] = privilegeString("Policy that receives the permission.", false)
 
 	return &policyGrantResource{privilegeResource: &privilegeResource{
-		name: "policy_grant", attributes: attributes,
-		fields:  []string{"database_name", "schema_name", "object_name", "policy_type", "policy_name"},
+		name: "policy_grant", renamed: renamedAttributesWithObject("table"), attributes: attributes,
+		fields:  []string{"database", "schema", "table", "policy_type", "policy"},
 		prepare: policyGrantTarget, recipient: policyGrantRecipient,
 	}}
 }
@@ -43,16 +43,12 @@ func newPolicyGrantResource() resource.Resource {
 func (r *policyGrantResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	r.privilegeResource.Schema(ctx, req, resp)
 	resp.Schema.MarkdownDescription = "Grants `SELECT` on one lookup table to one row-level security or masking policy. Redshift does not report grants to policies, so the provider tracks the grant in state and refresh only checks that the table and policy still exist."
-	foldNames(&resp.Schema, "database_name", "schema_name", "object_name", "policy_name")
+	foldNames(&resp.Schema, "database", "schema", "table", "policy")
 }
 
 // parents checks that the tuple's database, schema, table, and policy exist, the only catalog facts the grant can be
 // tied to.
 func (r *policyGrantResource) parents(ctx context.Context, data types.Object) (privilegeTarget, bool, error) {
-	if err := r.bound(data.Attributes()["id"].(types.String), r.database.ValueString()); err != nil {
-		return privilegeTarget{}, false, err
-	}
-
 	target, err := r.target(data)
 	if err != nil {
 		return target, false, err
@@ -149,8 +145,6 @@ func (r *policyGrantResource) Read(ctx context.Context, req resource.ReadRequest
 	if data.Attributes()["privileges"].IsNull() {
 		data = withPrivileges(data, nil)
 	}
-
-	lookupValue(&data, "id", normalizeLegacyIdentity(data.Attributes()["id"].(types.String), false))
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, data)...)
 }

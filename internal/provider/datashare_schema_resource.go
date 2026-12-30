@@ -46,6 +46,7 @@ func (r *datashareSchemaResource) Metadata(_ context.Context, req resource.Metad
 // Schema defines share/schema identity and future-object inclusion.
 func (r *datashareSchemaResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Adds one local schema to a producer datashare. Tables are separate share members.",
 		Attributes: map[string]schema.Attribute{
 			"id":          idAttribute(),
@@ -60,10 +61,6 @@ func (r *datashareSchemaResource) Schema(_ context.Context, _ resource.SchemaReq
 
 // read refreshes schema membership and its include_new catalog setting.
 func (r *datashareSchemaResource) read(ctx context.Context, data *datashareSchemaModel) (bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return false, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, data.Database.ValueString()); err != nil || !exists {
 		return false, err
 	}
@@ -139,7 +136,6 @@ func (r *datashareSchemaResource) Read(ctx context.Context, req resource.ReadReq
 	case !found:
 		resp.State.RemoveResource(ctx)
 	default:
-		data.ID = normalizeLegacyIdentity(data.ID, true)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	}
 }
@@ -150,11 +146,6 @@ func (r *datashareSchemaResource) Update(ctx context.Context, req resource.Updat
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
 
 	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update datashare schema", err.Error())
 		return
 	}
 

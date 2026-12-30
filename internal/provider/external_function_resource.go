@@ -46,7 +46,7 @@ type externalFunctionModel struct {
 	// LambdaFunction is the Lambda function Redshift invokes.
 	LambdaFunction types.String `tfsdk:"lambda_function"`
 	// IAMRole authorizes the invocation: default or chained role ARNs.
-	IAMRole types.String `tfsdk:"iam_role"`
+	IAMRole types.String `tfsdk:"iam_role_arn"`
 	// RetryTimeout bounds the total retry backoff in milliseconds.
 	RetryTimeout types.Int64 `tfsdk:"retry_timeout"`
 	// MaxBatchRows bounds the rows per Lambda invocation.
@@ -105,6 +105,7 @@ func (r *externalFunctionResource) Schema(_ context.Context, _ resource.SchemaRe
 	returnNote := "Changing the base type replaces the function; a new length or precision is applied in place with `CREATE OR REPLACE`."
 	configurationOnly := " Redshift does not expose it in a documented catalog view, so changes made outside Terraform are not detected and import leaves it unset until the next apply restates the function."
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages a scalar Lambda user-defined function created with `CREATE EXTERNAL FUNCTION`. The Lambda function and its IAM permissions belong to the AWS provider.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -136,13 +137,13 @@ func (r *externalFunctionResource) Schema(_ context.Context, _ resource.SchemaRe
 			"volatility": schema.StringAttribute{
 				Optional: true, Computed: true, Default: stringdefault.StaticString("VOLATILE"),
 				MarkdownDescription: "`VOLATILE` (default) or `STABLE`; Redshift does not support `IMMUTABLE` for Lambda UDFs. Applied in place with `CREATE OR REPLACE`, which requires a superuser.",
-				Validators:          []validator.String{stringvalidator.OneOf("VOLATILE", "STABLE")},
+				Validators:          []validator.String{keywordOneOf("VOLATILE", "STABLE")},
 			},
 			"lambda_function": schema.StringAttribute{
 				Required: true, MarkdownDescription: "Name or ARN of the Lambda function Redshift invokes. Applied in place with `CREATE OR REPLACE`, which requires a superuser." + configurationOnly,
 				Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
-			"iam_role": schema.StringAttribute{
+			"iam_role_arn": schema.StringAttribute{
 				Required: true, MarkdownDescription: "`DEFAULT`, in any case, for the warehouse's default IAM role, or the ARN of an associated IAM role allowed to invoke the Lambda function; chain roles with commas and no spaces. Applied in place with `CREATE OR REPLACE`." + configurationOnly,
 				Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
@@ -160,7 +161,7 @@ func (r *externalFunctionResource) Schema(_ context.Context, _ resource.SchemaRe
 			},
 			"max_batch_size_unit": schema.StringAttribute{
 				Optional: true, MarkdownDescription: "Unit of `max_batch_size`: `KB` or `MB`. Unset means `KB`, as in Redshift. Requires `max_batch_size`.",
-				Validators: []validator.String{stringvalidator.OneOf("KB", "MB"), stringvalidator.AlsoRequires(path.MatchRoot("max_batch_size"))},
+				Validators: []validator.String{keywordOneOf("KB", "MB"), stringvalidator.AlsoRequires(path.MatchRoot("max_batch_size"))},
 			},
 			"owner": schema.StringAttribute{
 				Optional: true, Computed: true,
@@ -265,10 +266,6 @@ func (r *externalFunctionResource) identityOf(data externalFunctionModel) (types
 // kept from state because no documented catalog view reports them.
 func (r *externalFunctionResource) read(ctx context.Context, data *externalFunctionModel) (bool, error) {
 	database := data.Database.ValueString()
-	if err := r.bound(data.ID, database); err != nil {
-		return false, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, database); err != nil || !exists {
 		return false, err
 	}
@@ -400,7 +397,6 @@ func (r *externalFunctionResource) Read(ctx context.Context, req resource.ReadRe
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -411,11 +407,6 @@ func (r *externalFunctionResource) Update(ctx context.Context, req resource.Upda
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 
 	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.bound(state.ID, state.Database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update external function", err.Error())
 		return
 	}
 

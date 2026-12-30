@@ -9,7 +9,7 @@ import (
 )
 
 // policyGrantTupleFields is a masking policy's lookup table tuple.
-var policyGrantTupleFields = map[string]string{"database_name": "analytics", "schema_name": "public", "object_name": "masking_exempt", "policy_type": "MASKING", "policy_name": "mask_email"}
+var policyGrantTupleFields = map[string]string{"database": "analytics", "schema": "public", "table": "masking_exempt", "policy_type": "MASKING", "policy": "mask_email"}
 
 // policyGrantCase renders the parent checks and GRANT/REVOKE of a tuple with the recipient override; there is no
 // privilege read to render.
@@ -41,12 +41,12 @@ func policyGrantCase(t *testing.T, changes map[string]string) func() ([]string, 
 func TestPolicyGrantSQL(t *testing.T) {
 	checkSQL(t, "policy_grant", []sqlCase{
 		{"masking", policyGrantCase(t, nil)},
-		{"rls", policyGrantCase(t, map[string]string{"policy_type": "RLS", "policy_name": "policy_concerts"})},
+		{"rls", policyGrantCase(t, map[string]string{"policy_type": "RLS", "policy": "policy_concerts"})},
 		{"lowercase_type", policyGrantCase(t, map[string]string{"policy_type": "masking"})},
-		{"quoted_identifiers", policyGrantCase(t, map[string]string{"database_name": `Odd"Database`, "schema_name": `Odd"Schema`, "object_name": `It's\Table`, "policy_name": `Odd"Policy`})},
+		{"quoted_identifiers", policyGrantCase(t, map[string]string{"database": `Odd"Database`, "schema": `Odd"Schema`, "table": `It's\Table`, "policy": `Odd"Policy`})},
 		{"unsupported_type", policyGrantCase(t, map[string]string{"policy_type": "ROLE"})},
-		{"empty_policy", policyGrantCase(t, map[string]string{"policy_name": ""})},
-		{"empty_table", policyGrantCase(t, map[string]string{"object_name": ""})},
+		{"empty_policy", policyGrantCase(t, map[string]string{"policy": ""})},
+		{"empty_table", policyGrantCase(t, map[string]string{"table": ""})},
 	})
 }
 
@@ -60,9 +60,9 @@ func TestPolicyGrantRecipient(t *testing.T) {
 		expected string
 	}{
 		{nil, `MASKING POLICY "mask_email"`},
-		{map[string]string{"policy_type": "rls", "policy_name": `Odd"Policy`}, `RLS POLICY "Odd""Policy"`},
+		{map[string]string{"policy_type": "rls", "policy": `Odd"Policy`}, `RLS POLICY "Odd""Policy"`},
 		{map[string]string{"policy_type": "ROLE"}, ""},
-		{map[string]string{"policy_name": ""}, ""},
+		{map[string]string{"policy": ""}, ""},
 	} {
 		fields := maps.Clone(policyGrantTupleFields)
 		maps.Copy(fields, test.changes)

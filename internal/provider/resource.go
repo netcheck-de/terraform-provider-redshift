@@ -20,7 +20,7 @@ import (
 type resourceClient struct {
 	// client executes statements within its configured warehouse.
 	client sqlclient.Client
-	// warehouse validates connection configuration and legacy state ownership before SQL execution.
+	// warehouse validates the connection configuration before SQL execution.
 	warehouse warehouseBinding
 	// database is the default administration database; resources may select another local database.
 	database types.String
@@ -116,69 +116,10 @@ func identity(fields map[string]string) types.String {
 	return types.StringValue(string(encoded))
 }
 
-// bound preserves the ownership check for legacy IDs before refresh rewrites them without connection selectors.
-// New IDs are provider-relative; their containing database, when present, must still match the object being read.
-func (r *resourceClient) bound(id types.String, database string) error {
-	if id.IsNull() || id.IsUnknown() {
-		return nil
-	}
-
-	var fields map[string]string
-	if err := json.Unmarshal([]byte(id.ValueString()), &fields); err != nil {
-		return fmt.Errorf("invalid resource identity: %w", err)
-	}
-
-	if len(fields) == 0 {
-		return fmt.Errorf("invalid resource identity: expected a nonempty JSON object")
-	}
-
-	bindings := 0
-
-	for _, field := range warehouseIdentityFields {
-		if _, present := fields[field]; present {
-			bindings++
-
-			if field != r.warehouse.field || fields[field] != r.warehouse.value.ValueString() {
-				return fmt.Errorf("provider warehouse or database differs from the resource identity; migrate explicitly")
-			}
-		}
-	}
-
-	if bindings > 1 || (bindings == 1 && fields["database"] != database) ||
-		(bindings == 0 && fields["database"] != "" && fields["database"] != database) {
-		return fmt.Errorf("provider warehouse or database differs from the resource identity; migrate explicitly")
-	}
-
-	return nil
-}
-
-// warehouseIdentityFields recognizes the connection selectors carried by historical IDs.
+// warehouseIdentityFields are the connection selectors that IDs carried before version 0.5.
 var warehouseIdentityFields = []string{"workgroup_name", "cluster_identifier", "endpoint"}
 
-// normalizeLegacyIdentity removes connection context from a validated ID, retaining its containing database only
-// for database-scoped objects. New IDs are constructed independently by identity.
-func normalizeLegacyIdentity(id types.String, databaseScoped bool) types.String {
-	if id.IsNull() || id.IsUnknown() {
-		return id
-	}
-
-	var fields map[string]string
-	if err := json.Unmarshal([]byte(id.ValueString()), &fields); err != nil {
-		return id
-	}
-
-	for _, field := range warehouseIdentityFields {
-		delete(fields, field)
-	}
-
-	if !databaseScoped {
-		delete(fields, "database")
-	}
-
-	return identity(fields)
-}
-
-// importIdentity accepts only provider-relative tuples; legacy connection context is supported only in stored state.
+// importIdentity accepts only provider-relative tuples and records the ID in the form Create does.
 func importIdentity(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse, fields ...string) {
 	var values map[string]string
 	if err := json.Unmarshal([]byte(req.ID), &values); err != nil {
@@ -205,7 +146,7 @@ func importIdentity(ctx context.Context, req resource.ImportStateRequest, resp *
 		}
 	}
 
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), identity(values))...)
 
 	for _, field := range fields {
 		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(field), values[field])...)

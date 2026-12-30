@@ -486,23 +486,3 @@ func TestLifecycleDeletionVerifiesRemoval(t *testing.T) {
 		})
 	}
 }
-
-// TestProviderBindingCannotAdoptAnotherWarehouse rejects cross-warehouse resource state.
-func TestProviderBindingCannotAdoptAnotherWarehouse(t *testing.T) {
-	for _, test := range lifecycleCases() {
-		t.Run(test.name, func(t *testing.T) {
-			c := &catalog{role: true, membership: true, identity: true, enabled: true, iamRole: "role-one", database: true, share: true, permissions: true, privileges: map[string]bool{"SELECT": true}}
-			test.applySetup(c)
-			r := test.new()
-			configureTestResource(t, r, c)
-
-			model := withID(test.model, types.StringValue(`{"workgroup_name":"other","database":"admin"}`))
-			for _, operation := range []string{"read", "update", "delete"} {
-				diagnostics := invoke(t, r, operation, model)
-				require.True(t, diagnostics.HasError(), "%s must reject a different warehouse", operation)
-			}
-
-			assert.Empty(t, c.writes)
-		})
-	}
-}

@@ -19,12 +19,12 @@ var _ = registerParity(parityCase{source: newCopyJobsDataSource, resource: newCo
 // TestCopyJobLookup observes AUTO and the role, and reports the unreadable definition as null.
 func TestCopyJobLookup(t *testing.T) {
 	exerciseCatalogLookup(t, newCopyJobDataSource, map[string]string{"database": "admin", "name": "events_load"}, map[string]attr.Value{
-		"iam_role":   types.StringValue(copyJobFakeRole),
-		"auto":       types.BoolValue(false),
-		"source":     copyJobLifecycleModel.Source,
-		"format":     copyJobLifecycleModel.Format,
-		"parameters": copyJobLifecycleModel.Parameters,
-		"table":      copyJobLifecycleModel.Table,
+		"iam_role_arn": types.StringValue(copyJobFakeRole),
+		"auto":         types.BoolValue(false),
+		"source":       copyJobLifecycleModel.Source,
+		"format":       copyJobLifecycleModel.Format,
+		"parameters":   copyJobLifecycleModel.Parameters,
+		"table":        copyJobLifecycleModel.Table,
 	}, fullCatalog())
 }
 
@@ -53,7 +53,7 @@ func TestCopyJobsListing(t *testing.T) {
 		require.Len(t, items, 1)
 		item := items[0].(types.Object)
 		assert.Equal(t, "events_load", objectString(item, "name"))
-		assert.Equal(t, copyJobFakeRole, objectString(item, "iam_role"))
+		assert.Equal(t, copyJobFakeRole, objectString(item, "iam_role_arn"))
 		assert.Equal(t, "admin", objectString(item, "database"))
 		assert.Equal(t, types.BoolValue(false), item.Attributes()["auto"])
 	}

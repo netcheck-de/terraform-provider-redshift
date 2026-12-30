@@ -80,27 +80,27 @@ resource "redshift_user" "writer" {
   password_wo = %[2]q
 }
 resource "redshift_object_grant" "database" {
-  database_name = %[3]q
-  database_type = "shared"
+  database = %[3]q
+  database_type = "SHARED"
   object_type = "DATABASE"
   grantee = redshift_user.writer.name
   grantee_type = "USER"
   privileges = ["USAGE"]
 }
 resource "redshift_object_grant" "schema" {
-  database_name = %[3]q
-  database_type = "shared"
-  schema_name = "write_probe"
+  database = %[3]q
+  database_type = "SHARED"
+  schema = "write_probe"
   object_type = "SCHEMA"
   grantee = redshift_user.writer.name
   grantee_type = "USER"
   privileges = ["USAGE"]
 }
 resource "redshift_object_grant" "table" {
-  database_name = %[3]q
-  database_type = "shared"
-  schema_name = "write_probe"
-  object_name = "events"
+  database = %[3]q
+  database_type = "SHARED"
+  schema = "write_probe"
+  object = "events"
   object_type = "TABLE"
   grantee = redshift_user.writer.name
   grantee_type = "USER"
@@ -108,10 +108,10 @@ resource "redshift_object_grant" "table" {
   grant_option_privileges = %[4]s
 }
 data "redshift_object_grant" "table" {
-  database_name = redshift_object_grant.table.database_name
-  database_type = "shared"
-  schema_name = "write_probe"
-  object_name = "events"
+  database = redshift_object_grant.table.database
+  database_type = "SHARED"
+  schema = "write_probe"
+  object = "events"
   object_type = "TABLE"
   grantee = redshift_user.writer.name
   grantee_type = "USER"

@@ -28,10 +28,10 @@ func newDatashareMembershipsDataSource() datasource.DataSource {
 			"A schema whose name contains a period is omitted, as is a kind with a source object whose name contains one, because the catalog does not quote qualification. " +
 			"Only visible rows are compared, so restricted visibility can report `all = true` without proving complete coverage. " + datashareMemberScope,
 		filters: filters,
-		element: describedOutputs(collectionElement(newDatashareMembershipResource, "database", "datashare", "schema", "kind", "all"), map[string]string{
-			"schema": "Shared schema whose members are compared.",
-			"kind":   "`TABLES` compares visible tables and views; `FUNCTIONS` compares visible SQL UDF overloads.",
-			"all":    "Whether every currently visible source object of the kind has a visible share membership; `true` for an empty source set.",
+		element: describedOutputs(collectionElement(newDatashareMembershipResource, "database", "datashare", "schema", "object_type", "all"), map[string]string{
+			"schema":      "Shared schema whose members are compared.",
+			"object_type": "`TABLES` compares visible tables and views; `FUNCTIONS` compares visible SQL UDF overloads.",
+			"all":         "Whether every currently visible source object of the kind has a visible share membership; `true` for an empty source set.",
 		}),
 		list: func(ctx context.Context, client *resourceClient, filters types.Object) ([]map[string]attr.Value, error) {
 			database, rows, err := listDatashareObjects(ctx, client, filters, datashareMembershipObjectTypes)
@@ -97,7 +97,7 @@ func newDatashareMembershipsDataSource() datasource.DataSource {
 					complete, _ := datashareMembershipComplete(wanted, members[share][kind])
 					items = append(items, map[string]attr.Value{
 						"database": types.StringValue(database), "datashare": types.StringValue(share),
-						"schema": types.StringValue(schema), "kind": types.StringValue(kind), "all": types.BoolValue(complete),
+						"schema": types.StringValue(schema), "object_type": types.StringValue(kind), "all": types.BoolValue(complete),
 					})
 				}
 			}

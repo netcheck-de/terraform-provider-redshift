@@ -6,7 +6,7 @@ output "diagnostics" {
     session_context            = try(data.redshift_configuration.session_context[0].value, null)
     reader_lockouts = var.user_lockouts ? [
       for lockout in data.redshift_user_lockouts.reader[0].user_lockouts : {
-        locked                = lockout.is_locked
+        locked                = lockout.locked
         reason                = lockout.lock_reason
         failed_login_attempts = lockout.failed_login_attempts
       }

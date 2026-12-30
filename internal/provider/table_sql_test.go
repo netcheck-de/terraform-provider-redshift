@@ -53,7 +53,7 @@ func tableFullModel() tableModel {
 	model.ForeignKey = tableTestForeignKeys(tableTestForeignKey([]string{"customer_id"}, "crm", "customers", "id"))
 	model.Distribution = tableTestDistribution("ALL", "")
 	model.SortKey = tableTestSortKey("INTERLEAVED", "created_at", "customer_id")
-	model.Backup = types.StringValue("NO")
+	model.Backup = types.BoolValue(false)
 
 	return model
 }
@@ -112,7 +112,7 @@ func TestTableSQL(t *testing.T) {
 		{"create_full", create(tableFullModel())},
 		{"create_quoted", create(tableQuotedModel())},
 		{"create_auto_with_owner", create(tableWith(tableMinimalModel(), func(m *tableModel) {
-			m.Owner, m.Distribution, m.SortKey, m.Backup = types.StringValue("etl"), tableTestDistribution("EVEN", ""), tableTestSortKey("AUTO"), types.StringValue("YES")
+			m.Owner, m.Distribution, m.SortKey, m.Backup = types.StringValue("etl"), tableTestDistribution("EVEN", ""), tableTestSortKey("AUTO"), types.BoolValue(true)
 		}))},
 		{"create_sortkey_none", create(tableWith(tableMinimalModel(), func(m *tableModel) {
 			m.Owner, m.SortKey = types.StringValue("etl"), tableTestSortKey("NONE")

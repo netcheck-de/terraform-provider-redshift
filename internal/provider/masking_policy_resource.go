@@ -52,6 +52,7 @@ func (r *maskingPolicyResource) Metadata(_ context.Context, req resource.Metadat
 func (r *maskingPolicyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	nonEmpty := []validator.String{stringvalidator.LengthAtLeast(1)}
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages one dynamic data masking policy: its typed input columns and the masking expression. Attach it to columns with `redshift_masking_policy_attachment`.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -99,10 +100,6 @@ func maskingPolicyInputsReplacement(ctx context.Context, req planmodifier.ListRe
 
 // read refreshes the policy's inputs and returns the catalog expression; a missing database or policy is not found.
 func (r *maskingPolicyResource) read(ctx context.Context, data *maskingPolicyModel) (string, bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return "", false, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, data.Database.ValueString()); err != nil || !exists {
 		return "", false, err
 	}
@@ -234,7 +231,6 @@ func (r *maskingPolicyResource) Read(ctx context.Context, req resource.ReadReque
 	}
 
 	data.Expression, data.DefinitionFingerprint = reconcileDefinition(data.Expression, data.DefinitionFingerprint, text)
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -248,11 +244,6 @@ func (r *maskingPolicyResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 	// Check ownership before any statement runs; verify would only notice after the ALTER.
-	if err := r.bound(prior.ID, plan.Database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update masking policy", err.Error())
-		return
-	}
-
 	statements, err := alterMaskingPolicyStatements(prior, plan)
 	if err == nil {
 		err = r.exec(ctx, plan.Database.ValueString(), statements...)

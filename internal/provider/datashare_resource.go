@@ -34,8 +34,8 @@ type datashareModel struct {
 	PublicAccessible types.Bool `tfsdk:"publicly_accessible"`
 	// Owner is the catalog-reported owning user; ALTER DATASHARE documents no way to change it.
 	Owner types.String `tfsdk:"owner"`
-	// ShareID is the catalog's numeric datashare ID.
-	ShareID types.Int64 `tfsdk:"share_id"`
+	// DatashareID is the catalog's numeric datashare ID.
+	DatashareID types.Int64 `tfsdk:"datashare_id"`
 	// ProducerAccount is the AWS account of the producer namespace.
 	ProducerAccount types.String `tfsdk:"producer_account"`
 	// ProducerNamespace is the producer namespace UUID.
@@ -88,7 +88,7 @@ func datashareRowMetadata(row sqlclient.Row) (datashareMetadata, error) {
 
 // apply copies the observed attributes into the resource model.
 func (m datashareMetadata) apply(data *datashareModel) {
-	data.Owner, data.ShareID, data.ProducerAccount, data.ProducerNamespace, data.CreatedAt = m.owner, m.shareID, m.producerAccount, m.producerNamespace, m.createdAt
+	data.Owner, data.DatashareID, data.ProducerAccount, data.ProducerNamespace, data.CreatedAt = m.owner, m.shareID, m.producerAccount, m.producerNamespace, m.createdAt
 }
 
 // clearObserved nulls the computed attributes, so state written before verification never holds unknown values.
@@ -109,6 +109,7 @@ func (r *datashareResource) Metadata(_ context.Context, req resource.MetadataReq
 // Schema defines the producer database, share name, and public-access setting.
 func (r *datashareResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages one producer datashare in a local database; object membership and consumers are separate grants.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -128,7 +129,7 @@ func (r *datashareResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 				MarkdownDescription: "Database user owning the datashare: the user that ran `CREATE DATASHARE`. Read-only, because `ALTER DATASHARE` has no `OWNER TO` clause.",
 			},
-			"share_id": schema.Int64Attribute{
+			"datashare_id": schema.Int64Attribute{
 				Computed: true, PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 				MarkdownDescription: "Numeric datashare ID reported by `SVV_DATASHARES`.",
 			},
@@ -153,10 +154,6 @@ func (r *datashareResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 func (r *datashareResource) read(ctx context.Context, data *datashareModel) (bool, error) {
 	target, err := r.connection(data.Database.ValueString())
 	if err != nil {
-		return false, err
-	}
-
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
 		return false, err
 	}
 
@@ -244,7 +241,6 @@ func (r *datashareResource) Read(ctx context.Context, req resource.ReadRequest, 
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -254,11 +250,6 @@ func (r *datashareResource) Update(ctx context.Context, req resource.UpdateReque
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
 
 	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update datashare", err.Error())
 		return
 	}
 
@@ -305,4 +296,9 @@ func (r *datashareResource) Delete(ctx context.Context, req resource.DeleteReque
 // ImportState restores the share's producer database and name binding.
 func (r *datashareResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	importIdentity(ctx, req, resp, "name", "database")
+}
+
+// UpgradeState renames the attributes of state written before version 0.8.
+func (r *datashareResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return stateUpgraders(map[string]string{"share_id": "datashare_id"}, nil)
 }

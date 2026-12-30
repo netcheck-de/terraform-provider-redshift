@@ -18,13 +18,13 @@ For SQL syntax, see AWS
 
 ```terraform
 resource "redshift_default_privilege" "reports" {
-  database_name = "analytics"
-  owner         = redshift_user.loader.name
-  schema_name   = "reporting"
-  object_type   = "TABLES"
-  grantee       = redshift_group.readers.name
-  grantee_type  = "GROUP"
-  privileges    = ["SELECT"]
+  database     = "analytics"
+  owner        = redshift_user.loader.name
+  schema       = "reporting"
+  object_type  = "TABLES"
+  grantee      = redshift_group.readers.name
+  grantee_type = "GROUP"
+  privileges   = ["SELECT"]
 }
 ```
 
@@ -35,7 +35,7 @@ resource "redshift_default_privilege" "reports" {
 
 ### Required
 
-- `database_name` (String) Local database receiving default privileges.
+- `database` (String) Local database receiving default privileges.
 - `grantee` (String) Receiving identity name; use `public` with `grantee_type = "PUBLIC"`.
 - `grantee_type` (String) `ROLE`, `USER`, `GROUP`, or `PUBLIC`.
 - `object_type` (String) `TABLES` (tables and views), `FUNCTIONS`, or `PROCEDURES`.
@@ -46,7 +46,7 @@ resource "redshift_default_privilege" "reports" {
 - `grant_option_privileges` (Set of String) Subset of `privileges` that the grantee also holds `WITH GRANT OPTION`, so it can grant them to others. Only a `USER` grantee can hold grant options. Defaults to none. Removing a privilege from this set keeps the privilege and revokes only its grant option; Redshift rejects that while the grantee's own grants depend on it, because the provider never cascades.
 - `owner` (String) User whose future objects receive the privileges (`FOR USER`). Omit it to define the defaults of the user the provider connects as, which is what Redshift applies without `FOR USER`; the tuple then follows that connection user.
 - `restore_default_on_destroy` (Boolean) Opt in to restoring the built-in `PUBLIC` privilege on destroy instead of leaving it revoked. Defaults to `false`. Only valid for a `PUBLIC` language grant or database-wide `PUBLIC` `FUNCTIONS` default privileges, respectively. This can widen access after Terraform stops managing the tuple; it does not restore historical grants.
-- `schema_name` (String) Schema whose future objects receive the privileges (`IN SCHEMA`); omit it for database-wide defaults. Schema defaults add to the database-wide ones and cannot remove them.
+- `schema` (String) Schema whose future objects receive the privileges (`IN SCHEMA`); omit it for database-wide defaults. Schema defaults add to the database-wide ones and cannot remove them.
 
 ### Read-Only
 
@@ -90,7 +90,7 @@ set revokes only its option. Groups, roles, and `PUBLIC` cannot hold grant optio
 
 Redshift grants `EXECUTE` on every new function to `PUBLIC` without being asked; procedures run only for their owner and
 superusers by default. The database-wide tuple `grantee_type = "PUBLIC"`, `object_type = "FUNCTIONS"` without
-`schema_name` reports that implicit grant as `EXECUTE`, reading `PG_DEFAULT_ACL` because the catalog has no row for it
+`schema` reports that implicit grant as `EXECUTE`, reading `PG_DEFAULT_ACL` because the catalog has no row for it
 until the defaults change. Set `privileges = []` to revoke it, as AWS recommends before granting `EXECUTE` to specific
 users or groups. Deleting or replacing that tuple leaves the revocation in place rather than widening access by default.
 Set `restore_default_on_destroy = true` to grant `EXECUTE` back on destroy and verify convergence; this is valid only
@@ -107,7 +107,7 @@ this grant.
 resource "redshift_default_privilege" "no_public_functions" {
   # Deliberately restore the built-in default for future functions when this tuple is destroyed.
   restore_default_on_destroy = true
-  database_name              = "analytics"
+  database                   = "analytics"
   owner                      = redshift_user.loader.name
   object_type                = "FUNCTIONS"
   grantee                    = "public"
@@ -116,12 +116,12 @@ resource "redshift_default_privilege" "no_public_functions" {
 }
 
 resource "redshift_default_privilege" "developer_functions" {
-  database_name = "analytics"
-  owner         = redshift_user.loader.name
-  object_type   = "FUNCTIONS"
-  grantee       = redshift_group.developers.name
-  grantee_type  = "GROUP"
-  privileges    = ["EXECUTE"]
+  database     = "analytics"
+  owner        = redshift_user.loader.name
+  object_type  = "FUNCTIONS"
+  grantee      = redshift_group.developers.name
+  grantee_type = "GROUP"
+  privileges   = ["EXECUTE"]
 }
 ```
 
@@ -144,7 +144,7 @@ change to the tuple itself replaces the grant. No statement touches objects that
 
 | Change                                                                    | Result                                                                                                                                                                                                     |
 |---------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `database_name`, `schema_name`, or `object_type`                          | replaces the grant: they select other defaults, so the old tuple's defaults are revoked and the new tuple's granted                                                                                        |
+| `database`, `schema`, or `object_type`                                    | replaces the grant: they select other defaults, so the old tuple's defaults are revoked and the new tuple's granted                                                                                        |
 | `owner` set, changed, or removed                                          | replaces the grant: the owner is part of the tuple, also when the new value names the user the provider connects as                                                                                        |
 | `grantee` or `grantee_type`                                               | replaces the grant: the grantee is part of the tuple                                                                                                                                                       |
 | privilege added to `privileges`                                           | `ALTER DEFAULT PRIVILEGES [FOR USER ...] [IN SCHEMA ...] GRANT ... ON TABLES`, `ON FUNCTIONS`, or `ON PROCEDURES`                                                                                          |
@@ -174,9 +174,9 @@ The role `readers` receives `INSERT` instead of `SELECT` on tables that `loader`
 
 ```terraform
 resource "redshift_default_privilege" "loader_tables" {
-  database_name = "warehouse"
+  database = "warehouse"
   owner         = "loader"
-  schema_name   = "serving"
+  schema   = "serving"
   object_type   = "TABLES"
   grantee_type  = "ROLE"
   grantee       = "readers"
@@ -242,12 +242,12 @@ Use an `import` block with a JSON identity:
 import {
   to = redshift_default_privilege.reports
   id = jsonencode({
-    database_name = "analytics"
-    owner         = "loader"
-    schema_name   = "reporting"
-    object_type   = "TABLES"
-    grantee       = "report_readers"
-    grantee_type  = "GROUP"
+    database     = "analytics"
+    owner        = "loader"
+    schema       = "reporting"
+    object_type  = "TABLES"
+    grantee      = "report_readers"
+    grantee_type = "GROUP"
   })
 }
 ```
@@ -256,11 +256,11 @@ Alternatively, use `terraform import`:
 
 ```shell
 terraform import redshift_default_privilege.reports \
-  '{"database_name":"analytics","owner":"loader","schema_name":"reporting","object_type":"TABLES","grantee":"report_readers","grantee_type":"GROUP"}'
+  '{"database":"analytics","owner":"loader","schema":"reporting","object_type":"TABLES","grantee":"report_readers","grantee_type":"GROUP"}'
 
 # Defaults of the connection user: no owner key
 terraform import redshift_default_privilege.mine \
-  '{"database_name":"analytics","object_type":"TABLES","grantee":"analyst","grantee_type":"USER"}'
+  '{"database":"analytics","object_type":"TABLES","grantee":"analyst","grantee_type":"USER"}'
 ```
 
 Omit `owner` from the identity for the connection user's defaults.

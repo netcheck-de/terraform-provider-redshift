@@ -130,11 +130,11 @@ resource "redshift_datashare_table" "table" {
 resource "redshift_datashare_grant" "consumer" {
   database  = redshift_datashare.producer.database
   datashare = redshift_datashare.producer.name
-  account_id = "123456789012"
+  consumer_account = "123456789012"
 }
 
 resource "redshift_grant" "read" {
-  database_name = redshift_database.analytics.name
+  database = redshift_database.analytics.name
   role          = redshift_role.readers.name
   scope         = "TABLES"
   privileges    = %s
@@ -227,7 +227,7 @@ func TestContractProviderLifecycle(t *testing.T) {
 		},
 		Steps: []resource.TestStep{
 			{Config: config, Check: resource.ComposeTestCheckFunc(
-				checkAttributes(t, "redshift_database.analytics", map[string]string{"with_permissions": "true", "database_type": "SHARED", "share_name": "source", "producer_account": "123456789012", "producer_namespace": "11111111-2222-3333-4444-555555555555"}),
+				checkAttributes(t, "redshift_database.analytics", map[string]string{"with_permissions": "true", "database_type": "SHARED", "datashare": "source", "producer_account": "123456789012", "producer_namespace": "11111111-2222-3333-4444-555555555555"}),
 				checkAttributes(t, "redshift_database.producer", map[string]string{"name": "warehouse"}),
 				checkAttributes(t, "redshift_datashare.producer", map[string]string{"publicly_accessible": "false"}),
 				checkAttributes(t, "redshift_datashare_schema.serving", map[string]string{"include_new": "true"}),

@@ -38,9 +38,9 @@ SELECT ... FROM pg_constraint JOIN pg_class ... LEFT JOIN pg_description ... WHE
 
 ## Read Behavior
 
-`database_name` defaults to the provider's `database`, and the read runs in that database. The listing runs one query
-per object type: all six without `object_type`, only the selected one with it. `schema_name` narrows tables, views,
-columns, and constraints to one schema and skips database and schema comments, which have no `schema_name`. `id`
+`database` defaults to the provider's `database`, and the read runs in that database. The listing runs one query
+per object type: all six without `object_type`, only the selected one with it. `schema` narrows tables, views,
+columns, and constraints to one schema and skips database and schema comments, which have no `schema`. `id`
 combines the listed database and configured filters within the warehouse.
 
 Items are ordered by object type in the order `DATABASE`, `SCHEMA`, `TABLE`, `VIEW`, `COLUMN`, `CONSTRAINT`, then by

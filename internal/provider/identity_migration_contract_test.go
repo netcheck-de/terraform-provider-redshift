@@ -28,6 +28,12 @@ func (p *legacyIdentityProvider) Resources(context.Context) []func() resource.Re
 // legacyIdentityRole retains legacy IDs through the old provider's refresh and create paths.
 type legacyIdentityRole struct{ roleResource }
 
+// Schema records state of version 0, as every release before 0.8 did.
+func (r *legacyIdentityRole) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
+	r.roleResource.Schema(ctx, req, resp)
+	resp.Schema.Version = 0
+}
+
 // legacyID recreates connection-bound state after the normal catalog observation.
 func (r *legacyIdentityRole) legacyID(ctx context.Context, state *tfsdk.State) {
 	var name types.String
@@ -59,7 +65,7 @@ func (r *legacyIdentityRole) Read(ctx context.Context, req resource.ReadRequest,
 	}
 }
 
-// TestContractIdentityUpgrade verifies that already-applied legacy import blocks do not prevent state normalization
+// TestContractIdentityUpgrade verifies that already-applied legacy import blocks do not prevent the state upgrade
 // or switching connection methods, even though their IDs are no longer accepted for fresh imports.
 func TestContractIdentityUpgrade(t *testing.T) {
 	t.Parallel()

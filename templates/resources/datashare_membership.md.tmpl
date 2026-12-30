@@ -79,13 +79,13 @@ and cannot be unambiguously matched. External tables and non-SQL functions are o
 Refresh retains the parent tuple when coverage is incomplete and sets `all` to `false`; the next apply restores it with
 `ALTER DATASHARE ... ADD ALL ... IN SCHEMA`. Identity changes replace the exclusive owner.
 
-| Change      | Result                                                                                                |
-|-------------|-------------------------------------------------------------------------------------------------------|
-| `database`  | replaces the exclusive owner, removing its old kind memberships before adding the new ones            |
-| `datashare` | replaces the exclusive owner, removing its old kind memberships before adding the new ones            |
-| `schema`    | replaces the exclusive owner, removing its old kind memberships before adding the new ones            |
-| `kind`      | replaces the exclusive owner, removing the old kind memberships before adding the new kind            |
-| `all`       | must be `true`; drift to `false` runs `ALTER DATASHARE ... ADD ALL ... IN SCHEMA` to restore coverage |
+| Change        | Result                                                                                                |
+|---------------|-------------------------------------------------------------------------------------------------------|
+| `database`    | replaces the exclusive owner, removing its old kind memberships before adding the new ones            |
+| `datashare`   | replaces the exclusive owner, removing its old kind memberships before adding the new ones            |
+| `schema`      | replaces the exclusive owner, removing its old kind memberships before adding the new ones            |
+| `object_type` | replaces the exclusive owner, removing the old kind memberships before adding the new kind            |
+| `all`         | must be `true`; drift to `false` runs `ALTER DATASHARE ... ADD ALL ... IN SCHEMA` to restore coverage |
 
 **Drift.** Missing memberships and newly created unshared source objects change `all` to `false` instead of removing
 the resource from state. A missing producer database, share, or schema membership removes the owner from state.

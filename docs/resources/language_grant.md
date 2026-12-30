@@ -24,17 +24,17 @@ For SQL syntax, see AWS
 ```terraform
 # Stored procedure authors in the analytics database.
 resource "redshift_language_grant" "procedures" {
-  database_name = "analytics"
-  language_name = "PLPGSQL"
-  grantee       = redshift_role.developers.name
-  grantee_type  = "ROLE"
-  privileges    = ["USAGE"]
+  database     = "analytics"
+  language     = "PLPGSQL"
+  grantee      = redshift_role.developers.name
+  grantee_type = "ROLE"
+  privileges   = ["USAGE"]
 }
 
 # A user who may create SQL UDFs and pass that right on.
 resource "redshift_language_grant" "sql_udfs" {
-  database_name           = "analytics"
-  language_name           = "SQL"
+  database                = "analytics"
+  language                = "SQL"
   grantee                 = redshift_user.udf_owner.name
   grantee_type            = "USER"
   privileges              = ["USAGE"]
@@ -45,8 +45,8 @@ resource "redshift_language_grant" "sql_udfs" {
 resource "redshift_language_grant" "public_procedures" {
   # Opt in only if removal should let everyone create procedures again.
   restore_default_on_destroy = true
-  database_name              = "analytics"
-  language_name              = "PLPGSQL"
+  database                   = "analytics"
+  language                   = "PLPGSQL"
   grantee                    = "public"
   grantee_type               = "PUBLIC"
   privileges                 = []
@@ -60,10 +60,10 @@ resource "redshift_language_grant" "public_procedures" {
 
 ### Required
 
-- `database_name` (String) Local database whose language privileges are managed; language privileges are per database.
+- `database` (String) Local database whose language privileges are managed; language privileges are per database.
 - `grantee` (String) Receiving identity name; use `public` for `PUBLIC`.
 - `grantee_type` (String) `ROLE`, `USER`, `GROUP`, or `PUBLIC`.
-- `language_name` (String) `SQL` (SQL user-defined functions) or `PLPGSQL` (stored procedures), in any case; another case of the same language is recorded in place.
+- `language` (String) `SQL` (SQL user-defined functions) or `PLPGSQL` (stored procedures), in any case; another case of the same language is recorded in place.
 - `privileges` (Set of String) Exact explicit privilege set. An empty set revokes owned privileges.
 
 ### Optional
@@ -82,10 +82,10 @@ Simplified SQL used by the provider to manage this resource.
 
 ```sql
 -- Grant language usage, optionally with permission to grant it to others.
-GRANT USAGE ON LANGUAGE language_name TO ... [WITH GRANT OPTION];
+GRANT USAGE ON LANGUAGE language TO ... [WITH GRANT OPTION];
 
 -- Revoke language usage or permission to grant it to others.
-REVOKE [GRANT OPTION FOR] USAGE ON LANGUAGE language_name FROM ...;
+REVOKE [GRANT OPTION FOR] USAGE ON LANGUAGE language FROM ...;
 ```
 
 ## Lifecycle and Ownership
@@ -129,7 +129,7 @@ re-reads the catalog to verify the result; every change to the tuple itself repl
 
 | Change                                                         | Result                                                                                                                                                                                            |
 |----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `database_name` or `language_name`                             | replaces the grant: language privileges are per database and language, so the old tuple's `USAGE` is revoked and the new tuple's granted                                                          |
+| `database` or `language`                                       | replaces the grant: language privileges are per database and language, so the old tuple's `USAGE` is revoked and the new tuple's granted                                                          |
 | `grantee` or `grantee_type`                                    | replaces the grant: the grantee is part of the tuple                                                                                                                                              |
 | `privileges` set to `["USAGE"]`                                | `GRANT USAGE ON LANGUAGE ... TO ...`, with `WITH GRANT OPTION` when `grant_option_privileges` is set in the same change                                                                           |
 | `privileges` set to `[]`                                       | `REVOKE USAGE ON LANGUAGE ... FROM ...`, which also removes the grant option; for `PUBLIC` also when the catalog shows no grant, as [Lifecycle and Ownership](#lifecycle-and-ownership) describes |
@@ -154,8 +154,8 @@ statements appear with the database each runs in:
 
 ```terraform
 resource "redshift_language_grant" "public_sql" {
-  database_name = "warehouse"
-  language_name = "SQL"
+  database = "warehouse"
+  language = "SQL"
   grantee_type  = "PUBLIC"
   grantee       = "public"
   privileges    = []
@@ -192,10 +192,10 @@ Use an `import` block with a JSON identity:
 import {
   to = redshift_language_grant.procedures
   id = jsonencode({
-    database_name = "analytics"
-    language_name = "PLPGSQL"
-    grantee       = "developers"
-    grantee_type  = "ROLE"
+    database     = "analytics"
+    language     = "PLPGSQL"
+    grantee      = "developers"
+    grantee_type = "ROLE"
   })
 }
 ```
@@ -204,5 +204,5 @@ Alternatively, use `terraform import`:
 
 ```shell
 terraform import redshift_language_grant.procedures \
-  '{"database_name":"analytics","language_name":"PLPGSQL","grantee":"developers","grantee_type":"ROLE"}'
+  '{"database":"analytics","language":"PLPGSQL","grantee":"developers","grantee_type":"ROLE"}'
 ```

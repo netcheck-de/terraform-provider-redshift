@@ -52,7 +52,7 @@ func prepareColumnGrant(m columnGrantModel) (columnGrantTarget, error) {
 		return columnGrantTarget{}, err
 	}
 
-	database, schemaName, object := knownString(m.DatabaseName), knownString(m.SchemaName), knownString(m.ObjectName)
+	database, schemaName, object := knownString(m.Database), knownString(m.Schema), knownString(m.Relation)
 	// The relation check implies the schema, so no separate schema check is needed. Building the checks rejects an
 	// empty database, schema, or object name.
 	checks, err := newCatalogChecks(localDatabaseQuery(database), objectGrantTableQuery(database, schemaName, object))
@@ -72,8 +72,8 @@ func prepareColumnGrant(m columnGrantModel) (columnGrantTarget, error) {
 // database, so namespace and relation identify the object.
 func readColumnGrantQuery(m columnGrantModel) sqlclient.Query {
 	return sqlclient.Select("column_name", "privilege_type").From("svv_column_privileges").
-		Where("namespace_name = :schema", sqlclient.Bind("schema", knownString(m.SchemaName))).
-		Where("relation_name = :object", sqlclient.Bind("object", knownString(m.ObjectName))).
+		Where("namespace_name = :schema", sqlclient.Bind("schema", knownString(m.Schema))).
+		Where("relation_name = :object", sqlclient.Bind("object", knownString(m.Relation))).
 		Where("identity_name = :grantee", sqlclient.Bind("grantee", knownString(m.Grantee))).
 		Where("identity_type = :identity_type", sqlclient.Bind("identity_type", columnGrantIdentityType(knownString(m.GranteeType)))).
 		OrderBy("privilege_type", "column_name")
@@ -169,7 +169,7 @@ func columnGrantDesired(value types.Map) columnGrantColumns {
 
 // validateColumnGrant checks the tuple and the configured privileges without issuing SQL.
 func validateColumnGrant(m columnGrantModel) error {
-	if !m.DatabaseName.IsUnknown() && !m.SchemaName.IsUnknown() && !m.ObjectName.IsUnknown() && !m.Grantee.IsUnknown() && !m.GranteeType.IsUnknown() {
+	if !m.Database.IsUnknown() && !m.Schema.IsUnknown() && !m.Relation.IsUnknown() && !m.Grantee.IsUnknown() && !m.GranteeType.IsUnknown() {
 		if _, err := prepareColumnGrant(m); err != nil {
 			return err
 		}
@@ -242,8 +242,8 @@ func columnGrantsItems(database string, rows []sqlclient.Row) []map[string]attr.
 	items := make([]map[string]attr.Value, 0, len(order))
 	for _, key := range order {
 		items = append(items, map[string]attr.Value{
-			"database_name": types.StringValue(database), "schema_name": types.StringValue(key.schema),
-			"object_name": types.StringValue(key.relation), "grantee": types.StringValue(key.grantee),
+			"database": types.StringValue(database), "schema": types.StringValue(key.schema),
+			"relation": types.StringValue(key.relation), "grantee": types.StringValue(key.grantee),
 			"grantee_type": types.StringValue(key.granteeType), "privileges": columnGrantValue(columnGrantRows(grouped[key])),
 		})
 	}

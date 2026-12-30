@@ -31,7 +31,7 @@ func TestInboundDatasharesList(t *testing.T) {
 
 			if test.count == 1 {
 				assert.Equal(t, map[string]attr.Value{
-					"name": types.StringValue("source"), "share_id": types.Int64Value(200), "producer_account": types.StringValue("123456789012"),
+					"name": types.StringValue("source"), "datashare_id": types.Int64Value(200), "producer_account": types.StringValue("123456789012"),
 					"producer_namespace": types.StringValue("11111111-2222-3333-4444-555555555555"), "created_at": types.StringNull(),
 					"consumer_database": types.StringValue("analytics"), "managed_by": types.StringNull(),
 				}, items[0])

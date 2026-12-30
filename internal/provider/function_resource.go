@@ -96,6 +96,7 @@ func functionReturnTypeChanged(_ context.Context, req planmodifier.StringRequest
 // Schema defines the function overload, its definition, and its owner.
 func (r *functionResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages one scalar SQL user-defined function (`LANGUAGE SQL`) overload. Python UDFs are rejected because AWS ends their support after June 30, 2026.",
 		Attributes: map[string]schema.Attribute{
 			"id": idAttribute(),
@@ -131,7 +132,7 @@ func (r *functionResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"volatility": schema.StringAttribute{
 				Optional: true, Computed: true, Default: stringdefault.StaticString("VOLATILE"),
 				MarkdownDescription: "Optimizer volatility: `VOLATILE` (default), `STABLE`, or `IMMUTABLE`. Changed in place with `CREATE OR REPLACE FUNCTION`.",
-				Validators:          []validator.String{stringvalidator.OneOf("VOLATILE", "STABLE", "IMMUTABLE")},
+				Validators:          []validator.String{keywordOneOf("VOLATILE", "STABLE", "IMMUTABLE")},
 			},
 			"language": schema.StringAttribute{
 				Optional: true, Computed: true, Default: stringdefault.StaticString(functionLanguageSQL),
@@ -211,10 +212,6 @@ type functionRow struct {
 
 // observe reads the function overload, reporting false when it or its database is gone.
 func (r *functionResource) observe(ctx context.Context, data functionModel) (functionRow, bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return functionRow{}, false, err
-	}
-
 	signature, err := functionSignature(data)
 	if err != nil {
 		return functionRow{}, false, err
@@ -398,7 +395,6 @@ func (r *functionResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -409,11 +405,6 @@ func (r *functionResource) Update(ctx context.Context, req resource.UpdateReques
 	resp.Diagnostics.Append(req.State.Get(ctx, &previous)...)
 
 	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.bound(previous.ID, data.Database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update function", err.Error())
 		return
 	}
 

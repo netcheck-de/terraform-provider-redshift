@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-var _ = registerParity(parityCase{source: newLanguageGrantsDataSource, resource: newLanguageGrantResource, collection: true, filters: []string{"database_name", "grantee", "grantee_type"}})
+var _ = registerParity(parityCase{source: newLanguageGrantsDataSource, resource: newLanguageGrantResource, collection: true, filters: []string{"database", "grantee", "grantee_type"}})
 
 // TestLanguageGrantsSQL pins the language privilege listing with and without the grantee filter.
 func TestLanguageGrantsSQL(t *testing.T) {
@@ -36,16 +36,16 @@ func TestLanguageGrantsListing(t *testing.T) {
 		return c.Query(ctx, connection, sql, parameters)
 	})
 
-	items := listingItems(t, newLanguageGrantsDataSource(), map[string]string{"database_name": "analytics"}, client)
+	items := listingItems(t, newLanguageGrantsDataSource(), map[string]string{"database": "analytics"}, client)
 	assert.Equal(t, "analytics", database)
 
 	if assert.Len(t, items, 2) {
-		assert.Equal(t, types.StringValue("PLPGSQL"), items[0]["language_name"])
+		assert.Equal(t, types.StringValue("PLPGSQL"), items[0]["language"])
 		assert.Equal(t, types.StringValue("ROLE"), items[0]["grantee_type"])
 		assert.Equal(t, stringSet(), items[0]["grant_option_privileges"])
-		assert.Equal(t, types.StringValue("SQL"), items[1]["language_name"])
+		assert.Equal(t, types.StringValue("SQL"), items[1]["language"])
 		assert.Equal(t, types.StringValue("analyst"), items[1]["grantee"])
-		assert.Equal(t, types.StringValue("analytics"), items[1]["database_name"])
+		assert.Equal(t, types.StringValue("analytics"), items[1]["database"])
 		assert.Equal(t, stringSet("USAGE"), items[1]["privileges"])
 		assert.Equal(t, stringSet("USAGE"), items[1]["grant_option_privileges"])
 	}
@@ -56,7 +56,7 @@ func TestLanguageGrantsListing(t *testing.T) {
 
 	for kind, language := range map[string]string{"USER": "SQL", "ROLE": "PLPGSQL"} {
 		items = listingItems(t, newLanguageGrantsDataSource(), map[string]string{"grantee_type": kind}, client)
-		assert.Equal(t, []string{language}, discoveryNames(items, "language_name"), "only the grants to %s identities", kind)
+		assert.Equal(t, []string{language}, discoveryNames(items, "language"), "only the grants to %s identities", kind)
 	}
 
 	assertListingFails(t, newLanguageGrantsDataSource(), nil, nil)

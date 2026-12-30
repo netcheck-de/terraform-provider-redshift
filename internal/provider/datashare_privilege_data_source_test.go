@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var _ = registerParity(parityCase{source: newDatasharePrivilegeDataSource, resource: newDatasharePrivilegeResource, selectors: []string{"database_name", "datashare_name", "grantee", "grantee_type"}})
+var _ = registerParity(parityCase{source: newDatasharePrivilegeDataSource, resource: newDatasharePrivilegeResource, selectors: []string{"database", "datashare", "grantee", "grantee_type"}})
 
 // TestDatasharePrivilegeLookup observes one role's explicit datashare permissions without reconciling them.
 func TestDatasharePrivilegeLookup(t *testing.T) {

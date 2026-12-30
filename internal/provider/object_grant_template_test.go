@@ -13,7 +13,7 @@ import (
 )
 
 // templateGrantFields is a role's grant on the fake's template.
-var templateGrantFields = map[string]string{"database_name": "admin", "schema_name": templateFakeSchema, "object_name": "csv_load", "object_type": "TEMPLATE", "grantee_type": "ROLE", "grantee": "loaders"}
+var templateGrantFields = map[string]string{"database": "admin", "schema": templateFakeSchema, "object": "csv_load", "object_type": "TEMPLATE", "grantee_type": "ROLE", "grantee": "loaders"}
 
 // templateGrantCatalog returns a full fake whose admin database passes the local-database check.
 func templateGrantCatalog(changes ...func(*catalog)) func() *catalog {
@@ -42,9 +42,9 @@ func TestObjectGrantTemplateSQL(t *testing.T) {
 		{"role_usage", render(nil, "USAGE")},
 		{"user_alter", render(map[string]string{"grantee_type": "USER", "grantee": "loader"}, "ALTER")},
 		{"public_drop", render(map[string]string{"grantee_type": "PUBLIC", "grantee": "public"}, "DROP")},
-		{"quoted", render(map[string]string{"database_name": `Odd"Database`, "schema_name": `Odd"Schema`, "object_name": `odd\name_%`, "grantee": `Odd"Role`}, "USAGE")},
-		{"without_object_name", render(map[string]string{"object_name": ""}, "USAGE")},
-		{"without_schema_name", render(map[string]string{"schema_name": ""}, "USAGE")},
+		{"quoted", render(map[string]string{"database": `Odd"Database`, "schema": `Odd"Schema`, "object": `odd\name_%`, "grantee": `Odd"Role`}, "USAGE")},
+		{"without_object_name", render(map[string]string{"object": ""}, "USAGE")},
+		{"without_schema_name", render(map[string]string{"schema": ""}, "USAGE")},
 		{"with_arguments", render(map[string]string{"arguments": "integer"}, "USAGE")},
 	})
 }

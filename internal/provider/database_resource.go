@@ -48,8 +48,8 @@ type databaseModel struct {
 	WithPermissions types.Bool `tfsdk:"with_permissions"`
 	// DatabaseType reports whether the database is local or shared.
 	DatabaseType types.String `tfsdk:"database_type"`
-	// ShareName identifies the backing producer share, when shared.
-	ShareName types.String `tfsdk:"share_name"`
+	// Datashare identifies the backing producer share, when shared.
+	Datashare types.String `tfsdk:"datashare"`
 	// ProducerAccount identifies the backing share's AWS account.
 	ProducerAccount types.String `tfsdk:"producer_account"`
 	// ProducerNamespace identifies the backing share's warehouse namespace.
@@ -91,8 +91,8 @@ type shareSource struct {
 
 // sharedDatabaseOptions decodes the complete SHOW DATABASES parameters for a shared database.
 type sharedDatabaseOptions struct {
-	// ShareName identifies the backing datashare.
-	ShareName string `json:"datashare_name"`
+	// Datashare identifies the backing datashare.
+	Datashare string `json:"datashare_name"`
 	// ProducerAccount identifies the producer AWS account.
 	ProducerAccount string `json:"datashare_producer_account"`
 	// ProducerNamespace identifies the producer namespace UUID.
@@ -129,11 +129,12 @@ func (r *databaseResource) Metadata(_ context.Context, req resource.MetadataRequ
 // Schema defines database identity, optional share binding, permission mode, and local database options.
 func (r *databaseResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages a local database, a zero-ETL integration destination database, or a consumer database bound to a producer datashare.",
 		Attributes: map[string]schema.Attribute{
 			"id":                 idAttribute(),
 			"database_type":      schema.StringAttribute{Computed: true, MarkdownDescription: databaseTypeDescription},
-			"share_name":         schema.StringAttribute{Computed: true, MarkdownDescription: "Producer share name; `null` for local databases."},
+			"datashare":          schema.StringAttribute{Computed: true, MarkdownDescription: "Producer share name; `null` for local databases."},
 			"producer_account":   schema.StringAttribute{Computed: true, MarkdownDescription: "Producer account ID; `null` for local databases."},
 			"producer_namespace": schema.StringAttribute{Computed: true, MarkdownDescription: "Producer namespace ID; `null` for local databases."},
 			"name": schema.StringAttribute{
@@ -167,13 +168,13 @@ func (r *databaseResource) Schema(ctx context.Context, _ resource.SchemaRequest,
 				Optional: true, Computed: true,
 				MarkdownDescription: "`CASE_SENSITIVE` (the Redshift default) or `CASE_INSENSITIVE` string comparison for a local database. Changed in place with `ALTER DATABASE ... COLLATE`; Redshift may reject the change when database objects exist, without replacing the database. A change strictly reads `DB_COLLATION()` in fresh sessions before and immediately after `COLLATE`, before changing other options. Verified partial progress is saved if later work fails. Refresh also reads collation; a refused session warns and keeps the last known value. Omit it to keep the current collation. Not supported for shared or integration databases.",
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-				Validators:          []validator.String{stringvalidator.OneOf("CASE_SENSITIVE", "CASE_INSENSITIVE")},
+				Validators:          []validator.String{keywordOneOf("CASE_SENSITIVE", "CASE_INSENSITIVE")},
 			},
 			"isolation_level": schema.StringAttribute{
 				Optional: true, Computed: true,
 				MarkdownDescription: "`SERIALIZABLE` or `SNAPSHOT` (the Redshift default) isolation for a local database. Updated in place with `ALTER DATABASE ... ISOLATION LEVEL`, which fails while other sessions are connected to the database. Omit it to keep and report the current level. Not supported for shared databases, where it is `null`.",
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-				Validators:          []validator.String{stringvalidator.OneOf("SERIALIZABLE", "SNAPSHOT")},
+				Validators:          []validator.String{keywordOneOf("SERIALIZABLE", "SNAPSHOT")},
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -316,11 +317,11 @@ func (r *resourceClient) databaseCatalog(ctx context.Context, name string, desti
 	}
 
 	data.WithPermissions = types.BoolValue(*options.Permissions)
-	data.ShareName = types.StringValue(strings.TrimSpace(options.ShareName))
+	data.Datashare = types.StringValue(strings.TrimSpace(options.Datashare))
 	data.ProducerAccount = types.StringValue(strings.TrimSpace(options.ProducerAccount))
 
 	data.ProducerNamespace = types.StringValue(strings.TrimSpace(options.ProducerNamespace))
-	if data.ShareName.ValueString() == "" || data.ProducerAccount.ValueString() == "" || data.ProducerNamespace.ValueString() == "" {
+	if data.Datashare.ValueString() == "" || data.ProducerAccount.ValueString() == "" || data.ProducerNamespace.ValueString() == "" {
 		return databaseModel{}, false, fmt.Errorf("shared database %q has no complete inbound producer binding", name)
 	}
 
@@ -461,16 +462,12 @@ func databaseConverged(expected, observed databaseModel) error {
 
 // read verifies local/shared database identity and refreshes its catalog-backed metadata.
 func (r *databaseResource) read(ctx context.Context, data *databaseModel) (bool, error) {
-	if err := r.bound(data.ID, r.database.ValueString()); err != nil {
-		return false, err
-	}
-
 	observed, found, err := r.databaseCatalog(ctx, data.Name.ValueString(), data.Integration != nil)
 	if err != nil || !found {
 		return found, err
 	}
 
-	observed.ID, observed.DatashareARN = normalizeLegacyIdentity(data.ID, false), data.DatashareARN
+	observed.ID, observed.DatashareARN = data.ID, data.DatashareARN
 	if data.DatashareARN.IsNull() {
 		if data.Integration != nil {
 			if err := r.databaseReadIntegration(ctx, data.Integration, &observed); err != nil {
@@ -501,7 +498,7 @@ func (r *databaseResource) read(ctx context.Context, data *databaseModel) (bool,
 		return false, err
 	}
 
-	if observed.DatabaseType.ValueString() != databaseTypeShared || observed.ShareName.ValueString() != source.Name ||
+	if observed.DatabaseType.ValueString() != databaseTypeShared || observed.Datashare.ValueString() != source.Name ||
 		observed.ProducerAccount.ValueString() != source.Account || observed.ProducerNamespace.ValueString() != source.Namespace {
 		return false, fmt.Errorf("database %q has an incompatible type or producer binding; migrate it explicitly", data.Name.ValueString())
 	}
@@ -595,7 +592,7 @@ func (r *databaseResource) Create(ctx context.Context, req resource.CreateReques
 		}
 
 		data.ID = identity(fields)
-		data.ShareName, data.ProducerAccount, data.ProducerNamespace = types.StringNull(), types.StringNull(), types.StringNull()
+		data.Datashare, data.ProducerAccount, data.ProducerNamespace = types.StringNull(), types.StringNull(), types.StringNull()
 		databaseClearUnknown(&data.databaseModel)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 		r.verifyCreatedDatabase(ctx, data, resp)
@@ -651,7 +648,7 @@ func (r *databaseResource) Create(ctx context.Context, req resource.CreateReques
 
 	data.ID = identity(map[string]string{"name": data.Name.ValueString(), "datashare_arn": data.DatashareARN.ValueString()})
 	data.DatabaseType = types.StringValue(databaseTypeShared)
-	data.ShareName = types.StringValue(source.Name)
+	data.Datashare = types.StringValue(source.Name)
 	data.ProducerAccount = types.StringValue(source.Account)
 	data.ProducerNamespace = types.StringValue(source.Namespace)
 	databaseClearUnknown(&data.databaseModel)

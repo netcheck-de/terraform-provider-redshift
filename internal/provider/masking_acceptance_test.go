@@ -44,11 +44,11 @@ resource "redshift_masking_policy" "email" {
   }
 }
 resource "redshift_policy_grant" "lookup" {
-  database_name = redshift_database.local.name
-  schema_name = "public"
-  object_name = "fixture_exempt"
+  database = redshift_database.local.name
+  schema = "public"
+  table = "fixture_exempt"
   policy_type = "MASKING"
-  policy_name = redshift_masking_policy.email.name
+  policy = redshift_masking_policy.email.name
   privileges = ["SELECT"]
 }
 resource "redshift_masking_policy_attachment" "email" {

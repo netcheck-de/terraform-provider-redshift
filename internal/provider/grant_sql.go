@@ -89,25 +89,25 @@ func grantRecipientQuery(data grantModel) sqlclient.Query {
 // https://docs.aws.amazon.com/redshift/latest/dg/r_SHOW_GRANTS.html
 func readGrantStatement(data grantModel) string {
 	if knownString(data.Datashare) != "" {
-		return sqlclient.Stmt("SHOW GRANTS ON SCHEMA").Ident(data.SchemaName.ValueString()).String()
+		return sqlclient.Stmt("SHOW GRANTS ON SCHEMA").Ident(data.Schema.ValueString()).String()
 	}
 
 	if user := knownString(data.User); user != "" {
-		if schema := knownString(data.SchemaName); schema != "" {
-			return sqlclient.Stmt("SHOW GRANTS ON SCHEMA").Qualified(data.DatabaseName.ValueString(), schema).KwIdent("FOR", user).String()
+		if schema := knownString(data.Schema); schema != "" {
+			return sqlclient.Stmt("SHOW GRANTS ON SCHEMA").Qualified(data.Database.ValueString(), schema).KwIdent("FOR", user).String()
 		}
 
-		return sqlclient.Stmt("SHOW GRANTS ON DATABASE").Ident(data.DatabaseName.ValueString()).KwIdent("FOR", user).String()
+		return sqlclient.Stmt("SHOW GRANTS ON DATABASE").Ident(data.Database.ValueString()).KwIdent("FOR", user).String()
 	}
 
-	return sqlclient.Stmt("SHOW GRANTS FOR ROLE").Ident(data.Role.ValueString()).KwIdent("FROM DATABASE", data.DatabaseName.ValueString()).String()
+	return sqlclient.Stmt("SHOW GRANTS FOR ROLE").Ident(data.Role.ValueString()).KwIdent("FROM DATABASE", data.Database.ValueString()).String()
 }
 
 // grantRowMatches reports whether a SHOW GRANTS row belongs to the tuple. SHOW GRANTS ON DATABASE lists every
 // identity and has no object_type column, so the empty object type is accepted and a user's rows are told apart
 // by their identity type.
 func (data grantModel) grantRowMatches(row sqlclient.Row, identity string) bool {
-	schemaName, scope := knownString(data.SchemaName), data.Scope.ValueString()
+	schemaName, scope := knownString(data.Schema), data.Scope.ValueString()
 
 	objectType := "DATABASE"
 	if schemaName != "" {
@@ -122,13 +122,13 @@ func (data grantModel) grantRowMatches(row sqlclient.Row, identity string) bool 
 		matchingObject = matchingObject && strings.EqualFold(row["identity_type"], "user")
 	}
 
-	return row["identity_name"] == identity && row["database_name"] == data.DatabaseName.ValueString() && matchingObject && matchingScope && (schemaName == "" || row["schema_name"] == schemaName) && (schemaName != "" || row["schema_name"] == "")
+	return row["identity_name"] == identity && row["database_name"] == data.Database.ValueString() && matchingObject && matchingScope && (schemaName == "" || row["schema_name"] == schemaName) && (schemaName != "" || row["schema_name"] == "")
 }
 
 // spec renders the scope's ON or FOR clause and the recipient. Datashare grants run inside the producer database,
 // so their schema is unqualified; role and user grants name the database because shared databases run from admin.
 func (data grantModel) spec() (grantSpec, error) {
-	database, schemaName, scope := data.DatabaseName.ValueString(), knownString(data.SchemaName), data.Scope.ValueString()
+	database, schemaName, scope := data.Database.ValueString(), knownString(data.Schema), data.Scope.ValueString()
 	if share := knownString(data.Datashare); share != "" {
 		object := sqlclient.Fragment().KwIdent("ON SCHEMA", schemaName)
 		if scope == "TABLES" {

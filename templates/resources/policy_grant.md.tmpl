@@ -31,10 +31,10 @@ Simplified SQL used by the provider to manage this resource.
 
 ```sql
 -- Allow a policy to read a lookup table.
-GRANT SELECT ON TABLE ... TO { RLS | MASKING } POLICY policy_name;
+GRANT SELECT ON TABLE ... TO { RLS | MASKING } POLICY policy;
 
 -- Revoke a policy's access to a lookup table.
-REVOKE SELECT ON TABLE ... FROM { RLS | MASKING } POLICY policy_name;
+REVOKE SELECT ON TABLE ... FROM { RLS | MASKING } POLICY policy;
 ```
 
 ## Lifecycle and Ownership
@@ -55,12 +55,12 @@ Refresh checks only that the database, schema, lookup table, and policy exist an
 update runs `GRANT` or `REVOKE` for the difference between the recorded and the configured `privileges` and cannot
 re-read the result; every change to the tuple itself replaces the grant.
 
-| Change                                           | Result                                                                                                                                                       |
-|--------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `database_name`, `schema_name`, or `object_name` | replaces the grant: they name another lookup table, so the recorded privileges on the old table are revoked and the configured ones granted on the new table |
-| `policy_type` or `policy_name`                   | replaces the grant: they name another policy                                                                                                                 |
-| `privileges` set to `["SELECT"]`                 | `GRANT SELECT ON TABLE ... TO RLS POLICY ...` or `TO MASKING POLICY ...`                                                                                     |
-| `privileges` set to `[]`                         | `REVOKE SELECT ON TABLE ... FROM RLS POLICY ...` or `FROM MASKING POLICY ...`                                                                                |
+| Change                           | Result                                                                                                                                                       |
+|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `database`, `schema`, or `table` | replaces the grant: they name another lookup table, so the recorded privileges on the old table are revoked and the configured ones granted on the new table |
+| `policy_type` or `policy`        | replaces the grant: they name another policy                                                                                                                 |
+| `privileges` set to `["SELECT"]` | `GRANT SELECT ON TABLE ... TO RLS POLICY ...` or `TO MASKING POLICY ...`                                                                                     |
+| `privileges` set to `[]`         | `REVOKE SELECT ON TABLE ... FROM RLS POLICY ...` or `FROM MASKING POLICY ...`                                                                                |
 
 A create grants the configured `privileges` without comparing them with anything, and a deletion revokes the recorded
 ones; see [Import](#import) for imported grants.

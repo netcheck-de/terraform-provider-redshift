@@ -35,6 +35,7 @@ data "redshift_database" "analytics" {
 - `collation` (String) `CASE_SENSITIVE` or `CASE_INSENSITIVE` for a local database, read with `DB_COLLATION()` in a session inside it; `null` for shared databases, or with a warning when that session is refused, for example by the database's connection limit.
 - `connection_limit` (Number) Maximum concurrent connections to a local database; `-1` means `UNLIMITED`. `null` for shared databases.
 - `database_type` (String) `LOCAL` or `SHARED`; for a zero-ETL destination database, the type `SHOW DATABASES` reports, in uppercase.
+- `datashare` (String) Producer share name; `null` for local databases.
 - `datashare_arn` (String) Backing producer datashare ARN; `null` for local databases. Shared lookups require `redshift:DescribeDataShares`.
 - `id` (String) JSON identity of the observed object, using the same format as the paired resource. `null` for a missing relationship.
 - `integration` (Attributes) Zero-ETL integration of a destination database, from `SVV_INTEGRATION`, which only superusers can see; `null` for shared databases, when the view shows no integration for the database, or with a warning when access to the view is denied. (see [below for nested schema](#nestedatt--integration))
@@ -42,7 +43,6 @@ data "redshift_database" "analytics" {
 - `owner` (String) SQL user owning a local database; `null` for shared databases.
 - `producer_account` (String) Producer account ID; `null` for local databases.
 - `producer_namespace` (String) Producer namespace ID; `null` for local databases.
-- `share_name` (String) Producer share name; `null` for local databases.
 - `with_permissions` (Boolean) Whether the shared database requires object grants.
 
 <a id="nestedatt--integration"></a>

@@ -7,8 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/netcheck-de/terraform-provider-redshift/internal/sqlclient"
 	"github.com/stretchr/testify/assert"
@@ -17,7 +20,7 @@ import (
 
 // TestObjectGrantSnapshotLifecycle exercises a user's privileges common to all tables of a schema.
 func TestObjectGrantSnapshotLifecycle(t *testing.T) {
-	exercisePrivilege(t, newObjectGrantResource, map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_type": "ALL TABLES", "grantee_type": "USER", "grantee": "analyst"}, []string{"SELECT", "INSERT"})
+	exercisePrivilege(t, newObjectGrantResource, map[string]string{"database": "warehouse", "schema": "serving", "object_type": "ALL TABLES", "grantee_type": "USER", "grantee": "analyst"}, []string{"SELECT", "INSERT"})
 }
 
 // TestObjectGrantSnapshotsCoverParallelObjects repeats a scope-wide grant while objects created in parallel lack the
@@ -55,9 +58,9 @@ func TestObjectGrantSnapshotsCoverParallelObjects(t *testing.T) {
 				return rows, err
 			}))
 
-			fields := map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_type": test.kind, "grantee_type": "USER", "grantee": "analyst"}
+			fields := map[string]string{"database": "warehouse", "schema": "serving", "object_type": test.kind, "grantee_type": "USER", "grantee": "analyst"}
 			if test.name != "" {
-				fields["object_name"] = test.name
+				fields["object"] = test.name
 			}
 
 			err := r.reconcile(context.Background(), privilegeObject(t, r, fields, privilege))
@@ -86,7 +89,7 @@ func TestObjectGrantSharedSnapshotCoversParallelMembers(t *testing.T) {
 
 		return rows, err
 	}))
-	data := privilegeObject(t, r, map[string]string{"database_name": "shared_db", "database_type": "shared", "schema_name": "serving", "object_type": "ALL TABLES", "grantee": "reader", "grantee_type": "USER"}, "SELECT")
+	data := privilegeObject(t, r, map[string]string{"database": "shared_db", "database_type": "SHARED", "schema": "serving", "object_type": "ALL TABLES", "grantee": "reader", "grantee_type": "USER"}, "SELECT")
 	require.NoError(t, r.reconcile(context.Background(), data))
 
 	var grants []string
@@ -113,7 +116,7 @@ func TestObjectGrantSnapshotDeleteAfterParallelDrop(t *testing.T) {
 
 		return rows, err
 	}))
-	data := privilegeObject(t, r, map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_type": "ALL TABLES", "grantee_type": "USER", "grantee": "analyst"}, "SELECT")
+	data := privilegeObject(t, r, map[string]string{"database": "warehouse", "schema": "serving", "object_type": "ALL TABLES", "grantee_type": "USER", "grantee": "analyst"}, "SELECT")
 	diagnostics := invoke(t, r, "delete", data)
 	require.False(t, diagnostics.HasError(), "%v", diagnostics)
 	assert.Contains(t, c.writes, `REVOKE SELECT ON ALL TABLES IN SCHEMA "serving" FROM "analyst"`)
@@ -122,7 +125,7 @@ func TestObjectGrantSnapshotDeleteAfterParallelDrop(t *testing.T) {
 // TestObjectGrantSnapshotRevokesPartialGrants revokes privileges and grant options that only some objects of the
 // schema hold, which the snapshot read cannot report, so destroy and downgrades leave no grant behind.
 func TestObjectGrantSnapshotRevokesPartialGrants(t *testing.T) {
-	fields := map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_type": "ALL TABLES", "grantee_type": "USER", "grantee": "analyst"}
+	fields := map[string]string{"database": "warehouse", "schema": "serving", "object_type": "ALL TABLES", "grantee_type": "USER", "grantee": "analyst"}
 	r := newObjectGrantResource().(*privilegeResource)
 	// A table created after the grant lacks SELECT, so the read reports none although the others still hold it.
 	c := &privilegeCatalog{values: map[string]bool{}, grantee: "analyst", kind: "user", scope: "ALL TABLES"}
@@ -142,7 +145,7 @@ func TestObjectGrantSnapshotRevokesPartialGrants(t *testing.T) {
 // TestObjectGrantRoutineLifecycle grants EXECUTE on one function overload with its grant option, revokes it, and
 // imports the tuple with its configured argument spelling.
 func TestObjectGrantRoutineLifecycle(t *testing.T) {
-	fields := map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_name": "f_score", "object_type": "FUNCTION", "arguments": "int, varchar(10)", "grantee_type": "USER", "grantee": "analyst"}
+	fields := map[string]string{"database": "warehouse", "schema": "serving", "object": "f_score", "object_type": "FUNCTION", "arguments": "int, varchar(10)", "grantee_type": "USER", "grantee": "analyst"}
 	r := newObjectGrantResource().(*privilegeResource)
 	c := &privilegeCatalog{values: map[string]bool{}, grantee: "analyst", kind: "user"}
 	r.resourceClient = testResourceClient(c)
@@ -156,25 +159,25 @@ func TestObjectGrantRoutineLifecycle(t *testing.T) {
 	r.ImportState(context.Background(), resource.ImportStateRequest{ID: identity(fields).ValueString()}, &resp)
 	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 
-	var arguments types.String
+	var arguments types.List
 	require.False(t, resp.State.GetAttribute(context.Background(), path.Root("arguments"), &arguments).HasError())
-	assert.Equal(t, "int, varchar(10)", arguments.ValueString())
+	assert.Equal(t, []string{"int", "varchar(10)"}, routineStrings(arguments))
 }
 
 // TestObjectGrantRoutineValidation reports routine and snapshot tuple errors at plan time and before state.
 func TestObjectGrantRoutineValidation(t *testing.T) {
 	for name, fields := range map[string]map[string]string{
-		"arguments on table":      {"object_type": "TABLE", "object_name": "orders", "arguments": "integer"},
-		"unknown argument type":   {"object_type": "FUNCTION", "object_name": "f_score", "arguments": "money"},
-		"snapshot with name":      {"object_type": "ALL TABLES", "object_name": "orders"},
+		"arguments on table":      {"object_type": "TABLE", "object": "orders", "arguments": "integer"},
+		"unknown argument type":   {"object_type": "FUNCTION", "object": "f_score", "arguments": "money"},
+		"snapshot with name":      {"object_type": "ALL TABLES", "object": "orders"},
 		"routine without name":    {"object_type": "PROCEDURE"},
 		"snapshot privilege":      {"object_type": "ALL TABLES", "privilege": "TRUNCATE"},
-		"function privilege":      {"object_type": "FUNCTION", "object_name": "f_score", "privilege": "SELECT"},
+		"function privilege":      {"object_type": "FUNCTION", "object": "f_score", "privilege": "SELECT"},
 		"group with grant option": {"object_type": "ALL FUNCTIONS", "grantee_type": "GROUP", "privilege": "EXECUTE", "option": "EXECUTE"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newObjectGrantResource().(*privilegeResource)
-			base := map[string]string{"database_name": "warehouse", "schema_name": "serving", "grantee_type": "USER", "grantee": "analyst"}
+			base := map[string]string{"database": "warehouse", "schema": "serving", "grantee_type": "USER", "grantee": "analyst"}
 			maps.Copy(base, fields)
 
 			var privileges, options []string
@@ -226,7 +229,7 @@ func TestObjectGrantRoutineSnapshotKind(t *testing.T) {
 
 				return []sqlclient.Row{{"name": "exists"}}, nil
 			}))
-			fields := map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_type": test.kind, "grantee_type": "ROLE", "grantee": "readers"}
+			fields := map[string]string{"database": "warehouse", "schema": "serving", "object_type": test.kind, "grantee_type": "ROLE", "grantee": "readers"}
 			attributes := privilegeObject(t, r, fields).Attributes()
 			attributes["id"] = identity(fields)
 			state := testState(t, r, types.ObjectValueMust(privilegeObject(t, r, fields).AttributeTypes(context.Background()), attributes))
@@ -245,4 +248,33 @@ func TestObjectGrantRoutineSnapshotKind(t *testing.T) {
 			assert.Empty(t, writes, "a snapshot over no routines of its kind grants nothing")
 		})
 	}
+}
+
+// TestObjectGrantArgumentsReplacement keeps the grant when only the spelling of its argument types changes, and records
+// the same ID for every spelling.
+func TestObjectGrantArgumentsReplacement(t *testing.T) {
+	list := func(names ...string) types.List { return externalFunctionTypeValues(names) }
+
+	for name, test := range map[string]struct {
+		before, after types.List
+		replaces      bool
+	}{
+		"spelling":        {list("int", "varchar(10)"), list("INTEGER", "VARCHAR"), false},
+		"no arguments":    {types.ListNull(types.StringType), list(), false},
+		"another type":    {list("int"), list("bigint"), true},
+		"another order":   {list("int", "varchar"), list("varchar", "int"), true},
+		"unknown list":    {list("int"), types.ListUnknown(types.StringType), true},
+		"unknown element": {list("int"), types.ListValueMust(types.StringType, []attr.Value{types.StringUnknown()}), true},
+		"invalid type":    {list("int"), list("money"), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var resp listplanmodifier.RequiresReplaceIfFuncResponse
+			objectGrantArgumentsChanged(context.Background(), planmodifier.ListRequest{StateValue: test.before, PlanValue: test.after}, &resp)
+			assert.Equal(t, test.replaces, resp.RequiresReplace)
+		})
+	}
+
+	fields := map[string]string{"arguments": "int, numeric(10,2)"}
+	objectGrantCanonical(fields)
+	assert.Equal(t, "INTEGER, NUMERIC", fields["arguments"])
 }

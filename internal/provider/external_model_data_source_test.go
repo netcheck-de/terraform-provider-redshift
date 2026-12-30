@@ -18,7 +18,7 @@ func TestExternalModelLookup(t *testing.T) {
 	c, _ := externalModelFake()
 	exerciseCatalogLookup(t, newExternalModelDataSource, map[string]string{"database": "admin", "schema": fakeModelSchema, "name": fakeModelName}, map[string]attr.Value{
 		"function":     types.StringValue(fakeModelFunction),
-		"iam_role":     types.StringValue("DEFAULT"),
+		"iam_role_arn": types.StringValue("DEFAULT"),
 		"model_id":     types.StringValue(fakeModelID),
 		"prompt":       types.StringValue(fakeModelPrompt),
 		"suffix":       types.StringNull(),

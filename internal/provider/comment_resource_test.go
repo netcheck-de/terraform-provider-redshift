@@ -20,24 +20,24 @@ var _ = registerLifecycleExemption("redshift_comment", "TestCommentLifecycle and
 
 var _ = registerValidateConfigCase("comment", validateConfigCase{
 	new:     newCommentResource,
-	valid:   commentModel{DatabaseName: types.StringValue("analytics"), ObjectType: types.StringValue("SCHEMA"), ObjectName: types.StringValue("serving"), Text: types.StringValue("note")},
-	invalid: commentModel{DatabaseName: types.StringValue("analytics"), ObjectType: types.StringValue("TABLE"), ObjectName: types.StringValue("t"), Text: types.StringValue("note")},
-	unknown: commentModel{DatabaseName: types.StringValue("analytics"), ObjectType: types.StringValue("TABLE"), ObjectName: types.StringValue("t"), SchemaName: types.StringUnknown(), Text: types.StringValue("note")},
+	valid:   commentModel{Database: types.StringValue("analytics"), ObjectType: types.StringValue("SCHEMA"), Object: types.StringValue("serving"), Text: types.StringValue("note")},
+	invalid: commentModel{Database: types.StringValue("analytics"), ObjectType: types.StringValue("TABLE"), Object: types.StringValue("t"), Text: types.StringValue("note")},
+	unknown: commentModel{Database: types.StringValue("analytics"), ObjectType: types.StringValue("TABLE"), Object: types.StringValue("t"), Schema: types.StringUnknown(), Text: types.StringValue("note")},
 })
 
 var _ = registerReplacementPolicy("redshift_comment", map[string]replaceRule{
-	"database_name":   replaceAlways,
-	"schema_name":     replaceAlways,
-	"object_type":     replaceAlways,
-	"object_name":     replaceAlways,
-	"column_name":     replaceAlways,
-	"constraint_name": replaceAlways,
-	"text":            replaceNever,
+	"database":    replaceAlways,
+	"schema":      replaceAlways,
+	"object_type": replaceAlways,
+	"object":      replaceAlways,
+	"column":      replaceAlways,
+	"constraint":  replaceAlways,
+	"text":        replaceNever,
 })
 
 // schemaComment supplies an annotation on a local schema for lifecycle tests.
 func schemaComment() commentModel {
-	return commentModel{DatabaseName: types.StringValue("analytics"), ObjectType: types.StringValue("SCHEMA"), ObjectName: types.StringValue("serving"), SchemaName: types.StringNull(), ColumnName: types.StringNull(), Text: types.StringValue("after")}
+	return commentModel{Database: types.StringValue("analytics"), ObjectType: types.StringValue("SCHEMA"), Object: types.StringValue("serving"), Schema: types.StringNull(), Column: types.StringNull(), Text: types.StringValue("after")}
 }
 
 // TestCommentLifecycle checks annotation mutation, cleanup, and errors at every SQL boundary.
@@ -114,7 +114,7 @@ func TestCommentTargets(t *testing.T) {
 		{"unknown", "", "", "table", false},
 	} {
 		data := schemaComment()
-		data.ObjectType, data.SchemaName, data.ColumnName, data.ObjectName = types.StringValue(test.kind), types.StringValue(test.schema), types.StringValue(test.column), types.StringValue(test.name)
+		data.ObjectType, data.Schema, data.Column, data.Object = types.StringValue(test.kind), types.StringValue(test.schema), types.StringValue(test.column), types.StringValue(test.name)
 		statement, query, err := commentTarget(data)
 		assert.Equal(t, test.valid, err == nil)
 
@@ -130,7 +130,7 @@ func TestCommentTargets(t *testing.T) {
 
 // TestCommentMissingTargets checks database/object disappearance and ambiguous catalog identities.
 func TestCommentMissingTargets(t *testing.T) {
-	for _, mode := range []string{"database", "object", "ambiguous", "binding", "type"} {
+	for _, mode := range []string{"database", "object", "ambiguous", "type"} {
 		data := schemaComment()
 		r := &commentResource{testResourceClient(queryFunc(func(_ context.Context, _ sqlclient.Connection, sql string, _ map[string]string) ([]sqlclient.Row, error) {
 			if mode == "database" || (mode == "object" && !strings.HasPrefix(sql, "SELECT database_name")) {
@@ -144,10 +144,6 @@ func TestCommentMissingTargets(t *testing.T) {
 
 			return rows, nil
 		}))}
-
-		if mode == "binding" {
-			data.ID = types.StringValue(`{"workgroup_name":"other","database":"admin"}`)
-		}
 
 		if mode == "type" {
 			data.ObjectType = types.StringValue("unknown")
@@ -198,14 +194,14 @@ func TestCommentImport(t *testing.T) {
 	r.Metadata(context.Background(), resource.MetadataRequest{ProviderTypeName: "redshift"}, &metadata)
 	assert.Equal(t, "redshift_comment", metadata.TypeName)
 
-	for _, id := range []string{"invalid", `{"database_name":"analytics","object_type":"COLUMN","object_name":"table","schema_name":"serving","column_name":"column"}`} {
+	for _, id := range []string{"invalid", `{"database":"analytics","object_type":"COLUMN","object":"table","schema":"serving","column":"column"}`} {
 		resp := resource.ImportStateResponse{State: testState(t, r, schemaComment())}
 		r.ImportState(context.Background(), resource.ImportStateRequest{ID: id}, &resp)
 		assert.Equal(t, id == "invalid", resp.Diagnostics.HasError())
 	}
 
 	data := schemaComment()
-	data.ObjectType, data.ObjectName, data.SchemaName, data.ColumnName = types.StringValue("COLUMN"), types.StringValue("table"), types.StringValue("serving"), types.StringValue("column")
+	data.ObjectType, data.Object, data.Schema, data.Column = types.StringValue("COLUMN"), types.StringValue("table"), types.StringValue("serving"), types.StringValue("column")
 	r.resourceClient = testResourceClient(queryFunc(func(context.Context, sqlclient.Connection, string, map[string]string) ([]sqlclient.Row, error) {
 		return []sqlclient.Row{{"text": "after"}}, nil
 	}))
@@ -217,7 +213,7 @@ func TestCommentCreateRejectsInvalidTargetBeforeState(t *testing.T) {
 	r := &commentResource{testResourceClient(queryFunc(func(_ context.Context, _ sqlclient.Connection, sql string, _ map[string]string) ([]sqlclient.Row, error) {
 		return nil, fmt.Errorf("unexpected SQL %q", sql)
 	}))}
-	data := commentModel{ID: types.StringNull(), DatabaseName: types.StringValue("analytics"), SchemaName: types.StringValue("serving"), ObjectType: types.StringValue("DATABASE"), ObjectName: types.StringValue("analytics"), ColumnName: types.StringNull(), Text: types.StringValue("note")}
+	data := commentModel{ID: types.StringNull(), Database: types.StringValue("analytics"), Schema: types.StringValue("serving"), ObjectType: types.StringValue("DATABASE"), Object: types.StringValue("analytics"), Column: types.StringNull(), Text: types.StringValue("note")}
 	plan := testState(t, r, data)
 	resp := resource.CreateResponse{State: tfsdk.State{Schema: plan.Schema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}}
 	r.Create(context.Background(), resource.CreateRequest{Plan: tfsdk.Plan(plan)}, &resp)
@@ -232,9 +228,9 @@ func TestCommentKnownTargetRejectsMismatchedNames(t *testing.T) {
 		message string
 	}{
 		{commentModel{ObjectType: types.StringValue("FUNCTION")}, "unsupported"},
-		{commentModel{ObjectType: types.StringValue("SCHEMA"), SchemaName: types.StringValue("public")}, "does not accept"},
-		{commentModel{ObjectType: types.StringValue("SCHEMA"), ConstraintName: types.StringValue("pk")}, "constraint_name"},
-		{commentModel{ObjectType: types.StringValue("TABLE"), SchemaName: types.StringValue("public")}, "object_name"},
+		{commentModel{ObjectType: types.StringValue("SCHEMA"), Schema: types.StringValue("public")}, "does not accept"},
+		{commentModel{ObjectType: types.StringValue("SCHEMA"), Constraint: types.StringValue("pk")}, "constraint"},
+		{commentModel{ObjectType: types.StringValue("TABLE"), Schema: types.StringValue("public")}, "object"},
 	} {
 		require.ErrorContains(t, commentKnownTarget(test.data), test.message)
 	}

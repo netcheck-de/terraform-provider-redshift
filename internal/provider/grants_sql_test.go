@@ -38,7 +38,7 @@ func TestGrantsItems(t *testing.T) {
 		assert.Equal(t, stringSet("TEMPORARY"), items[0]["privileges"])
 		assert.Equal(t, types.StringValue("TABLES"), items[1]["scope"])
 		assert.Equal(t, types.StringValue("analyst"), items[1]["user"])
-		assert.Equal(t, types.StringNull(), items[1]["schema_name"])
+		assert.Equal(t, types.StringNull(), items[1]["schema"])
 		assert.Equal(t, stringSet("INSERT", "SELECT"), items[1]["privileges"])
 		assert.Equal(t, stringSet("SELECT"), items[1]["grant_option_privileges"])
 	}
@@ -58,7 +58,7 @@ func TestGrantsItems(t *testing.T) {
 	if assert.Len(t, items, 2, "datashares hold only SCHEMA and TABLES grants, and other schemas are skipped") {
 		assert.Equal(t, types.StringValue("FUNCTIONS"), items[0]["scope"])
 		assert.Equal(t, types.StringValue("readers"), items[0]["role"])
-		assert.Equal(t, types.StringValue("serving"), items[0]["schema_name"])
+		assert.Equal(t, types.StringValue("serving"), items[0]["schema"])
 		assert.Equal(t, types.StringValue("SCHEMA"), items[1]["scope"])
 		assert.Equal(t, types.StringValue("producer"), items[1]["datashare"])
 		assert.Equal(t, types.StringNull(), items[1]["role"])

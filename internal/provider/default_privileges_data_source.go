@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -20,26 +19,26 @@ var _ = registerDataSource(newDefaultPrivilegesDataSource)
 func newDefaultPrivilegesDataSource() datasource.DataSource {
 	return newCollectionDataSource(collectionSpec{
 		name:          "default_privileges",
-		databaseField: "database_name",
+		databaseField: "database",
 		description: "Lists the default privileges of one local database from `SVV_DEFAULT_PRIVILEGES`, one element per owner, schema, object type, and grantee, without taking ownership. " +
 			"Redshift grants `EXECUTE` on new functions to `PUBLIC` without being asked, until the owner's first `ALTER DEFAULT PRIVILEGES` on functions; " +
 			"that implicit rule is read from `PG_DEFAULT_ACL` and listed as a database-wide `PUBLIC` `FUNCTIONS` element for every such user. " +
 			"Superusers and users with the `ACCESS SYSTEM TABLE` permission see every rule; other users see only the defaults granted to them. " + discoveryLocalScope,
 		filters: map[string]schema.Attribute{
-			"database_name": discoveryDatabaseFilter("default privileges"),
-			"owner":         discoveryFilter("Only the defaults of objects this user creates."),
-			"schema_name":   discoveryFilter("Only the defaults of this schema; database-wide defaults are left out."),
+			"database": discoveryDatabaseFilter("default privileges"),
+			"owner":    discoveryFilter("Only the defaults of objects this user creates."),
+			"schema":   discoveryFilter("Only the defaults of this schema; database-wide defaults are left out."),
 			"object_type": schema.StringAttribute{
 				Optional: true, MarkdownDescription: "Only the defaults of `TABLES` (tables and views), `FUNCTIONS`, or `PROCEDURES`.",
-				Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.OneOf(defaultPrivilegeListedTypes...)},
+				Validators: []validator.String{keywordOneOf(defaultPrivilegeListedTypes...)},
 			},
 			"grantee":      discoveryFilter("Only defaults granted to this identity name; `public` for `PUBLIC`."),
 			"grantee_type": discoveryGranteeTypeFilter(),
 		},
-		element: describedOutputs(collectionElement(newDefaultPrivilegeResource, "database_name", "owner", "schema_name", "object_type", "grantee", "grantee_type", "privileges", "grant_option_privileges"), map[string]string{
-			"database_name":           "Database whose default privileges are listed.",
+		element: describedOutputs(collectionElement(newDefaultPrivilegeResource, "database", "owner", "schema", "object_type", "grantee", "grantee_type", "privileges", "grant_option_privileges"), map[string]string{
+			"database":                "Database whose default privileges are listed.",
 			"owner":                   "User whose future objects receive the privileges.",
-			"schema_name":             "Schema whose future objects receive the privileges; `null` for database-wide defaults.",
+			"schema":                  "Schema whose future objects receive the privileges; `null` for database-wide defaults.",
 			"object_type":             "`TABLES` (tables and views), `FUNCTIONS`, or `PROCEDURES`.",
 			"grantee":                 "Receiving identity name; `public` for `PUBLIC`.",
 			"grantee_type":            "`USER`, `ROLE`, `GROUP`, or `PUBLIC`.",
@@ -47,12 +46,12 @@ func newDefaultPrivilegesDataSource() datasource.DataSource {
 			"grant_option_privileges": "Subset of `privileges` the grantee receives `WITH GRANT OPTION`; only users hold grant options.",
 		}),
 		list: func(ctx context.Context, client *resourceClient, data types.Object) ([]map[string]attr.Value, error) {
-			database, local, err := discoveryLocalDatabase(ctx, client, data, "database_name")
+			database, local, err := discoveryLocalDatabase(ctx, client, data, "database")
 			if err != nil || !local {
 				return []map[string]attr.Value{}, err
 			}
 
-			rows, err := client.selectRows(ctx, database, listDefaultPrivilegesQuery(objectString(data, "owner"), objectString(data, "schema_name"), objectString(data, "grantee")))
+			rows, err := client.selectRows(ctx, database, listDefaultPrivilegesQuery(objectString(data, "owner"), objectString(data, "schema"), objectString(data, "grantee")))
 			if err != nil {
 				return nil, err
 			}
@@ -82,8 +81,8 @@ func defaultPrivilegesItems(database, selectedObjectType, selectedGranteeType st
 	items := make([]map[string]attr.Value, 0, len(groups))
 	for _, group := range groups {
 		items = append(items, map[string]attr.Value{
-			"database_name": types.StringValue(database), "owner": types.StringValue(group.key[0]),
-			"schema_name": grantsNullable(group.key[1]), "object_type": types.StringValue(group.key[2]),
+			"database": types.StringValue(database), "owner": types.StringValue(group.key[0]),
+			"schema": grantsNullable(group.key[1]), "object_type": types.StringValue(group.key[2]),
 			"grantee_type": types.StringValue(group.key[3]), "grantee": types.StringValue(group.key[4]),
 			"privileges": group.fold.privilegeSet(), "grant_option_privileges": group.fold.optionSet(),
 		})

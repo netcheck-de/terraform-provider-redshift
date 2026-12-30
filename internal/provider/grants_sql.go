@@ -24,7 +24,7 @@ func listGrantsStatement(database, schema string) string {
 // carry, or reports false for rows of other identity types. Datashares appear as ds:<name>.
 func grantsRecipient(database, schema string, row sqlclient.Row) (grantModel, string, bool) {
 	data := grantModel{
-		DatabaseName: types.StringValue(database), SchemaName: grantsNullable(schema), Scope: types.StringValue(row["privilege_scope"]),
+		Database: types.StringValue(database), Schema: grantsNullable(schema), Scope: types.StringValue(row["privilege_scope"]),
 		Role: types.StringNull(), User: types.StringNull(), Datashare: types.StringNull(),
 	}
 	name, kind := row["identity_name"], strings.ToLower(row["identity_type"])
@@ -70,7 +70,7 @@ func grantsItems(database, schema, role, user string, rows []sqlclient.Row) []ma
 	for _, group := range groups {
 		data := models[strings.Join(group.key, "\x00")]
 		items = append(items, map[string]attr.Value{
-			"database_name": data.DatabaseName, "schema_name": data.SchemaName, "scope": data.Scope,
+			"database": data.Database, "schema": data.Schema, "scope": data.Scope,
 			"role": data.Role, "user": data.User, "datashare": data.Datashare,
 			"privileges": group.fold.privilegeSet(), "grant_option_privileges": group.fold.optionSet(),
 		})

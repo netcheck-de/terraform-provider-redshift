@@ -40,7 +40,7 @@ type copyJobModel struct {
 	// Source is the monitored S3 prefix.
 	Source types.String `tfsdk:"source"`
 	// IAMRole is the role ARN COPY uses to read the source.
-	IAMRole types.String `tfsdk:"iam_role"`
+	IAMRole types.String `tfsdk:"iam_role_arn"`
 	// Format is the COPY data format keyword, or null for pipe-delimited text.
 	Format types.String `tfsdk:"format"`
 	// FormatArgument is the format's string argument, such as auto for JSON.
@@ -75,6 +75,7 @@ func (r *copyJobResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 	definition := replace
 	nonEmpty := []validator.String{stringvalidator.LengthAtLeast(1)}
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages a `COPY JOB` that loads files newly created under an Amazon S3 prefix into a table.",
 		Attributes: map[string]schema.Attribute{
 			"id":       idAttribute(),
@@ -88,7 +89,7 @@ func (r *copyJobResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				Required: true, PlanModifiers: definition, Validators: []validator.String{stringvalidator.RegexMatches(copyJobSourcePattern, "must start with s3://")},
 				MarkdownDescription: "Amazon S3 prefix the job monitors, such as `s3://bucket/staging/`. Its bucket needs an S3 event integration with the warehouse, also with `auto = false`.",
 			},
-			"iam_role": schema.StringAttribute{
+			"iam_role_arn": schema.StringAttribute{
 				Required: true, PlanModifiers: replace, Validators: []validator.String{stringvalidator.RegexMatches(copyJobRolePattern, "must be an IAM role ARN")},
 				MarkdownDescription: "ARN of an IAM role associated with the warehouse that can read `source`. `COPY JOB` does not support the default role.",
 			},
@@ -132,10 +133,6 @@ func (r *copyJobResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 
 // read checks the binding; a missing database or job is not found.
 func (r *copyJobResource) read(ctx context.Context, data *copyJobModel) (bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return false, err
-	}
-
 	return readCopyJob(ctx, &r.resourceClient, data)
 }
 
@@ -259,7 +256,6 @@ func (r *copyJobResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -273,11 +269,6 @@ func (r *copyJobResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 	// Check ownership before any statement runs; verify would only notice after the ALTER.
-	if err := r.bound(prior.ID, plan.Database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update copy job", err.Error())
-		return
-	}
-
 	statements, err := alterCopyJobStatements(prior, plan)
 	if err == nil {
 		err = r.exec(ctx, plan.Database.ValueString(), statements...)

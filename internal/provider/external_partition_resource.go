@@ -53,6 +53,7 @@ func (r *externalPartitionResource) Metadata(_ context.Context, req resource.Met
 func (r *externalPartitionResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages one partition of a partitioned Redshift Spectrum external table with `ALTER TABLE ... ADD PARTITION`.",
 		Attributes: map[string]schema.Attribute{
 			"id":       idAttribute(),
@@ -86,10 +87,6 @@ func (r *externalPartitionResource) ValidateConfig(ctx context.Context, req reso
 // partitionKeys reads the table's partition keys in key order; an empty result means the table, its schema or its
 // database is gone.
 func (r *externalPartitionResource) partitionKeys(ctx context.Context, data externalPartitionModel) ([]string, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return nil, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, data.Database.ValueString()); err != nil || !exists {
 		return nil, err
 	}
@@ -234,7 +231,6 @@ func (r *externalPartitionResource) Read(ctx context.Context, req resource.ReadR
 	case !found:
 		resp.State.RemoveResource(ctx)
 	default:
-		data.ID = normalizeLegacyIdentity(data.ID, true)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	}
 }

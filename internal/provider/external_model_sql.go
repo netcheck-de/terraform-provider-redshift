@@ -33,7 +33,7 @@ func externalModelIAMRole(role string) (sqlclient.Statement, error) {
 	}
 
 	if !externalFunctionRolePattern.MatchString(role) {
-		return sqlclient.Statement{}, fmt.Errorf("iam_role must be DEFAULT or one IAM role ARN, got %q", role)
+		return sqlclient.Statement{}, fmt.Errorf("iam_role_arn must be DEFAULT or one IAM role ARN, got %q", role)
 	}
 
 	return sqlclient.Lit(role), nil

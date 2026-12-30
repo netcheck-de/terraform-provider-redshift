@@ -1,1 +1,1 @@
--- error: column_name is required only for COLUMN
+-- error: column is required only for COLUMN

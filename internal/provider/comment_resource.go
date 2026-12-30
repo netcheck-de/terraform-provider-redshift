@@ -21,18 +21,18 @@ type commentResource struct {
 type commentModel struct {
 	// ID records the annotated object's identity within the configured warehouse.
 	ID types.String `tfsdk:"id"`
-	// DatabaseName is the local database where COMMENT executes.
-	DatabaseName types.String `tfsdk:"database_name"`
+	// Database is the local database where COMMENT executes.
+	Database types.String `tfsdk:"database"`
 	// ObjectType selects DATABASE, SCHEMA, TABLE, VIEW, COLUMN, or CONSTRAINT.
 	ObjectType types.String `tfsdk:"object_type"`
-	// ObjectName identifies the database, schema, or parent relation of a column or constraint.
-	ObjectName types.String `tfsdk:"object_name"`
-	// SchemaName qualifies table, view, column, and constraint targets.
-	SchemaName types.String `tfsdk:"schema_name"`
-	// ColumnName selects a column annotation within ObjectName.
-	ColumnName types.String `tfsdk:"column_name"`
-	// ConstraintName selects a constraint annotation on the table ObjectName.
-	ConstraintName types.String `tfsdk:"constraint_name"`
+	// Object identifies the database, schema, or parent relation of a column or constraint.
+	Object types.String `tfsdk:"object"`
+	// Schema qualifies table, view, column, and constraint targets.
+	Schema types.String `tfsdk:"schema"`
+	// Column selects a column annotation within Object.
+	Column types.String `tfsdk:"column"`
+	// Constraint selects a constraint annotation on the table Object.
+	Constraint types.String `tfsdk:"constraint"`
 	// Text is the annotation; empty text clears it with IS NULL.
 	Text types.String `tfsdk:"text"`
 }
@@ -49,25 +49,21 @@ func (r *commentResource) Metadata(_ context.Context, req resource.MetadataReque
 
 // Schema defines the target object's immutable identity and mutable annotation text.
 func (r *commentResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	resp.Schema = schema.Schema{MarkdownDescription: "Manages an object's comment independently of its definition. Destroy clears only the annotation.", Attributes: map[string]schema.Attribute{
-		"id":              idAttribute(),
-		"database_name":   privilegeString("Local database containing the target object.", false),
-		"object_type":     privilegeString("Kind of the annotated object: `DATABASE`, `SCHEMA`, `TABLE`, `VIEW`, `COLUMN`, or `CONSTRAINT`.", false, "DATABASE", "SCHEMA", "TABLE", "VIEW", "COLUMN", "CONSTRAINT"),
-		"object_name":     privilegeString("Name of the database or schema itself; for `TABLE` and `VIEW` the relation; for `COLUMN` and `CONSTRAINT` the table that holds it.", false),
-		"schema_name":     privilegeString("Schema of the relation; required for `TABLE`, `VIEW`, `COLUMN`, and `CONSTRAINT`, and rejected for `DATABASE` and `SCHEMA`.", true),
-		"column_name":     privilegeString("Column within `object_name`; required for `COLUMN` and rejected otherwise.", true),
-		"constraint_name": privilegeString("Primary key, unique, or foreign key constraint on the table `object_name`; required for `CONSTRAINT` and rejected otherwise.", true),
-		"text":            schema.StringAttribute{Required: true, MarkdownDescription: "Comment text. An empty string represents no annotation and clears it with `IS NULL`."},
+	resp.Schema = schema.Schema{Version: stateVersion, MarkdownDescription: "Manages an object's comment independently of its definition. Destroy clears only the annotation.", Attributes: map[string]schema.Attribute{
+		"id":          idAttribute(),
+		"database":    privilegeString("Local database containing the target object.", false),
+		"object_type": privilegeString("Kind of the annotated object: `DATABASE`, `SCHEMA`, `TABLE`, `VIEW`, `COLUMN`, or `CONSTRAINT`.", false, "DATABASE", "SCHEMA", "TABLE", "VIEW", "COLUMN", "CONSTRAINT"),
+		"object":      privilegeString("Name of the database or schema itself; for `TABLE` and `VIEW` the relation; for `COLUMN` and `CONSTRAINT` the table that holds it.", false),
+		"schema":      privilegeString("Schema of the relation; required for `TABLE`, `VIEW`, `COLUMN`, and `CONSTRAINT`, and rejected for `DATABASE` and `SCHEMA`.", true),
+		"column":      privilegeString("Column within `object`; required for `COLUMN` and rejected otherwise.", true),
+		"constraint":  privilegeString("Primary key, unique, or foreign key constraint on the table `object`; required for `CONSTRAINT` and rejected otherwise.", true),
+		"text":        schema.StringAttribute{Required: true, MarkdownDescription: "Comment text. An empty string represents no annotation and clears it with `IS NULL`."},
 	}}
-	foldNames(&resp.Schema, "database_name", "schema_name", "object_name", "column_name", "constraint_name")
+	foldNames(&resp.Schema, "database", "schema", "object", "column", "constraint")
 }
 
 // read checks local target existence and retrieves its annotation from the target database.
 func (r *commentResource) read(ctx context.Context, data *commentModel) (bool, error) {
-	if err := r.bound(data.ID, r.database.ValueString()); err != nil {
-		return false, err
-	}
-
 	query, err := readCommentQuery(*data)
 	if err != nil {
 		return false, err
@@ -78,7 +74,7 @@ func (r *commentResource) read(ctx context.Context, data *commentModel) (bool, e
 		return false, err
 	}
 
-	rows, err = r.selectRows(ctx, data.DatabaseName.ValueString(), query)
+	rows, err = r.selectRows(ctx, data.Database.ValueString(), query)
 	if err != nil || len(rows) == 0 {
 		return false, err
 	}
@@ -88,7 +84,6 @@ func (r *commentResource) read(ctx context.Context, data *commentModel) (bool, e
 	}
 
 	data.Text = types.StringValue(rows[0]["text"])
-	data.ID = normalizeLegacyIdentity(data.ID, false)
 
 	return true, nil
 }
@@ -124,7 +119,7 @@ func (r *commentResource) reconcile(ctx context.Context, data commentModel, dele
 		return err
 	}
 
-	if err := r.exec(ctx, data.DatabaseName.ValueString(), statement); err != nil {
+	if err := r.exec(ctx, data.Database.ValueString(), statement); err != nil {
 		return err
 	}
 
@@ -150,17 +145,17 @@ func (r *commentResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	fields := map[string]string{"database_name": data.DatabaseName.ValueString(), "object_type": data.ObjectType.ValueString(), "object_name": data.ObjectName.ValueString()}
-	if !data.SchemaName.IsNull() {
-		fields["schema_name"] = data.SchemaName.ValueString()
+	fields := map[string]string{"database": data.Database.ValueString(), "object_type": data.ObjectType.ValueString(), "object": data.Object.ValueString()}
+	if !data.Schema.IsNull() {
+		fields["schema"] = data.Schema.ValueString()
 	}
 
-	if !data.ColumnName.IsNull() {
-		fields["column_name"] = data.ColumnName.ValueString()
+	if !data.Column.IsNull() {
+		fields["column"] = data.Column.ValueString()
 	}
 
-	if !data.ConstraintName.IsNull() {
-		fields["constraint_name"] = data.ConstraintName.ValueString()
+	if !data.Constraint.IsNull() {
+		fields["constraint"] = data.Constraint.ValueString()
 	}
 
 	data.ID = identity(fields)
@@ -241,7 +236,7 @@ func (r *commentResource) Delete(ctx context.Context, req resource.DeleteRequest
 
 // ImportState restores comment target identity; refresh retrieves the current text.
 func (r *commentResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	importIdentity(ctx, req, resp, "database_name", "object_type", "object_name")
+	importIdentity(ctx, req, resp, "database", "object_type", "object")
 
 	if resp.Diagnostics.HasError() {
 		return
@@ -250,7 +245,7 @@ func (r *commentResource) ImportState(ctx context.Context, req resource.ImportSt
 	var values map[string]string
 
 	_ = json.Unmarshal([]byte(req.ID), &values)
-	for _, field := range []string{"schema_name", "column_name", "constraint_name"} {
+	for _, field := range []string{"schema", "column", "constraint"} {
 		if values[field] != "" {
 			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(field), values[field])...)
 		}

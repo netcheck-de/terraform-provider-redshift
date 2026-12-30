@@ -50,67 +50,67 @@ resource "redshift_group" "readers" { name = "acc_reader_group_%[5]s" }
 
 		return base + `
 resource "redshift_column_grant" "role" {
-  database_name = redshift_database.local.name
-  schema_name = redshift_schema.local.name
-  object_name = "fixture_table"
+  database = redshift_database.local.name
+  schema = redshift_schema.local.name
+  relation = "fixture_table"
   grantee = redshift_role.readers.name
   grantee_type = "ROLE"
   privileges = { SELECT = ["id", "label"], UPDATE = ["label"] }
 }
 resource "redshift_column_grant" "group_view" {
-  database_name = redshift_database.local.name
-  schema_name = redshift_schema.local.name
-  object_name = "fixture_view"
+  database = redshift_database.local.name
+  schema = redshift_schema.local.name
+  relation = "fixture_view"
   grantee = redshift_group.readers.name
   grantee_type = "GROUP"
   privileges = { SELECT = ["label"] }
 }
 resource "redshift_language_grant" "role" {
-  database_name = redshift_database.local.name
-  language_name = "PLPGSQL"
+  database = redshift_database.local.name
+  language = "PLPGSQL"
   grantee = redshift_role.readers.name
   grantee_type = "ROLE"
   privileges = ["USAGE"]
 }
 data "redshift_column_grant" "role" {
-  database_name = redshift_column_grant.role.database_name
-  schema_name = redshift_column_grant.role.schema_name
-  object_name = redshift_column_grant.role.object_name
+  database = redshift_column_grant.role.database
+  schema = redshift_column_grant.role.schema
+  relation = redshift_column_grant.role.relation
   grantee = redshift_column_grant.role.grantee
   grantee_type = redshift_column_grant.role.grantee_type
 }
 data "redshift_language_grant" "role" {
-  database_name = redshift_language_grant.role.database_name
-  language_name = redshift_language_grant.role.language_name
+  database = redshift_language_grant.role.database
+  language = redshift_language_grant.role.language
   grantee = redshift_language_grant.role.grantee
   grantee_type = redshift_language_grant.role.grantee_type
 }
 data "redshift_column_grants" "serving" {
-  database_name = redshift_database.local.name
-  schema_name = redshift_schema.local.name
+  database = redshift_database.local.name
+  schema = redshift_schema.local.name
   depends_on = [redshift_column_grant.role, redshift_column_grant.group_view]
 }
 data "redshift_object_grants" "role" {
-  database_name = redshift_database.local.name
+  database = redshift_database.local.name
   grantee = redshift_role.readers.name
   grantee_type = "ROLE"
   depends_on = [redshift_language_grant.role]
 }
 data "redshift_object_grants" "table" {
-  database_name = redshift_database.local.name
+  database = redshift_database.local.name
   object_type = "TABLE"
-  schema_name = redshift_schema.local.name
-  object_name = "fixture_table"
+  schema = redshift_schema.local.name
+  object = "fixture_table"
   depends_on = [redshift_column_grant.role]
 }
 data "redshift_language_grants" "role" {
-  database_name = redshift_database.local.name
+  database = redshift_database.local.name
   grantee = redshift_role.readers.name
   grantee_type = "ROLE"
   depends_on = [redshift_language_grant.role]
 }
 data "redshift_language_grants" "wrong_type" {
-  database_name = redshift_database.local.name
+  database = redshift_database.local.name
   grantee = redshift_role.readers.name
   grantee_type = "USER"
   depends_on = [redshift_language_grant.role]
@@ -157,11 +157,11 @@ data "redshift_system_grants" "role" {
 				resource.TestCheckTypeSetElemAttr("data.redshift_column_grant.role", "privileges.UPDATE.*", "label"),
 				resource.TestCheckTypeSetElemAttr("data.redshift_language_grant.role", "privileges.*", "USAGE"),
 				resource.TestCheckResourceAttr("data.redshift_column_grants.serving", "column_grants.#", "2"),
-				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_column_grants.serving", "column_grants.*", map[string]string{"object_name": "fixture_table", "grantee_type": "ROLE", "privileges.SELECT.#": "2", "privileges.UPDATE.#": "1"}),
-				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_column_grants.serving", "column_grants.*", map[string]string{"object_name": "fixture_view", "grantee_type": "GROUP", "privileges.SELECT.#": "1"}),
+				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_column_grants.serving", "column_grants.*", map[string]string{"relation": "fixture_table", "grantee_type": "ROLE", "privileges.SELECT.#": "2", "privileges.UPDATE.#": "1"}),
+				resource.TestCheckTypeSetElemNestedAttrs("data.redshift_column_grants.serving", "column_grants.*", map[string]string{"relation": "fixture_view", "grantee_type": "GROUP", "privileges.SELECT.#": "1"}),
 				resource.TestCheckResourceAttr("data.redshift_language_grants.role", "language_grants.#", "1"),
 				resource.TestCheckResourceAttr("data.redshift_language_grants.wrong_type", "language_grants.#", "0"),
-				resource.TestCheckResourceAttr("data.redshift_language_grants.role", "language_grants.0.language_name", "PLPGSQL"),
+				resource.TestCheckResourceAttr("data.redshift_language_grants.role", "language_grants.0.language", "PLPGSQL"),
 				resource.TestCheckResourceAttr("data.redshift_language_grants.role", "language_grants.0.grantee_type", "ROLE"),
 				resource.TestCheckResourceAttr("data.redshift_system_grants.role", "system_grants.#", "1"),
 				resource.TestCheckTypeSetElemAttr("data.redshift_system_grants.role", "system_grants.0.privileges.*", "EXPLAIN RLS"),
@@ -257,15 +257,15 @@ resource "redshift_database" "local" { name = %q }
 
 		return base + `
 resource "redshift_language_grant" "public_plpgsql" {
-  database_name = redshift_database.local.name
-  language_name = "PLPGSQL"
+  database = redshift_database.local.name
+  language = "PLPGSQL"
   grantee = "public"
   grantee_type = "PUBLIC"
   privileges = []
 }
 resource "redshift_language_grant" "public_sql" {
-  database_name = redshift_database.local.name
-  language_name = "SQL"
+  database = redshift_database.local.name
+  language = "SQL"
   grantee = "public"
   grantee_type = "PUBLIC"
   privileges = []

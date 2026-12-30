@@ -10,13 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var _ = registerParity(parityCase{source: newConstraintsDataSource, collection: true, filters: []string{"database", "schema", "table", "constraint_type"}})
+var _ = registerParity(parityCase{source: newConstraintsDataSource, collection: true, filters: []string{"database", "schema", "table", "type"}})
 
 // TestConstraintsDataSource lists key constraints with ordered columns and foreign key targets.
 func TestConstraintsDataSource(t *testing.T) {
 	items := discoveryTranscript(t, "discovery/constraints", "database", newConstraintsDataSource, map[string]string{"database": "analytics"})
 	assert.Equal(t, []string{"orders_pkey", "orders_label_key", "order_lines_order_fkey"}, discoveryNames(items, "name"))
-	assert.Equal(t, []string{"PRIMARY KEY", "UNIQUE", "FOREIGN KEY"}, discoveryNames(items, "constraint_type"))
+	assert.Equal(t, []string{"PRIMARY KEY", "UNIQUE", "FOREIGN KEY"}, discoveryNames(items, "type"))
 	assert.Equal(t, constraintsStrings([]string{"label", "Region"}), items[1]["columns"])
 	assert.True(t, items[0]["referenced_table"].IsNull())
 	assert.True(t, items[0]["referenced_columns"].IsNull())
@@ -26,7 +26,7 @@ func TestConstraintsDataSource(t *testing.T) {
 	assert.Equal(t, constraintsStrings([]string{"id"}), foreign["referenced_columns"])
 	assert.Equal(t, types.StringValue("FOREIGN KEY (order_id) REFERENCES serving.orders(id)"), foreign["definition"])
 
-	items = discoveryTranscript(t, "discovery/constraints", "primary_keys", newConstraintsDataSource, map[string]string{"database": "analytics", "schema": "serving", "table": "orders", "constraint_type": "PRIMARY KEY"})
+	items = discoveryTranscript(t, "discovery/constraints", "primary_keys", newConstraintsDataSource, map[string]string{"database": "analytics", "schema": "serving", "table": "orders", "type": "PRIMARY KEY"})
 	assert.Equal(t, []string{"orders_pkey"}, discoveryNames(items, "name"))
 
 	items = discoveryTranscript(t, "discovery/constraints", "default_database", newConstraintsDataSource, map[string]string{"schema": `Odd"Schema's`})
@@ -40,7 +40,7 @@ func TestConstraintsDataSource(t *testing.T) {
 	})))
 	require.False(t, diagnostics.HasError(), "%v", diagnostics)
 	assert.Equal(t, "analytics", target.Database, "constraints are read inside the listed database")
-	_, _, diagnostics = discoveryRead(t, newConstraintsDataSource, map[string]string{"constraint_type": "CHECK"}, fullCatalog())
+	_, _, diagnostics = discoveryRead(t, newConstraintsDataSource, map[string]string{"type": "CHECK"}, fullCatalog())
 	assert.True(t, diagnostics.HasError(), "an unknown type must not widen the listing")
 
 	discoveryFailures(t, newConstraintsDataSource, nil,

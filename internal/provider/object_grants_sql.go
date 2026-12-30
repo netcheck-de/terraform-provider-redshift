@@ -39,8 +39,8 @@ type objectGrantsFilters struct {
 // objectGrantsFiltersFrom reads the filters of a listing configuration, defaulting the database to the provider's.
 func objectGrantsFiltersFrom(data types.Object, admin string) objectGrantsFilters {
 	filters := objectGrantsFilters{
-		database: objectString(data, "database_name"), objectType: objectString(data, "object_type"),
-		schema: objectString(data, "schema_name"), object: objectString(data, "object_name"),
+		database: objectString(data, "database"), objectType: objectString(data, "object_type"),
+		schema: objectString(data, "schema"), object: objectString(data, "object"),
 		grantee: objectString(data, "grantee"), granteeType: objectString(data, "grantee_type"),
 	}
 	if filters.database == "" {
@@ -83,17 +83,17 @@ func readObjectGrantsStatement(filters objectGrantsFilters) (string, error) {
 	switch kind {
 	case "DATABASE":
 		if filters.schema != "" || filters.object != "" {
-			return "", fmt.Errorf("DATABASE does not accept schema_name or object_name")
+			return "", fmt.Errorf("DATABASE does not accept schema or object")
 		}
 	case "SCHEMA":
 		if filters.schema == "" || filters.object != "" {
-			return "", fmt.Errorf("SCHEMA requires schema_name and does not accept object_name")
+			return "", fmt.Errorf("SCHEMA requires schema and does not accept object")
 		}
 
 		parts = append(parts, filters.schema)
 	default:
 		if filters.schema == "" || filters.object == "" {
-			return "", fmt.Errorf("%s requires schema_name and object_name", kind)
+			return "", fmt.Errorf("%s requires schema and object", kind)
 		}
 
 		parts = append(parts, filters.schema, filters.object)
@@ -157,8 +157,8 @@ func objectGrantsItems(filters objectGrantsFilters, rows []sqlclient.Row) []map[
 		}
 
 		items = append(items, map[string]attr.Value{
-			"database_name": types.StringValue(group.key[0]), "schema_name": grantsNullable(group.key[1]),
-			"object_name": grantsNullable(group.key[2]), "object_type": types.StringValue(group.key[3]),
+			"database": types.StringValue(group.key[0]), "schema": grantsNullable(group.key[1]),
+			"object": grantsNullable(group.key[2]), "object_type": types.StringValue(group.key[3]),
 			"grantee_type": types.StringValue(group.key[4]), "grantee": types.StringValue(group.key[5]),
 			"privileges": group.fold.privilegeSet(), "grant_option_privileges": options,
 		})

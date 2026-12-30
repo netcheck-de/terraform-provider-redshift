@@ -229,6 +229,7 @@ func externalTablePropertiesReplace(ctx context.Context, req planmodifier.MapReq
 func (r *externalTableResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages one Redshift Spectrum external table, created with `CREATE EXTERNAL TABLE` in an external schema. Partitions are managed separately with `redshift_external_partition`.",
 		Attributes: map[string]schema.Attribute{
 			"id":              idAttribute(),
@@ -406,10 +407,6 @@ type externalTableCatalog struct {
 
 // fetch reads the table's catalog state, or nil when the table or its database is gone.
 func (r *externalTableResource) fetch(ctx context.Context, data externalTableModel) (*externalTableCatalog, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return nil, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, data.Database.ValueString()); err != nil || !exists {
 		return nil, err
 	}
@@ -779,7 +776,7 @@ func (r *externalTableResource) Read(ctx context.Context, req resource.ReadReque
 		}
 
 		observed := observeExternalTable(catalog, data, mode)
-		observed.ID = normalizeLegacyIdentity(data.ID, true)
+		observed.ID = data.ID
 		resp.Diagnostics.Append(resp.State.Set(ctx, &observed)...)
 		// The framework always provides private state; direct unit calls do not.
 		if resp.Private != nil {

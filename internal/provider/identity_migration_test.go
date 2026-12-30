@@ -13,12 +13,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestLegacyIdentityRefresh exercises stored state for every resource family, including tuples whose
-// catalogs cannot reconstruct their original identity. Only connection context may disappear from the ID.
-func TestLegacyIdentityRefresh(t *testing.T) {
+// TestLegacyIdentityUpgrade creates every object, gives its ID the warehouse and administration database that IDs held
+// before version 0.5, and requires the state upgrade to restore the current ID. TestStateUpgradeRenamesAttributes covers
+// the resources whose names changed as well.
+func TestLegacyIdentityUpgrade(t *testing.T) {
 	ctx := context.Background()
 
 	for _, test := range lifecycleCases() {
+		typeName := "redshift_" + resourceTypeName(test.new)
+		if _, renamed := stateUpgradeCases[typeName]; renamed {
+			continue
+		}
+
 		t.Run(test.name, func(t *testing.T) {
 			c := test.catalog()
 			if test.absent != nil {
@@ -26,67 +32,52 @@ func TestLegacyIdentityRefresh(t *testing.T) {
 			}
 
 			test.applyPrepare(c, "create")
+
 			r := test.new()
 			configureTestResource(t, r, c)
 			state, diagnostics := applyOperation(t, r, "create", nil, test.model, nil)
 			require.False(t, diagnostics.HasError(), "%v", diagnostics)
 
-			writes := len(c.writes)
-
 			var id types.String
 			require.False(t, state.GetAttribute(ctx, path.Root("id"), &id).HasError())
 
-			var fields map[string]string
-			require.NoError(t, json.Unmarshal([]byte(id.ValueString()), &fields))
+			prior := map[string]string{}
 
-			for _, field := range warehouseIdentityFields {
-				assert.NotContains(t, fields, field)
+			var database types.String
+			if !state.GetAttribute(ctx, path.Root("database"), &database).HasError() {
+				prior["database"] = database.ValueString()
 			}
 
 			for _, field := range warehouseIdentityFields {
-				t.Run(field, func(t *testing.T) {
-					legacy := maps.Clone(fields)
+				prior["id"] = legacyIdentity(t, id.ValueString(), field)
+				encoded, err := json.Marshal(prior)
+				require.NoError(t, err)
+				assert.Equal(t, id.ValueString(), upgradedState(t, test.new, typeName, string(encoded))["id"], field)
 
-					legacy[field] = "warehouse"
-					if legacy["database"] == "" {
-						legacy["database"] = "admin"
-					}
-
-					encoded, err := json.Marshal(legacy)
-					require.NoError(t, err)
-
-					configured := resource.ConfigureResponse{}
-					r.(resource.ResourceWithConfigure).Configure(ctx, resource.ConfigureRequest{ProviderData: providerData{
-						client: c, warehouse: warehouseBinding{field: field, value: types.StringValue("warehouse")}, database: types.StringValue("admin"),
-					}}, &configured)
-					require.False(t, configured.Diagnostics.HasError(), "%v", configured.Diagnostics)
-
-					prior := state
-					require.False(t, prior.SetAttribute(ctx, path.Root("id"), string(encoded)).HasError())
-					refreshed := resource.ReadResponse{State: prior}
-					r.Read(ctx, resource.ReadRequest{State: prior}, &refreshed)
-					require.False(t, refreshed.Diagnostics.HasError(), "%v", refreshed.Diagnostics)
-
-					var normalized types.String
-					require.False(t, refreshed.State.GetAttribute(ctx, path.Root("id"), &normalized).HasError())
-					assert.Equal(t, id, normalized)
-
-					imported := resource.ImportStateResponse{State: emptyState(t, r)}
-					r.(resource.ResourceWithImportState).ImportState(ctx, resource.ImportStateRequest{ID: string(encoded)}, &imported)
-					require.True(t, imported.Diagnostics.HasError(), "legacy IDs are supported only in existing state")
-					assert.Contains(t, imported.Diagnostics.Errors()[0].Detail(), field)
-				})
+				imported := resource.ImportStateResponse{State: emptyState(t, r)}
+				r.(resource.ResourceWithImportState).ImportState(ctx, resource.ImportStateRequest{ID: prior["id"]}, &imported)
+				require.True(t, imported.Diagnostics.HasError(), "legacy IDs are supported only in existing state")
 			}
-
-			// Once normalized, the same tuple is usable through any configured connection method.
-			refreshed := resource.ReadResponse{State: state}
-			r.Read(ctx, resource.ReadRequest{State: state}, &refreshed)
-			require.False(t, refreshed.Diagnostics.HasError(), "%v", refreshed.Diagnostics)
-
-			var normalized types.String
-			require.False(t, refreshed.State.GetAttribute(ctx, path.Root("id"), &normalized).HasError())
-			assert.Equal(t, id, normalized)
-			assert.Len(t, c.writes, writes, "refresh and rejected imports must not mutate SQL objects")
 		})
 	}
+}
+
+// legacyIdentity adds the connection selector and, unless the ID has a database of its own, the administration database.
+func legacyIdentity(t *testing.T, id, field string) string {
+	t.Helper()
+
+	var fields map[string]string
+	require.NoError(t, json.Unmarshal([]byte(id), &fields))
+
+	legacy := maps.Clone(fields)
+
+	legacy[field] = "warehouse"
+	if legacy["database"] == "" {
+		legacy["database"] = "admin"
+	}
+
+	encoded, err := json.Marshal(legacy)
+	require.NoError(t, err)
+
+	return string(encoded)
 }

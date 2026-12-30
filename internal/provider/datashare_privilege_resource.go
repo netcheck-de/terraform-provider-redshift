@@ -15,8 +15,8 @@ var _ = registerResource(newDatasharePrivilegeResource)
 // stay off: REVOKE ON DATASHARE documents no GRANT OPTION FOR form that would remove only the option.
 func newDatasharePrivilegeResource() resource.Resource {
 	attributes := privilegeAttributes()
-	attributes["database_name"] = privilegeString("Local producer database that owns the datashare; grants run in it.", false)
-	attributes["datashare_name"] = privilegeString("Outbound datashare receiving the permissions.", false)
+	attributes["database"] = privilegeString("Local producer database that owns the datashare; grants run in it.", false)
+	attributes["datashare"] = privilegeString("Outbound datashare receiving the permissions.", false)
 	attributes["grantee"] = privilegeString("Receiving user, role, or group name; use `public` with `PUBLIC`.", false)
 	attributes["grantee_type"] = privilegeString("`USER`, `ROLE`, `GROUP`, or `PUBLIC`.", false, "USER", "ROLE", "GROUP", "PUBLIC")
 	attributes["privileges"] = schema.SetAttribute{
@@ -27,7 +27,7 @@ func newDatasharePrivilegeResource() resource.Resource {
 
 	return &privilegeResource{
 		name: "datashare_privilege", attributes: attributes, prepare: datasharePrivilegeTarget,
-		fields: []string{"database_name", "datashare_name", "grantee", "grantee_type"},
-		folded: []string{"database_name", "datashare_name"},
+		fields: []string{"database", "datashare", "grantee", "grantee_type"},
+		folded: []string{"database", "datashare"},
 	}
 }

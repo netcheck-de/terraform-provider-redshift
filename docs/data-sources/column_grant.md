@@ -13,11 +13,11 @@ Reads which columns of one table or view hold `SELECT` and `UPDATE` for one gran
 
 ```terraform
 data "redshift_column_grant" "events" {
-  database_name = "analytics"
-  schema_name   = "reporting"
-  object_name   = "events"
-  grantee       = "analysts"
-  grantee_type  = "ROLE"
+  database     = "analytics"
+  schema       = "reporting"
+  relation     = "events"
+  grantee      = "analysts"
+  grantee_type = "ROLE"
 }
 ```
 
@@ -27,11 +27,11 @@ data "redshift_column_grant" "events" {
 
 ### Required
 
-- `database_name` (String) Local database containing the table or view.
+- `database` (String) Local database containing the table or view.
 - `grantee` (String) Receiving identity name; use `public` for `PUBLIC`.
 - `grantee_type` (String) `ROLE`, `USER`, `GROUP`, or `PUBLIC`.
-- `object_name` (String) Table, view, or materialized view whose columns are granted; late-binding views do not support column privileges.
-- `schema_name` (String) Schema containing the table or view.
+- `relation` (String) Table, view, or materialized view whose columns are granted; late-binding views do not support column privileges.
+- `schema` (String) Schema containing the table or view.
 
 ### Read-Only
 
@@ -50,8 +50,8 @@ SELECT ... FROM svv_column_privileges WHERE namespace_name = '...' AND relation_
 
 ## Read Behavior
 
-`id` (String, computed) is the tuple's JSON identity, using the paired resource's warehouse, provider database,
-`database_name`, `schema_name`, `object_name`, `grantee`, and `grantee_type` keys.
+`id` (String, computed) is the tuple's JSON identity, using the paired resource's `database`, `schema`,
+`relation`, `grantee`, and `grantee_type` keys.
 
 No column grants return an empty map; a missing database, relation, or grantee raises an error. Table-level grants are
 not column grants and are not returned. No grants are adopted, revoked, or added.

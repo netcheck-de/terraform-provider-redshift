@@ -55,8 +55,8 @@ SELECT ... FROM svv_external_schemas WHERE schemaname = 'name';
 
 ## Read Behavior
 
-`id` (String, computed) is the observed external schema's JSON identity, using the same warehouse, owning database, and
-name keys as the paired resource.
+`id` (String, computed) is the observed external schema's JSON identity, using the same owning database and name keys as
+the paired resource.
 
 A missing schema, a schema of an unsupported kind such as a system-table schema, or an incomplete catalog entry is an
 error. Options that the catalog does not record in `esoptions` are `null`.

@@ -30,7 +30,7 @@ terraform {
   required_providers {
     redshift = {
       source  = "netcheck-de/redshift"
-      version = "~> 0.6"
+      version = "~> 0.8"
     }
   }
 }

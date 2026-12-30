@@ -27,8 +27,8 @@ SELECT ... FROM svv_datashares WHERE share_name = 'name' ...;
 
 ## Read Behavior
 
-`id` (String, computed) is the observed datashare's JSON identity, using the same warehouse, producer database, and name
-keys as the paired resource.
+`id` (String, computed) is the observed datashare's JSON identity, using the same producer database and name keys as the
+paired resource.
 
 A missing share, a share owned by another database, or a share managed by another service is an error. The owner,
 share ID, producer account and namespace, and creation time come from

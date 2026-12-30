@@ -14,9 +14,9 @@ func newColumnGrantDataSource() datasource.DataSource {
 	return newCatalogDataSource(catalogSpec{name: "column_grant", factory: newColumnGrantResource, computed: []string{"privileges"}, identityFields: columnGrantFields, lookup: func(ctx context.Context, client *resourceClient, data *types.Object) (bool, error) {
 		attributes := data.Attributes()
 		model := columnGrantModel{
-			ID:           types.StringNull(),
-			DatabaseName: attributes["database_name"].(types.String), SchemaName: attributes["schema_name"].(types.String),
-			ObjectName: attributes["object_name"].(types.String), Grantee: attributes["grantee"].(types.String),
+			ID:       types.StringNull(),
+			Database: attributes["database"].(types.String), Schema: attributes["schema"].(types.String),
+			Relation: attributes["relation"].(types.String), Grantee: attributes["grantee"].(types.String),
 			GranteeType: attributes["grantee_type"].(types.String),
 		}
 

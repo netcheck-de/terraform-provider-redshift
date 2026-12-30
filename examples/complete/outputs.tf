@@ -11,7 +11,7 @@ output "shared_database_metadata" {
     datashare_arn      = data.redshift_database.shared.datashare_arn
     database_type      = data.redshift_database.shared.database_type
     with_permissions   = data.redshift_database.shared.with_permissions
-    share_name         = data.redshift_database.shared.share_name
+    datashare          = data.redshift_database.shared.datashare
     producer_account   = data.redshift_database.shared.producer_account
     producer_namespace = data.redshift_database.shared.producer_namespace
   }

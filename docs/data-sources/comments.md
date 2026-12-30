@@ -13,13 +13,13 @@ Lists the comments on a database and on its schemas, tables, views, columns, and
 
 ```terraform
 data "redshift_comments" "serving_columns" {
-  database_name = "analytics"
-  schema_name   = "serving"
-  object_type   = "COLUMN"
+  database    = "analytics"
+  schema      = "serving"
+  object_type = "COLUMN"
 }
 
 output "column_comments" {
-  value = { for comment in data.redshift_comments.serving_columns.comments : "${comment.object_name}.${comment.column_name}" => comment.text }
+  value = { for comment in data.redshift_comments.serving_columns.comments : "${comment.object}.${comment.column}" => comment.text }
 }
 ```
 
@@ -29,9 +29,9 @@ output "column_comments" {
 
 ### Optional
 
-- `database_name` (String) Database whose comments are listed; defaults to the provider's `database`.
+- `database` (String) Database whose comments are listed; defaults to the provider's `database`.
 - `object_type` (String) Only comments on objects of this type: `DATABASE`, `SCHEMA`, `TABLE`, `VIEW`, `COLUMN`, or `CONSTRAINT`; every type when omitted.
-- `schema_name` (String) Only comments on tables, views, columns, and constraints in this schema; database and schema comments, which have no `schema_name`, are then left out.
+- `schema` (String) Only comments on tables, views, columns, and constraints in this schema; database and schema comments, which have no `schema`, are then left out.
 
 ### Read-Only
 
@@ -43,12 +43,12 @@ output "column_comments" {
 
 Read-Only:
 
-- `column_name` (String) Annotated column of a `COLUMN` comment; `null` otherwise.
-- `constraint_name` (String) Annotated constraint of a `CONSTRAINT` comment; `null` otherwise.
-- `database_name` (String) Database containing the annotated object.
-- `object_name` (String) Name of the database or schema itself; for `TABLE` and `VIEW` the relation; for `COLUMN` and `CONSTRAINT` the table that holds it.
+- `column` (String) Annotated column of a `COLUMN` comment; `null` otherwise.
+- `constraint` (String) Annotated constraint of a `CONSTRAINT` comment; `null` otherwise.
+- `database` (String) Database containing the annotated object.
+- `object` (String) Name of the database or schema itself; for `TABLE` and `VIEW` the relation; for `COLUMN` and `CONSTRAINT` the table that holds it.
 - `object_type` (String) `DATABASE`, `SCHEMA`, `TABLE`, `VIEW`, `COLUMN`, or `CONSTRAINT`.
-- `schema_name` (String) Schema of the table, view, column, or constraint; `null` for database and schema comments.
+- `schema` (String) Schema of the table, view, column, or constraint; `null` for database and schema comments.
 - `text` (String) Comment text.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
@@ -73,9 +73,9 @@ SELECT ... FROM pg_constraint JOIN pg_class ... LEFT JOIN pg_description ... WHE
 
 ## Read Behavior
 
-`database_name` defaults to the provider's `database`, and the read runs in that database. The listing runs one query
-per object type: all six without `object_type`, only the selected one with it. `schema_name` narrows tables, views,
-columns, and constraints to one schema and skips database and schema comments, which have no `schema_name`. `id`
+`database` defaults to the provider's `database`, and the read runs in that database. The listing runs one query
+per object type: all six without `object_type`, only the selected one with it. `schema` narrows tables, views,
+columns, and constraints to one schema and skips database and schema comments, which have no `schema`. `id`
 combines the listed database and configured filters within the warehouse.
 
 Items are ordered by object type in the order `DATABASE`, `SCHEMA`, `TABLE`, `VIEW`, `COLUMN`, `CONSTRAINT`, then by

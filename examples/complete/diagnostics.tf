@@ -56,9 +56,9 @@ data "redshift_configuration" "session_context" {
 
 # SHOW USER LOCKOUT needs a superuser, which the consumer provider's managed administrator secret is.
 data "redshift_user_lockouts" "reader" {
-  provider  = redshift.consumer
-  count     = var.user_lockouts ? 1 : 0
-  user_name = redshift_user.reader.name
+  provider = redshift.consumer
+  count    = var.user_lockouts ? 1 : 0
+  user     = redshift_user.reader.name
 }
 
 # ACCOUNT readback requires the warehouse bound to this provider to host the federated database itself. The alias

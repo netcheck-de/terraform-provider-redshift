@@ -48,8 +48,8 @@ SELECT ... FROM svv_rls_relation WHERE relschema = 'schema' AND relname = 'relat
 
 ## Read Behavior
 
-`id` (String, computed) is the relation's JSON identity, using the same warehouse, database, schema, and relation keys
-as the paired resource.
+`id` (String, computed) is the relation's JSON identity, using the same database, schema, and relation keys as the
+paired resource.
 
 A relation that `svv_rls_relation` does not list reports RLS off, `AND`, and RLS on for datashares. A missing relation
 or database is an error.

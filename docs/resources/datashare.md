@@ -42,11 +42,11 @@ resource "redshift_datashare" "analytics" {
 ### Read-Only
 
 - `created_at` (String) Creation timestamp reported by `SVV_DATASHARES`, as text without a time zone.
+- `datashare_id` (Number) Numeric datashare ID reported by `SVV_DATASHARES`.
 - `id` (String) JSON import identity within the configured warehouse; independent of connection method and Data API execution history.
 - `owner` (String) Database user owning the datashare: the user that ran `CREATE DATASHARE`. Read-only, because `ALTER DATASHARE` has no `OWNER TO` clause.
 - `producer_account` (String) AWS account ID of the producer namespace.
 - `producer_namespace` (String) Producer namespace UUID; with `producer_account` and `name` it identifies the datashare ARN.
-- `share_id` (Number) Numeric datashare ID reported by `SVV_DATASHARES`.
 <!-- markdownlint-enable MD012 MD013 MD022 MD033 -->
 
 ## SQL Statements
@@ -69,7 +69,7 @@ DROP DATASHARE name;
 Deletion uses `DROP DATASHARE` without cascading into the producer database. Schema/table membership, account usage
 grants, and `ALTER`/`SHARE` permissions for SQL identities are managed by separate provider resources.
 
-`owner`, `share_id`, `producer_account`, `producer_namespace`, and `created_at` are read from
+`owner`, `datashare_id`, `producer_account`, `producer_namespace`, and `created_at` are read from
 [SVV_DATASHARES](https://docs.aws.amazon.com/redshift/latest/dg/r_SVV_DATASHARES.html), with the owner's name resolved
 through `pg_user`. The owner is the user that ran `CREATE DATASHARE`; it is read-only because
 [ALTER DATASHARE](https://docs.aws.amazon.com/redshift/latest/dg/r_ALTER_DATASHARE.html) has no `OWNER TO` clause.
@@ -89,7 +89,7 @@ does not carry over to the new one.
 | `name`                                                 | replaces the datashare: the provider never renames a share                         |
 | `publicly_accessible` changed, or removed while `true` | `ALTER DATASHARE ... SET PUBLICACCESSIBLE`; an omitted value is `false`            |
 
-`owner`, `share_id`, `producer_account`, `producer_namespace`, and `created_at` are read-only and never plan a change.
+`owner`, `datashare_id`, `producer_account`, `producer_namespace`, and `created_at` are read-only and never plan a change.
 
 **Drift.** Refresh compares `publicly_accessible` with the state and records the read-only attributes. An accessibility
 changed outside Terraform is set back with `ALTER DATASHARE ... SET PUBLICACCESSIBLE`. A share, or its database,

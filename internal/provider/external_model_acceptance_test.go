@@ -67,12 +67,12 @@ func TestAccExternalModelImportAdoption(t *testing.T) {
 			settings, found, err := readExternalModelCatalog(context.Background(), &catalogClient, database, f.schema, "imported_model")
 			require.NoError(t, err)
 			require.True(t, found, "EXECUTE on the model must make it catalog-visible")
-			t.Logf("%s: SHOW MODEL response_type=%q iam_role_visible=%t", scenario.name, settings["response_type"], settings["iam_role"] != "")
+			t.Logf("%s: SHOW MODEL response_type=%q iam_role_visible=%t", scenario.name, settings["response_type"], settings["iam_role_arn"] != "")
 
 			if scenario.nonowner {
-				assert.Empty(t, settings["iam_role"], "non-owner catalog must not reveal the IAM role")
+				assert.Empty(t, settings["iam_role_arn"], "non-owner catalog must not reveal the IAM role")
 			} else {
-				assert.NotEmpty(t, settings["iam_role"], "owner must see the role")
+				assert.NotEmpty(t, settings["iam_role_arn"], "owner must see the role")
 			}
 
 			configuration := func(response string) string {
@@ -82,7 +82,7 @@ resource "redshift_external_model" "imported" {
  schema = %q
  name = "imported_model"
  function = "infer_model"
- iam_role = %q
+ iam_role_arn = %q
  model_id = "amazon.nova-lite-v1:0"
  request_type = "UNIFIED"
  response_type = %q
@@ -100,9 +100,9 @@ data "redshift_models" "observed" {
 				if grantee != "" {
 					text += fmt.Sprintf(`
 data "redshift_object_grant" "model" {
- database_name = %q
- schema_name = %q
- object_name = "imported_model"
+ database = %q
+ schema = %q
+ object = "imported_model"
  object_type = "MODEL"
  grantee = %q
  grantee_type = "USER"
@@ -116,12 +116,12 @@ data "redshift_object_grant" "model" {
 
 			checks := []resource.TestCheckFunc{
 				resource.TestCheckResourceAttr(address, "response_type", scenario.response),
-				resource.TestCheckResourceAttr(address, "iam_role", os.Getenv("REDSHIFT_ACC_MODEL_ROLE")),
+				resource.TestCheckResourceAttr(address, "iam_role_arn", os.Getenv("REDSHIFT_ACC_MODEL_ROLE")),
 				resource.TestCheckResourceAttr("data.redshift_models.observed", "models.#", "1"),
 				resource.TestCheckResourceAttr("data.redshift_external_model.observed", "model_id", "amazon.nova-lite-v1:0"),
 			}
 			if scenario.nonowner {
-				checks = append(checks, resource.TestCheckNoResourceAttr("data.redshift_external_model.observed", "iam_role"), resource.TestCheckResourceAttr("data.redshift_object_grant.model", "privileges.0", "EXECUTE"))
+				checks = append(checks, resource.TestCheckNoResourceAttr("data.redshift_external_model.observed", "iam_role_arn"), resource.TestCheckResourceAttr("data.redshift_object_grant.model", "privileges.0", "EXECUTE"))
 			}
 
 			steps := []resource.TestStep{

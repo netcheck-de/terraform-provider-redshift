@@ -21,10 +21,10 @@ func newCopyJobsDataSource() datasource.DataSource {
 		filters: map[string]schema.Attribute{
 			"database": discoveryDatabaseFilter("copy jobs"),
 		},
-		element: describedOutputs(collectionElement(newCopyJobResource, "database", "name", "iam_role", "auto"), map[string]string{
-			"name":     copyJobOutputDescriptions["name"],
-			"iam_role": copyJobOutputDescriptions["iam_role"],
-			"auto":     copyJobOutputDescriptions["auto"],
+		element: describedOutputs(collectionElement(newCopyJobResource, "database", "name", "iam_role_arn", "auto"), map[string]string{
+			"name":         copyJobOutputDescriptions["name"],
+			"iam_role_arn": copyJobOutputDescriptions["iam_role_arn"],
+			"auto":         copyJobOutputDescriptions["auto"],
 		}),
 		list: func(ctx context.Context, client *resourceClient, filters types.Object) ([]map[string]attr.Value, error) {
 			database, local, err := discoveryLocalDatabase(ctx, client, filters, "database")
@@ -46,7 +46,7 @@ func newCopyJobsDataSource() datasource.DataSource {
 
 				items = append(items, map[string]attr.Value{
 					"database": types.StringValue(database), "name": types.StringValue(strings.TrimSpace(row["job_name"])),
-					"iam_role": types.StringValue(strings.TrimSpace(row["iam_role"])), "auto": types.BoolValue(auto),
+					"iam_role_arn": types.StringValue(strings.TrimSpace(row["iam_role"])), "auto": types.BoolValue(auto),
 				})
 			}
 

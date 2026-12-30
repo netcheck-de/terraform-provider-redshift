@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/boolvalidator"
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -29,8 +28,8 @@ type datashareMembershipModel struct {
 	Datashare types.String `tfsdk:"datashare"`
 	// Schema is the shared schema whose members are owned.
 	Schema types.String `tfsdk:"schema"`
-	// Kind selects TABLES or FUNCTIONS.
-	Kind types.String `tfsdk:"kind"`
+	// ObjectType selects TABLES or FUNCTIONS.
+	ObjectType types.String `tfsdk:"object_type"`
 	// All acknowledges exclusive ownership and reports whether every current member is shared.
 	All types.Bool `tfsdk:"all"`
 }
@@ -49,14 +48,15 @@ func (r *datashareMembershipResource) Metadata(_ context.Context, req resource.M
 func (r *datashareMembershipResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Exclusively owns all current table/view or SQL-function memberships in one producer share/schema. Requires a SQL superuser for every managed read and mutation, so partial catalog visibility cannot be mistaken for complete ownership. Not a snapshot. Do not combine with explicit members or scoped grants for the same kind, or with `include_new = true`. Destroy removes every current member of the selected kind, including externally added members.",
 		Attributes: map[string]schema.Attribute{
-			"id":        idAttribute(),
-			"database":  schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Local producer database."},
-			"datashare": schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Producer datashare name."},
-			"schema":    schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Schema already included in the share, with `include_new = false`. Periods in schema or source member names are unsupported because the membership catalog does not quote qualification."},
-			"kind":      schema.StringAttribute{Required: true, PlanModifiers: replace, Validators: []validator.String{stringvalidator.OneOf("TABLES", "FUNCTIONS")}, MarkdownDescription: "`TABLES` includes tables and views; `FUNCTIONS` includes SQL UDF overloads. Exclusive ownership covers this whole kind in the share/schema."},
-			"all":       schema.BoolAttribute{Required: true, Validators: []validator.Bool{boolvalidator.Equals(true)}, MarkdownDescription: "Must be `true` to acknowledge exclusive ownership. Refresh reports `false` when any current source object of this kind is not shared; the next apply adds all current objects. An empty schema is fully covered."},
+			"id":          idAttribute(),
+			"database":    schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Local producer database."},
+			"datashare":   schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Producer datashare name."},
+			"schema":      schema.StringAttribute{Required: true, PlanModifiers: replace, MarkdownDescription: "Schema already included in the share, with `include_new = false`. Periods in schema or source member names are unsupported because the membership catalog does not quote qualification."},
+			"object_type": schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{replaceKeyword()}, Validators: []validator.String{keywordOneOf("TABLES", "FUNCTIONS")}, MarkdownDescription: "`TABLES` includes tables and views; `FUNCTIONS` includes SQL UDF overloads. Exclusive ownership covers this whole kind in the share/schema."},
+			"all":         schema.BoolAttribute{Required: true, Validators: []validator.Bool{boolvalidator.Equals(true)}, MarkdownDescription: "Must be `true` to acknowledge exclusive ownership. Refresh reports `false` when any current source object of this kind is not shared; the next apply adds all current objects. An empty schema is fully covered."},
 		},
 	}
 	foldNames(&resp.Schema, "database", "datashare", "schema")
@@ -82,7 +82,7 @@ func (r *datashareMembershipResource) ValidateConfig(ctx context.Context, req re
 		resp.Diagnostics.AddError("Invalid exclusive datashare membership", "exclusive membership cannot distinguish catalog names for a schema containing a period")
 	}
 
-	if !data.Kind.IsUnknown() && data.Kind.ValueString() != "TABLES" && data.Kind.ValueString() != "FUNCTIONS" {
+	if !data.ObjectType.IsUnknown() && data.ObjectType.ValueString() != "TABLES" && data.ObjectType.ValueString() != "FUNCTIONS" {
 		resp.Diagnostics.AddError("Invalid exclusive datashare membership", "kind must be TABLES or FUNCTIONS")
 	}
 
@@ -102,10 +102,6 @@ func (r *datashareMembershipResource) ValidateConfig(ctx context.Context, req re
 // readManaged proves visibility before interpreting a missing parent or an empty candidate set. The administration
 // database remains usable when the producer database is gone, so genuine deletion can still remove managed state.
 func (r *datashareMembershipResource) readManaged(ctx context.Context, data *datashareMembershipModel) (bool, bool, int, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return false, false, 0, err
-	}
-
 	rows, err := r.selectRows(ctx, r.database.ValueString(), readDatashareMembershipSuperuserQuery())
 	if err != nil {
 		return false, false, 0, err
@@ -281,7 +277,7 @@ func (r *datashareMembershipResource) Create(ctx context.Context, req resource.C
 		return
 	}
 
-	data.ID = identity(map[string]string{"database": data.Database.ValueString(), "datashare": data.Datashare.ValueString(), "schema": data.Schema.ValueString(), "kind": data.Kind.ValueString()})
+	data.ID = identity(map[string]string{"database": data.Database.ValueString(), "datashare": data.Datashare.ValueString(), "schema": data.Schema.ValueString(), "object_type": data.ObjectType.ValueString()})
 	data.All = types.BoolValue(true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 
@@ -318,7 +314,6 @@ func (r *datashareMembershipResource) Read(ctx context.Context, req resource.Rea
 		resp.Diagnostics.AddWarning("Incompatible future-object inclusion", "Set include_new = false on the datashare schema before changing or destroying its exclusive membership owner.")
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -389,5 +384,13 @@ func (r *datashareMembershipResource) Delete(ctx context.Context, req resource.D
 
 // ImportState adopts the exclusive tuple, not an unrecoverable historical snapshot.
 func (r *datashareMembershipResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	importIdentity(ctx, req, resp, "database", "datashare", "schema", "kind")
+	importIdentity(ctx, req, resp, "database", "datashare", "schema", "object_type")
+}
+
+// datashareMembershipRenamed maps the attribute and ID key that version 0.8 retired.
+var datashareMembershipRenamed = map[string]string{"kind": "object_type"}
+
+// UpgradeState renames the attributes and ID keys of state written before version 0.8.
+func (r *datashareMembershipResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return stateUpgraders(datashareMembershipRenamed, nil)
 }

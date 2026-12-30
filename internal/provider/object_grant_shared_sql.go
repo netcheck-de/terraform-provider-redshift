@@ -21,7 +21,7 @@ func objectGrantConfigAllowed(data types.Object) ([]sqlclient.Keyword, error) {
 	}
 
 	kind := objectString(data, "object_type")
-	if objectString(data, "database_type") == "shared" && (kind == "DATABASE" || kind == "SCHEMA") {
+	if objectString(data, "database_type") == databaseTypeShared && (kind == "DATABASE" || kind == "SCHEMA") {
 		return []sqlclient.Keyword{"USAGE"}, nil
 	}
 
@@ -31,7 +31,7 @@ func objectGrantConfigAllowed(data types.Object) ([]sqlclient.Keyword, error) {
 // validateObjectGrantConfig checks only known selectors, even when generated database or grantee names are unknown.
 func validateObjectGrantConfig(data types.Object) error {
 	kind := objectString(data, "object_type")
-	if objectString(data, "database_type") == "shared" && privilegeFieldsKnown(data, "arguments") && objectString(data, "arguments") != "" {
+	if objectString(data, "database_type") == databaseTypeShared && len(objectGrantArguments(data)) != 0 {
 		return fmt.Errorf("shared routine grants are name-wide, not overload-specific; omit arguments")
 	}
 
@@ -44,42 +44,42 @@ func validateObjectGrantConfig(data types.Object) error {
 	}
 
 	if privilegeFieldsKnown(data, "database_type") && objectString(data, "database_type") != "" {
-		if objectString(data, "database_type") != "shared" || !slices.Contains(sharedObjectGrantKinds, kind) {
+		if objectString(data, "database_type") != databaseTypeShared || !slices.Contains(sharedObjectGrantKinds, kind) {
 			return fmt.Errorf("shared object grants support only DATABASE, SCHEMA, TABLE, FUNCTION, PROCEDURE, ALL TABLES, ALL FUNCTIONS, and ALL PROCEDURES")
 		}
 	}
 
-	if privilegeFieldsKnown(data, "arguments") && objectString(data, "arguments") != "" && kind != "FUNCTION" && kind != "PROCEDURE" {
+	if len(objectGrantArguments(data)) != 0 && kind != "FUNCTION" && kind != "PROCEDURE" {
 		return fmt.Errorf("arguments is only valid for FUNCTION and PROCEDURE")
 	}
 
-	if privilegeFieldsKnown(data, "arguments") && (kind == "FUNCTION" || kind == "PROCEDURE") {
-		if _, err := objectGrantSignature(objectString(data, "arguments")); err != nil {
+	if objectGrantArgumentsKnown(data) && (kind == "FUNCTION" || kind == "PROCEDURE") {
+		if _, err := objectGrantSignature(objectGrantArguments(data)); err != nil {
 			return err
 		}
 	}
 
 	named := kind == "TABLE" || kind == "FUNCTION" || kind == "PROCEDURE" || kind == "MODEL" || kind == "TEMPLATE"
 
-	if privilegeFieldsKnown(data, "schema_name") {
-		schema := objectString(data, "schema_name")
+	if privilegeFieldsKnown(data, "schema") {
+		schema := objectString(data, "schema")
 		if kind == "DATABASE" && schema != "" {
-			return fmt.Errorf("DATABASE does not accept schema_name or object_name")
+			return fmt.Errorf("DATABASE does not accept schema or object")
 		}
 
 		if kind != "DATABASE" && schema == "" {
-			return fmt.Errorf("schema_name is required for %s", kind)
+			return fmt.Errorf("schema is required for %s", kind)
 		}
 	}
 
-	if privilegeFieldsKnown(data, "object_name") {
-		name := objectString(data, "object_name")
+	if privilegeFieldsKnown(data, "object") {
+		name := objectString(data, "object")
 		if named && name == "" {
-			return fmt.Errorf("object_name is required for %s", kind)
+			return fmt.Errorf("object is required for %s", kind)
 		}
 
 		if !named && name != "" {
-			return fmt.Errorf("%s does not accept object_name", kind)
+			return fmt.Errorf("%s does not accept object", kind)
 		}
 	}
 
@@ -100,7 +100,7 @@ func sharedObjectGrantTarget(data types.Object) (privilegeTarget, error) {
 		return privilegeTarget{}, err
 	}
 
-	database, schema, name, kind := objectString(data, "database_name"), objectString(data, "schema_name"), objectString(data, "object_name"), objectString(data, "object_type")
+	database, schema, name, kind := objectString(data, "database"), objectString(data, "schema"), objectString(data, "object"), objectString(data, "object_type")
 	queries := []sqlclient.Query{grantDatabaseTypeQuery(database).Where("database_type = 'shared'")}
 	parts := []string{database}
 	allowed := []sqlclient.Keyword{"USAGE"}

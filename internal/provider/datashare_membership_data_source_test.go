@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-var _ = registerParity(parityCase{source: newDatashareMembershipDataSource, resource: newDatashareMembershipResource, selectors: []string{"database", "datashare", "schema", "kind"}})
+var _ = registerParity(parityCase{source: newDatashareMembershipDataSource, resource: newDatashareMembershipResource, selectors: []string{"database", "datashare", "schema", "object_type"}})
 
 // TestDatashareMembershipLookup reports full coverage for the tables and functions of a schema whose objects are all
 // shared.
@@ -16,7 +16,7 @@ func TestDatashareMembershipLookup(t *testing.T) {
 	for _, kind := range []string{"TABLES", "FUNCTIONS"} {
 		c := fullCatalog()
 		c.includeNew = false
-		exerciseCatalogLookup(t, newDatashareMembershipDataSource, map[string]string{"database": "admin", "datashare": "producer", "schema": "serving", "kind": kind}, map[string]attr.Value{"exists": types.BoolValue(true), "all": types.BoolValue(true)}, c)
+		exerciseCatalogLookup(t, newDatashareMembershipDataSource, map[string]string{"database": "admin", "datashare": "producer", "schema": "serving", "object_type": kind}, map[string]attr.Value{"exists": types.BoolValue(true), "all": types.BoolValue(true)}, c)
 	}
 }
 
@@ -28,7 +28,7 @@ func TestDatashareMembershipRestrictedLookupIsObservational(t *testing.T) {
 	f.restricted = true
 	f.bulkCandidates["TABLES"], f.bulkMembers["TABLES"] = nil, nil
 
-	exerciseCatalogLookup(t, newDatashareMembershipDataSource, map[string]string{"database": "admin", "datashare": "producer", "schema": "serving", "kind": "TABLES"}, map[string]attr.Value{"exists": types.BoolValue(true), "all": types.BoolValue(true)}, c)
+	exerciseCatalogLookup(t, newDatashareMembershipDataSource, map[string]string{"database": "admin", "datashare": "producer", "schema": "serving", "object_type": "TABLES"}, map[string]attr.Value{"exists": types.BoolValue(true), "all": types.BoolValue(true)}, c)
 }
 
 // TestDatashareMembershipLookupDescriptionsAreObservational keeps resource-only requirements, such as all = true and

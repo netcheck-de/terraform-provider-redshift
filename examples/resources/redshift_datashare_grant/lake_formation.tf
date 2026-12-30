@@ -1,7 +1,7 @@
 resource "redshift_datashare_grant" "lake_formation" {
   database         = redshift_datashare.producer.database
   datashare        = redshift_datashare.producer.name
-  account_id       = var.lake_formation_account_id
+  consumer_account = var.lake_formation_account_id
   via_data_catalog = true
 }
 

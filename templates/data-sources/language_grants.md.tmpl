@@ -32,10 +32,10 @@ SELECT ... FROM svv_language_privileges WHERE language_name IN ('sql', 'plpgsql'
 
 ## Read Behavior
 
-The view reports only the current database, so the listing runs in `database_name`. It lists only explicit grants:
+The view reports only the current database, so the listing runs in `database`. It lists only explicit grants:
 `PUBLIC` holds `USAGE` on both languages by default, which may have no element until it is revoked. Other languages are
 left out. `grantee_type` tells a user and a role of the same name apart. Superusers and users with the
 `ACCESS SYSTEM TABLE` permission see every grant; other users see only the identities they have access to or own. `id`
-is the listing's provider-relative JSON identity: the target `database_name` and the configured filters.
+is the listing's provider-relative JSON identity: the target `database` and the configured filters.
 
 A database that does not exist or is not local, such as a datashare consumer database, lists nothing.

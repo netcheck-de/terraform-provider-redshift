@@ -1,1 +1,1 @@
--- error: specify exactly one of account_id and namespace_id
+-- error: specify exactly one of consumer_account and consumer_namespace

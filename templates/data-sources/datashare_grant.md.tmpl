@@ -6,8 +6,8 @@ description: Checks explicit SQL share usage granted to a consumer account or na
 
 # redshift_datashare_grant (Data Source)
 
-Checks SQL account- or namespace-level datashare usage. Specify exactly one of `account_id` and `namespace_id`.
-This does not verify AWS authorization or consumer association. See AWS
+Checks SQL account- or namespace-level datashare usage. Specify exactly one of `consumer_account` and
+`consumer_namespace`. This does not verify AWS authorization or consumer association. See AWS
 [GRANT](https://docs.aws.amazon.com/redshift/latest/dg/r_GRANT.html#grant-datashare-syntax).
 
 ## Example Usage
@@ -32,9 +32,8 @@ SELECT ... FROM svv_datashare_consumers WHERE share_name = 'datashare' ...;
 Exactly one consumer selector is required. A namespace UUID may be unknown during planning; the lookup is deferred
 until its value resolves.
 
-`id` (String, computed) is the relationship's JSON identity, using the same warehouse, producer database, datashare, and
-selected `account_id` or `namespace_id` key as the paired resource, plus `via_data_catalog` when it is `true`. Existing
-account identities retain their format.
+`id` (String, computed) is the relationship's JSON identity, using the same producer database, datashare, and selected
+`consumer_account` or `consumer_namespace` key as the paired resource, plus `via_data_catalog` when it is `true`.
 It is `null` when `exists` is `false`.
 
 Absent SQL grants return `false`. Missing databases and catalog errors raise errors. No SQL grants or AWS resources

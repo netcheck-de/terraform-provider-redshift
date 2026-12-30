@@ -1,1 +1,1 @@
--- error: schema_name is required for CONSTRAINT
+-- error: schema is required for CONSTRAINT

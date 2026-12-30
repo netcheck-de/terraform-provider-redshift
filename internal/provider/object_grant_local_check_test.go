@@ -17,7 +17,7 @@ func TestObjectGrantLocalChecks(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			r := newObjectGrantResource().(*privilegeResource)
 			target, err := r.prepare(privilegeObject(t, r, map[string]string{
-				"database_name": "warehouse", "schema_name": "serving", "object_name": "csv_load", "object_type": kind,
+				"database": "warehouse", "schema": "serving", "object": "csv_load", "object_type": kind,
 				"grantee_type": "USER", "grantee": "loader",
 			}))
 			require.NoError(t, err)

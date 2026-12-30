@@ -13,7 +13,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -62,21 +61,14 @@ func (r *maskingPolicyAttachmentResource) Metadata(_ context.Context, req resour
 
 // maskingAttachmentString defines an immutable nonempty identity string.
 func maskingAttachmentString(description string, choices ...string) schema.StringAttribute {
-	validators := []validator.String{stringvalidator.LengthAtLeast(1)}
-	if len(choices) != 0 {
-		validators = append(validators, stringvalidator.OneOf(choices...))
-	}
-
-	return schema.StringAttribute{
-		Required: true, MarkdownDescription: description, Validators: validators,
-		PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
-	}
+	return privilegeString(description, false, choices...)
 }
 
 // Schema defines the attachment identity, its optional input mapping, and its in-place priority.
 func (r *maskingPolicyAttachmentResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	nonEmpty := []validator.List{listvalidator.SizeAtLeast(1), listvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1))}
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Attaches a dynamic data masking policy to columns of one relation for one user, role, or `PUBLIC`. Attaching a policy does not need any table-level setting; Redshift masks the columns for the recipient right away.",
 		Attributes: map[string]schema.Attribute{
 			"id":           idAttribute(),
@@ -107,10 +99,6 @@ func (r *maskingPolicyAttachmentResource) Schema(_ context.Context, _ resource.S
 
 // read refreshes the attachment's inputs and priority from the catalog; a missing database or row is not found.
 func (r *maskingPolicyAttachmentResource) read(ctx context.Context, data *maskingPolicyAttachmentModel) (bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return false, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, data.Database.ValueString()); err != nil || !exists {
 		return false, err
 	}
@@ -234,7 +222,6 @@ func (r *maskingPolicyAttachmentResource) Read(ctx context.Context, req resource
 		return
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 

@@ -11,7 +11,7 @@ import (
 var _ = registerDataSource(newExternalModelDataSource)
 
 // externalModelLookupSettings are the outputs SHOW MODEL may report; each is null when its key is absent.
-var externalModelLookupSettings = []string{"function", "iam_role", "model_id", "prompt", "suffix", "request_type", "response_type"}
+var externalModelLookupSettings = []string{"function", "iam_role_arn", "model_id", "prompt", "suffix", "request_type", "response_type"}
 
 // newExternalModelDataSource reads what SHOW MODEL reports about a model without managing it.
 func newExternalModelDataSource() datasource.DataSource {
@@ -26,7 +26,7 @@ func newExternalModelDataSource() datasource.DataSource {
 		found, err := (&externalModelResource{*client}).read(ctx, &model)
 		if err == nil && found {
 			for name, value := range map[string]attr.Value{
-				"function": model.Function, "iam_role": model.IAMRole, "model_id": model.ModelID, "prompt": model.Prompt, "suffix": model.Suffix,
+				"function": model.Function, "iam_role_arn": model.IAMRole, "model_id": model.ModelID, "prompt": model.Prompt, "suffix": model.Suffix,
 				"request_type": model.RequestType, "response_type": model.ResponseType, "owner": model.Owner,
 			} {
 				lookupValue(data, name, value)
@@ -36,7 +36,7 @@ func newExternalModelDataSource() datasource.DataSource {
 		return found, err
 	}}), map[string]string{
 		"function":      "Name of the model's inference function, without its schema; `null` when `SHOW MODEL` does not report it.",
-		"iam_role":      "IAM role the model uses, as `SHOW MODEL` reports it to the model's owner; `null` otherwise.",
+		"iam_role_arn":  "IAM role the model uses, as `SHOW MODEL` reports it to the model's owner; `null` otherwise.",
 		"model_id":      "Amazon Bedrock model ID; `null` when `SHOW MODEL` does not report it.",
 		"prompt":        "Static prompt prefix; `null` when unset or not reported.",
 		"suffix":        "Static prompt suffix; `null` when unset or not reported.",

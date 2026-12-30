@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -108,6 +109,7 @@ func materializedViewReplaceString() planmodifier.String {
 // Schema defines the materialized view identity, its creation-only query and backup, and its in-place settings.
 func (r *materializedViewResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Manages a materialized view stored in Redshift. Refreshing its data is an action and is not managed.",
 		Attributes: map[string]schema.Attribute{
 			"id":       idAttribute(),
@@ -123,9 +125,9 @@ func (r *materializedViewResource) Schema(ctx context.Context, _ resource.Schema
 				PlanModifiers: []planmodifier.String{materializedViewReplaceString()},
 			},
 			"backup": schema.BoolAttribute{
-				Optional: true,
-				MarkdownDescription: "Include the materialized view in snapshots (`BACKUP YES`) or not (`BACKUP NO`); unset uses the server " +
-					"default, `YES`. Not reported by a documented catalog view, so it is not read back. " + materializedViewAdoptionNote,
+				Optional: true, Computed: true, Default: booldefault.StaticBool(true),
+				MarkdownDescription: "Whether snapshots include the materialized view (`BACKUP YES`, the default) or not (`BACKUP NO`). " +
+					"Not reported by a documented catalog view, so it is not read back. " + materializedViewAdoptionNote,
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplaceIf(func(ctx context.Context, req planmodifier.BoolRequest, resp *boolplanmodifier.RequiresReplaceIfFuncResponse) {
 					resp.RequiresReplace = materializedViewReplaces(ctx, req.StateValue, req.Private)
 				}, materializedViewReplaceDescription, materializedViewReplaceDescription)},
@@ -156,7 +158,7 @@ func (r *materializedViewResource) Schema(ctx context.Context, _ resource.Schema
 					"style": schema.StringAttribute{
 						Optional:            true,
 						MarkdownDescription: "Distribution style: `EVEN`, `ALL`, or `KEY`. Omitted, it is `KEY` when `key` is set. `KEY` requires `key`.",
-						Validators:          []validator.String{stringvalidator.OneOf("EVEN", "ALL", "KEY")},
+						Validators:          []validator.String{keywordOneOf("EVEN", "ALL", "KEY")},
 					},
 					"key": schema.StringAttribute{
 						Optional:            true,
@@ -219,10 +221,6 @@ func (observed materializedViewCatalog) warnHidden(diagnostics *diag.Diagnostics
 
 // read checks the binding and reads the materialized view from pg_views and SVV_MV_INFO.
 func (r *materializedViewResource) read(ctx context.Context, data materializedViewModel) (materializedViewCatalog, bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return materializedViewCatalog{}, false, err
-	}
-
 	entry, found, err := readViewCatalog(ctx, &r.resourceClient, data.Database.ValueString(), data.Schema.ValueString(), data.Name.ValueString())
 	if err != nil || !found {
 		return materializedViewCatalog{}, false, err
@@ -397,7 +395,6 @@ func (r *materializedViewResource) Read(ctx context.Context, req resource.ReadRe
 		data.Query, data.DefinitionFingerprint = reconcileDefinition(data.Query, data.DefinitionFingerprint, observed.view.definition)
 	}
 
-	data.ID = normalizeLegacyIdentity(data.ID, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -494,4 +491,21 @@ func (r *materializedViewResource) ImportState(ctx context.Context, req resource
 	if !resp.Diagnostics.HasError() && resp.Private != nil {
 		resp.Diagnostics.Append(resp.Private.SetKey(ctx, materializedViewImportedKey, []byte("true"))...)
 	}
+}
+
+// UpgradeState records the default backup setting in state written before version 0.8.
+func (r *materializedViewResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return stateUpgraders(renamedAttributes, materializedViewUpgradeBackup)
+}
+
+// materializedViewUpgradeBackup turns an omitted backup into the default it stood for, because the new default would
+// otherwise replace every view. An imported view whose configuration was never adopted has no query either; its backup
+// stays unset, so the first update still adopts it.
+func materializedViewUpgradeBackup(attributes map[string]json.RawMessage) error {
+	missing := func(name string) bool { return len(attributes[name]) == 0 || string(attributes[name]) == "null" }
+	if missing("backup") && !missing("query") {
+		attributes["backup"] = json.RawMessage("true")
+	}
+
+	return nil
 }

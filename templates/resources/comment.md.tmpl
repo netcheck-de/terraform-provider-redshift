@@ -28,13 +28,13 @@ Simplified SQL used by the provider to manage this resource.
 COMMENT ON ... IS 'text' | NULL;
 
 -- Set or remove a constraint comment.
-COMMENT ON CONSTRAINT constraint_name ON schema_name.object_name IS 'text' | NULL;
+COMMENT ON CONSTRAINT name ON schema.object IS 'text' | NULL;
 ```
 
 ## Object Selectors
 
-For `DATABASE`, `object_name` must equal `database_name`. For `COLUMN`, `object_name` identifies the relation. For
-`CONSTRAINT`, `object_name` is the table and `constraint_name` the primary key, unique, or foreign key constraint on
+For `DATABASE`, `object` must equal `database`. For `COLUMN`, `object` identifies the relation. For
+`CONSTRAINT`, `object` is the table and `constraint` the primary key, unique, or foreign key constraint on
 it; `redshift_constraints` lists the names. An empty `text` clears the comment using `IS NULL`.
 
 ## Lifecycle and Ownership
@@ -54,11 +54,11 @@ Refresh reads the comment text from `pg_description`; create and update read it 
 statement only when the catalog text differs from `text`, and re-read the catalog to verify the result; every other
 change replaces the comment: `COMMENT ON ... IS NULL` clears the old target's comment, and the new target is annotated.
 
-| Change                                                                                            | Result                                                                                                                   |
-|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
-| `database_name`, `object_type`, `object_name`, `schema_name`, `column_name`, or `constraint_name` | replaces the comment: the old target's comment is cleared, the new target's is set, and neither object changes otherwise |
-| `text` changed to a nonempty value                                                                | `COMMENT ON ... IS 'text'`                                                                                               |
-| `text` changed to `""`                                                                            | `COMMENT ON ... IS NULL`                                                                                                 |
+| Change                                                                   | Result                                                                                                                   |
+|--------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
+| `database`, `object_type`, `object`, `schema`, `column`, or `constraint` | replaces the comment: the old target's comment is cleared, the new target's is set, and neither object changes otherwise |
+| `text` changed to a nonempty value                                       | `COMMENT ON ... IS 'text'`                                                                                               |
+| `text` changed to `""`                                                   | `COMMENT ON ... IS NULL`                                                                                                 |
 
 **Drift.** Refresh compares the catalog text with the state, so text edited or removed outside Terraform shows in the
 next plan and is set back with `COMMENT ON`; a missing annotation reads as an empty `text`. A target object or database
@@ -75,6 +75,6 @@ Alternatively, use `terraform import`:
 
 {{ codefile "shell" "examples/resources/redshift_comment/import.sh" }}
 
-For database/schema annotations, omit `schema_name`, `column_name`, and `constraint_name`. For table/view annotations,
-omit `column_name` and `constraint_name`; for constraint annotations, include `constraint_name` and omit `column_name`.
+For database/schema annotations, omit `schema`, `column`, and `constraint`. For table/view annotations,
+omit `column` and `constraint`; for constraint annotations, include `constraint` and omit `column`.
 The first refresh reads existing text; imports do not change annotations.

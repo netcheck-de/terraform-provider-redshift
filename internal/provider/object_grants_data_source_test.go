@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var _ = registerParity(parityCase{source: newObjectGrantsDataSource, resource: newObjectGrantResource, collection: true, filters: []string{"database_name", "object_type", "schema_name", "object_name", "grantee", "grantee_type"}})
+var _ = registerParity(parityCase{source: newObjectGrantsDataSource, resource: newObjectGrantResource, collection: true, filters: []string{"database", "object_type", "schema", "object", "grantee", "grantee_type"}})
 
 // listingItems reads a listing and returns its elements' attributes, failing the test on diagnostics.
 func listingItems(t *testing.T, source datasource.DataSource, filters map[string]string, client sqlclient.Client) []map[string]attr.Value {
@@ -66,7 +66,7 @@ func grantDatabaseTypes(sql string, parameters map[string]string) ([]sqlclient.R
 	case "warehouse", "admin":
 		return []sqlclient.Row{{"database_type": "local"}}, true
 	case "consumer_db":
-		return []sqlclient.Row{{"database_type": "shared"}}, true
+		return []sqlclient.Row{{"database_type": "SHARED"}}, true
 	default:
 		return nil, true
 	}
@@ -101,11 +101,11 @@ func TestObjectGrantsListing(t *testing.T) {
 		grantees                  []string
 		options                   types.Set
 	}{
-		{"table", "warehouse", `SHOW GRANTS ON TABLE "warehouse"."serving"."events"`, map[string]string{"database_name": "warehouse", "object_type": "TABLE", "schema_name": "serving", "object_name": "events"}, []string{"GROUP:readers", "USER:analyst"}, stringSet("SELECT")},
-		{"table group", "warehouse", `SHOW GRANTS ON TABLE "warehouse"."serving"."events"`, map[string]string{"database_name": "warehouse", "object_type": "TABLE", "schema_name": "serving", "object_name": "events", "grantee_type": "GROUP"}, []string{"GROUP:readers"}, stringSet()},
+		{"table", "warehouse", `SHOW GRANTS ON TABLE "warehouse"."serving"."events"`, map[string]string{"database": "warehouse", "object_type": "TABLE", "schema": "serving", "object": "events"}, []string{"GROUP:readers", "USER:analyst"}, stringSet("SELECT")},
+		{"table group", "warehouse", `SHOW GRANTS ON TABLE "warehouse"."serving"."events"`, map[string]string{"database": "warehouse", "object_type": "TABLE", "schema": "serving", "object": "events", "grantee_type": "GROUP"}, []string{"GROUP:readers"}, stringSet()},
 		{"user", "admin", `SHOW GRANTS FOR "analyst" FROM DATABASE "admin"`, map[string]string{"grantee": "analyst", "grantee_type": "USER"}, []string{"USER:analyst"}, types.SetNull(types.StringType)},
-		{"shared table", "admin", `SHOW GRANTS ON TABLE "consumer_db"."serving"."events"`, map[string]string{"database_name": "consumer_db", "object_type": "TABLE", "schema_name": "serving", "object_name": "events"}, []string{"GROUP:readers", "USER:analyst"}, stringSet("SELECT")},
-		{"shared user", "admin", `SHOW GRANTS FOR "analyst" FROM DATABASE "consumer_db"`, map[string]string{"database_name": "consumer_db", "grantee": "analyst", "grantee_type": "USER"}, []string{"USER:analyst"}, types.SetNull(types.StringType)},
+		{"shared table", "admin", `SHOW GRANTS ON TABLE "consumer_db"."serving"."events"`, map[string]string{"database": "consumer_db", "object_type": "TABLE", "schema": "serving", "object": "events"}, []string{"GROUP:readers", "USER:analyst"}, stringSet("SELECT")},
+		{"shared user", "admin", `SHOW GRANTS FOR "analyst" FROM DATABASE "consumer_db"`, map[string]string{"database": "consumer_db", "grantee": "analyst", "grantee_type": "USER"}, []string{"USER:analyst"}, types.SetNull(types.StringType)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			items := listingItems(t, newObjectGrantsDataSource(), test.filters, client)
@@ -116,10 +116,10 @@ func TestObjectGrantsListing(t *testing.T) {
 
 			for _, item := range items {
 				grantees = append(grantees, item["grantee_type"].(types.String).ValueString()+":"+item["grantee"].(types.String).ValueString())
-				assert.Equal(t, types.StringValue("warehouse"), item["database_name"])
-				assert.Equal(t, types.StringValue("serving"), item["schema_name"])
+				assert.Equal(t, types.StringValue("warehouse"), item["database"])
+				assert.Equal(t, types.StringValue("serving"), item["schema"])
 				assert.Equal(t, types.StringValue("TABLE"), item["object_type"])
-				assert.Equal(t, types.StringValue("events"), item["object_name"])
+				assert.Equal(t, types.StringValue("events"), item["object"])
 
 				if item["grantee"].Equal(types.StringValue("analyst")) {
 					assert.Equal(t, stringSet("INSERT", "SELECT"), item["privileges"], "one element carries every privilege of the grantee")
@@ -146,7 +146,7 @@ func TestObjectGrantsListing(t *testing.T) {
 	t.Run("missing database", func(t *testing.T) {
 		statement = ""
 
-		items := listingItems(t, newObjectGrantsDataSource(), map[string]string{"database_name": "dropped", "object_type": "DATABASE"}, client)
+		items := listingItems(t, newObjectGrantsDataSource(), map[string]string{"database": "dropped", "object_type": "DATABASE"}, client)
 		assert.Empty(t, items, "a database that does not exist lists nothing")
 		assert.Empty(t, statement, "SHOW GRANTS never runs for a missing database")
 	})

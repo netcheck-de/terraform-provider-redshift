@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
@@ -56,6 +55,7 @@ func (r *tableSecurityResource) Metadata(_ context.Context, req resource.Metadat
 func (r *tableSecurityResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
+		Version:             stateVersion,
 		MarkdownDescription: "Turns row-level security (RLS) on or off for one existing table or view with `ALTER TABLE ... ROW LEVEL SECURITY`. **Destroying this resource turns row-level security OFF for the relation**, so every attached policy stops filtering and all rows become visible to anyone with `SELECT`.",
 		Attributes: map[string]schema.Attribute{
 			"id":       idAttribute(),
@@ -67,7 +67,7 @@ func (r *tableSecurityResource) Schema(_ context.Context, _ resource.SchemaReque
 			},
 			"conjunction_type": schema.StringAttribute{
 				Optional: true, Computed: true, MarkdownDescription: "`AND` or `OR`: how several policies attached for the same user combine (`CONJUNCTION TYPE`). Redshift defaults to `AND`; unset keeps the current value.",
-				Validators:    []validator.String{stringvalidator.OneOf("AND", "OR")},
+				Validators:    []validator.String{keywordOneOf("AND", "OR")},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"datashare_row_level_security": schema.BoolAttribute{
@@ -87,10 +87,6 @@ func (r *tableSecurityResource) tableSecurityIdentity(data tableSecurityModel) t
 // read refreshes the settings. A relation that svv_rls_relation does not list has never been protected, so it
 // reports the documented defaults: RLS off, AND, and RLS on for datashares.
 func (r *tableSecurityResource) read(ctx context.Context, data *tableSecurityModel) (bool, error) {
-	if err := r.bound(data.ID, data.Database.ValueString()); err != nil {
-		return false, err
-	}
-
 	if exists, err := r.localDatabaseExists(ctx, data.Database.ValueString()); err != nil || !exists {
 		return false, err
 	}
@@ -251,7 +247,6 @@ func (r *tableSecurityResource) Read(ctx context.Context, req resource.ReadReque
 	case !found:
 		resp.State.RemoveResource(ctx)
 	default:
-		data.ID = normalizeLegacyIdentity(data.ID, true)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	}
 }
@@ -263,11 +258,6 @@ func (r *tableSecurityResource) Update(ctx context.Context, req resource.UpdateR
 	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
 
 	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if err := r.bound(prior.ID, prior.Database.ValueString()); err != nil {
-		resp.Diagnostics.AddError("Update table row-level security", err.Error())
 		return
 	}
 

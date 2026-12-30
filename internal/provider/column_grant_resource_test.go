@@ -19,12 +19,12 @@ import (
 )
 
 var _ = registerReplacementPolicy("redshift_column_grant", map[string]replaceRule{
-	"database_name": replaceAlways,
-	"schema_name":   replaceAlways,
-	"object_name":   replaceAlways,
-	"grantee":       replaceAlways,
-	"grantee_type":  replaceAlways,
-	"privileges":    replaceNever,
+	"database":     replaceAlways,
+	"schema":       replaceAlways,
+	"relation":     replaceAlways,
+	"grantee":      replaceAlways,
+	"grantee_type": replaceAlways,
+	"privileges":   replaceNever,
 })
 
 // columnGrantLifecycleColumns is the lifecycle model's privilege map, which the fake populates.
@@ -97,7 +97,7 @@ func columnGrantPlan(t *testing.T, r resource.Resource, model columnGrantModel) 
 // TestColumnGrantCreateRejectsInvalidTupleBeforeState reports invalid tuples during planning and keeps them out of state.
 func TestColumnGrantCreateRejectsInvalidTupleBeforeState(t *testing.T) {
 	for name, model := range map[string]columnGrantModel{
-		"grantee":   columnGrantTestModel(map[string]string{"database_name": "warehouse", "schema_name": "serving", "object_name": "events", "grantee": "readers", "grantee_type": "PUBLIC"}, nil),
+		"grantee":   columnGrantTestModel(map[string]string{"database": "warehouse", "schema": "serving", "relation": "events", "grantee": "readers", "grantee_type": "PUBLIC"}, nil),
 		"privilege": columnGrantTestModel(columnGrantBaseFields, map[string][]string{"INSERT": {"id"}}),
 		"columns":   columnGrantTestModel(columnGrantBaseFields, map[string][]string{"SELECT": {}}),
 	} {
@@ -228,7 +228,7 @@ func TestColumnGrantImport(t *testing.T) {
 	fields := maps.Clone(columnGrantBaseFields)
 	valid := identity(fields).ValueString()
 	incomplete := maps.Clone(fields)
-	delete(incomplete, "object_name")
+	delete(incomplete, "relation")
 	encoded, err := json.Marshal(incomplete)
 	require.NoError(t, err)
 
@@ -240,7 +240,7 @@ func TestColumnGrantImport(t *testing.T) {
 		if !failure {
 			var imported columnGrantModel
 			require.False(t, resp.State.Get(context.Background(), &imported).HasError())
-			assert.Equal(t, "events", imported.ObjectName.ValueString())
+			assert.Equal(t, "events", imported.Relation.ValueString())
 			assert.Equal(t, "ROLE", imported.GranteeType.ValueString())
 		}
 	}
@@ -249,7 +249,7 @@ func TestColumnGrantImport(t *testing.T) {
 // TestColumnGrantPartialPrincipal checks a known grantee type while the database or privileges are unknown.
 func TestColumnGrantPartialPrincipal(t *testing.T) {
 	m := columnGrantTestModel(columnGrantBaseFields, columnGrantLifecycleColumns)
-	m.DatabaseName = types.StringUnknown()
+	m.Database = types.StringUnknown()
 	m.GranteeType = types.StringValue("INVALID")
 	require.Error(t, validateColumnGrant(m))
 	m.GranteeType = types.StringValue("USER")

@@ -1,7 +1,7 @@
 data "redshift_comment" "column" {
-  database_name = "analytics"
-  object_type   = "COLUMN"
-  object_name   = "daily_summary"
-  schema_name   = "reporting"
-  column_name   = "day"
+  database    = "analytics"
+  object_type = "COLUMN"
+  object      = "daily_summary"
+  schema      = "reporting"
+  column      = "day"
 }

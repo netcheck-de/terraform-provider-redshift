@@ -26,9 +26,9 @@ func grantSQL(data grantModel, privilege sqlclient.Keyword) ([]string, error) {
 		return nil, err
 	}
 
-	queries := []sqlclient.Query{grantDatabaseTypeQuery(data.DatabaseName.ValueString()), grantRecipientQuery(data)}
-	if schema := knownString(data.SchemaName); schema != "" {
-		queries = append(queries, privilegeSchemaQuery(data.DatabaseName.ValueString(), schema))
+	queries := []sqlclient.Query{grantDatabaseTypeQuery(data.Database.ValueString()), grantRecipientQuery(data)}
+	if schema := knownString(data.Schema); schema != "" {
+		queries = append(queries, privilegeSchemaQuery(data.Database.ValueString(), schema))
 	}
 
 	var statements []string
@@ -69,7 +69,7 @@ func TestGrantSQL(t *testing.T) {
 		return types.StringValue(value)
 	}
 	model := func(database, schema, scope string) grantModel {
-		return grantModel{DatabaseName: types.StringValue(database), SchemaName: optional(schema), Scope: types.StringValue(scope)}
+		return grantModel{Database: types.StringValue(database), Schema: optional(schema), Scope: types.StringValue(scope)}
 	}
 	render := func(database, schema, role, datashare, scope string, privilege sqlclient.Keyword) func() ([]string, error) {
 		data := model(database, schema, scope)
@@ -161,7 +161,7 @@ func TestGrantSQL(t *testing.T) {
 func TestGrantSpecOptionRevoke(t *testing.T) {
 	for scope, expected := range map[string]sqlclient.Keyword{"DATABASE": "", "TABLES": scopedOptionRevoke, "SCHEMAS": scopedOptionRevoke, "LANGUAGES": scopedOptionRevoke, "COPY JOBS": scopedOptionRevoke, "TEMPLATES": scopedOptionRevoke} {
 		t.Run(scope, func(t *testing.T) {
-			data := grantModel{DatabaseName: types.StringValue("analytics"), SchemaName: types.StringNull(), Role: types.StringValue("readers"), Datashare: types.StringNull(), Scope: types.StringValue(scope)}
+			data := grantModel{Database: types.StringValue("analytics"), Schema: types.StringNull(), Role: types.StringValue("readers"), Datashare: types.StringNull(), Scope: types.StringValue(scope)}
 			spec, err := data.spec()
 			require.NoError(t, err)
 			assert.Equal(t, expected, spec.optionRevoke)

@@ -24,11 +24,11 @@ Consumer `USAGE` for an account or namespace is a different grant, managed by
 
 ```terraform
 resource "redshift_datashare_privilege" "share_admins" {
-  database_name  = redshift_datashare.analytics.database
-  datashare_name = redshift_datashare.analytics.name
-  grantee_type   = "ROLE"
-  grantee        = "share_admins"
-  privileges     = ["ALTER", "SHARE"]
+  database     = redshift_datashare.analytics.database
+  datashare    = redshift_datashare.analytics.name
+  grantee_type = "ROLE"
+  grantee      = "share_admins"
+  privileges   = ["ALTER", "SHARE"]
 }
 ```
 
@@ -40,8 +40,8 @@ Use `grantee_type = "PUBLIC"` with `grantee = "public"` to grant to every user.
 
 ### Required
 
-- `database_name` (String) Local producer database that owns the datashare; grants run in it.
-- `datashare_name` (String) Outbound datashare receiving the permissions.
+- `database` (String) Local producer database that owns the datashare; grants run in it.
+- `datashare` (String) Outbound datashare receiving the permissions.
 - `grantee` (String) Receiving user, role, or group name; use `public` with `PUBLIC`.
 - `grantee_type` (String) `USER`, `ROLE`, `GROUP`, or `PUBLIC`.
 - `privileges` (Set of String) Exact explicit datashare permissions: `ALTER` adds or removes objects and sets `PUBLICACCESSIBLE`; `SHARE` grants consumers usage. Updated in place; an empty set revokes the owned permissions.
@@ -57,15 +57,15 @@ Simplified SQL used by the provider to manage this resource.
 
 ```sql
 -- Grant datashare privileges.
-GRANT privilege ON DATASHARE datashare_name TO grantee;
+GRANT privilege ON DATASHARE datashare TO grantee;
 
 -- Revoke datashare privileges.
-REVOKE privilege ON DATASHARE datashare_name FROM grantee;
+REVOKE privilege ON DATASHARE datashare FROM grantee;
 ```
 
 ## Lifecycle and Ownership
 
-Reads confirm that the outbound share exists in `database_name`
+Reads confirm that the outbound share exists in `database`
 ([SVV_DATASHARES](https://docs.aws.amazon.com/redshift/latest/dg/r_SVV_DATASHARES.html)) and that the grantee exists,
 then read the explicit permissions from
 [SVV_DATASHARE_PRIVILEGES](https://docs.aws.amazon.com/redshift/latest/dg/r_SVV_DATASHARE_PRIVILEGES.html).
@@ -87,7 +87,7 @@ holds, and re-reads the catalog to verify the exact set; every change to the tup
 
 | Change                               | Result                                                                                                            |
 |--------------------------------------|-------------------------------------------------------------------------------------------------------------------|
-| `database_name` or `datashare_name`  | replaces the grant: they name another share, so the old share's permissions are revoked and the new one's granted |
+| `database` or `datashare`            | replaces the grant: they name another share, so the old share's permissions are revoked and the new one's granted |
 | `grantee` or `grantee_type`          | replaces the grant: the grantee is part of the tuple                                                              |
 | permission added to `privileges`     | `GRANT ALTER ON DATASHARE ... TO ...` or `GRANT SHARE ON DATASHARE ... TO ...`                                    |
 | permission removed from `privileges` | `REVOKE ALTER ON DATASHARE ... FROM ...` or `REVOKE SHARE ON DATASHARE ... FROM ...`                              |
@@ -110,8 +110,8 @@ checks and the catalog read, the changes, and the read that verifies them.
 
 ```terraform
 resource "redshift_datashare_privilege" "readers" {
-  database_name  = "admin"
-  datashare_name = "producer"
+  database  = "admin"
+  datashare = "producer"
   grantee_type   = "ROLE"
   grantee        = "example:readers"
   privileges     = ["SHARE"] # was ["ALTER"]
@@ -160,10 +160,10 @@ Use an `import` block with a JSON identity:
 import {
   to = redshift_datashare_privilege.share_admins
   id = jsonencode({
-    database_name  = "warehouse"
-    datashare_name = "analytics"
-    grantee        = "share_admins"
-    grantee_type   = "ROLE"
+    database     = "warehouse"
+    datashare    = "analytics"
+    grantee      = "share_admins"
+    grantee_type = "ROLE"
   })
 }
 ```
@@ -172,7 +172,7 @@ Alternatively, use `terraform import`:
 
 ```shell
 terraform import redshift_datashare_privilege.share_admins \
-  '{"database_name":"warehouse","datashare_name":"analytics","grantee":"share_admins","grantee_type":"ROLE"}'
+  '{"database":"warehouse","datashare":"analytics","grantee":"share_admins","grantee_type":"ROLE"}'
 ```
 
-The identity's `database` is the provider's administration database; `database_name` is the share's producer database.
+The identity's `database` is the share's producer database.

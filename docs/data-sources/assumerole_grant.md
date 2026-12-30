@@ -46,9 +46,8 @@ SELECT ... FROM svv_iam_privileges WHERE ...;
 
 ## Read Behavior
 
-`id` (String, computed) is the permission tuple's JSON identity, using the same warehouse, provider database,
-`iam_role_arn`, `grantee`, and `grantee_type` keys as the paired resource. An existing tuple with no explicit privileges
-still has an ID.
+`id` (String, computed) is the permission tuple's JSON identity, using the same `iam_role_arn`, `grantee`, and
+`grantee_type` keys as the paired resource. An existing tuple with no explicit privileges still has an ID.
 
 `privileges` contains explicit command permissions, such as `COPY` and `UNLOAD`; `EXFUNC` is normalized to
 `EXTERNAL FUNCTION`. No matching explicit grants returns an empty set; a missing SQL identity raises an error. Inherited

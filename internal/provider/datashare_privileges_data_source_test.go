@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-var _ = registerParity(parityCase{source: newDatasharePrivilegesDataSource, resource: newDatasharePrivilegeResource, collection: true, filters: []string{"datashare_name", "grantee", "grantee_type"}})
+var _ = registerParity(parityCase{source: newDatasharePrivilegesDataSource, resource: newDatasharePrivilegeResource, collection: true, filters: []string{"datashare", "grantee", "grantee_type"}})
 
 // datasharePrivilegeItem is one expected element on the representative share.
 func datasharePrivilegeItem(granteeType, grantee string, privileges ...string) map[string]attr.Value {
@@ -20,7 +20,7 @@ func datasharePrivilegeItem(granteeType, grantee string, privileges ...string) m
 	}
 
 	return map[string]attr.Value{
-		"database_name": types.StringValue("admin"), "datashare_name": types.StringValue("producer"), "grantee": types.StringValue(grantee),
+		"database": types.StringValue("admin"), "datashare": types.StringValue("producer"), "grantee": types.StringValue(grantee),
 		"grantee_type": types.StringValue(granteeType), "privileges": types.SetValueMust(types.StringType, values),
 	}
 }
@@ -38,13 +38,13 @@ func TestDatasharePrivilegesList(t *testing.T) {
 			datasharePrivilegeItem("ROLE", "example:readers", "ALTER", "SHARE"),
 			datasharePrivilegeItem("USER", "grafana", "ALTER"),
 		}},
-		{"grantee", map[string]string{"datashare_name": "producer", "grantee": "example:readers"}, []map[string]attr.Value{
+		{"grantee", map[string]string{"datashare": "producer", "grantee": "example:readers"}, []map[string]attr.Value{
 			datasharePrivilegeItem("ROLE", "example:readers", "ALTER", "SHARE"),
 		}},
 		{"public", map[string]string{"grantee": "public"}, []map[string]attr.Value{datasharePrivilegeItem("PUBLIC", "public", "SHARE")}},
 		{"grantee_type", map[string]string{"grantee_type": "USER"}, []map[string]attr.Value{datasharePrivilegeItem("USER", "grafana", "ALTER")}},
 		{"other_grantee_type", map[string]string{"grantee": "grafana", "grantee_type": "ROLE"}, nil},
-		{"missing_share", map[string]string{"datashare_name": "missing"}, nil},
+		{"missing_share", map[string]string{"datashare": "missing"}, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			c := fullCatalog()
@@ -63,7 +63,7 @@ func TestDatasharePrivilegesList(t *testing.T) {
 func TestDatasharePrivilegesListMatchesLookup(t *testing.T) {
 	_, items := readListing(t, newDatasharePrivilegesDataSource(), nil, fullCatalog())
 	assert.Equal(t, []map[string]attr.Value{datasharePrivilegeItem("ROLE", "example:readers", "ALTER")}, items)
-	exerciseCatalogLookup(t, newDatasharePrivilegeDataSource, map[string]string{"database_name": "admin", "datashare_name": "producer", "grantee_type": "ROLE", "grantee": "example:readers"}, map[string]attr.Value{
+	exerciseCatalogLookup(t, newDatasharePrivilegeDataSource, map[string]string{"database": "admin", "datashare": "producer", "grantee_type": "ROLE", "grantee": "example:readers"}, map[string]attr.Value{
 		"privileges": items[0]["privileges"],
 	}, fullCatalog())
 }

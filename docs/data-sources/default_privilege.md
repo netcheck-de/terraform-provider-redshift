@@ -13,12 +13,12 @@ Reads one default-privilege tuple without changing permissions on current or fut
 
 ```terraform
 data "redshift_default_privilege" "reports" {
-  database_name = "analytics"
-  owner         = "report_loader"
-  schema_name   = "reporting"
-  object_type   = "TABLES"
-  grantee       = "report_readers"
-  grantee_type  = "GROUP"
+  database     = "analytics"
+  owner        = "report_loader"
+  schema       = "reporting"
+  object_type  = "TABLES"
+  grantee      = "report_readers"
+  grantee_type = "GROUP"
 }
 ```
 
@@ -28,7 +28,7 @@ data "redshift_default_privilege" "reports" {
 
 ### Required
 
-- `database_name` (String) Local database receiving default privileges.
+- `database` (String) Local database receiving default privileges.
 - `grantee` (String) Receiving identity name; use `public` with `grantee_type = "PUBLIC"`.
 - `grantee_type` (String) `ROLE`, `USER`, `GROUP`, or `PUBLIC`.
 - `object_type` (String) `TABLES` (tables and views), `FUNCTIONS`, or `PROCEDURES`.
@@ -36,7 +36,7 @@ data "redshift_default_privilege" "reports" {
 ### Optional
 
 - `owner` (String) User whose future objects receive the privileges (`FOR USER`). Omit it to define the defaults of the user the provider connects as, which is what Redshift applies without `FOR USER`; the tuple then follows that connection user.
-- `schema_name` (String) Schema whose future objects receive the privileges (`IN SCHEMA`); omit it for database-wide defaults. Schema defaults add to the database-wide ones and cannot remove them.
+- `schema` (String) Schema whose future objects receive the privileges (`IN SCHEMA`); omit it for database-wide defaults. Schema defaults add to the database-wide ones and cannot remove them.
 
 ### Read-Only
 
@@ -56,10 +56,9 @@ SELECT ... FROM svv_default_privileges WHERE owner_name = 'owner' ...;
 
 ## Read Behavior
 
-`id` (String, computed) is the permission tuple's JSON identity, using the paired resource's warehouse, provider
-database, `database_name`, `object_type`, `grantee`, and `grantee_type` keys. `owner` and `schema_name` are included
-when configured; without `owner` the lookup reads the defaults of the user the provider connects as. An existing tuple
-with no explicit privileges still has an ID.
+`id` (String, computed) is the permission tuple's JSON identity, using the paired resource's `database`, `object_type`,
+`grantee`, and `grantee_type` keys. `owner` and `schema` are included when configured; without `owner` the lookup reads
+the defaults of the user the provider connects as. An existing tuple with no explicit privileges still has an ID.
 
 `privileges` is empty when no entries exist for this exact tuple. Missing parents raise errors. Global and
 schema-specific defaults are distinct; inherited access is excluded. The database-wide `PUBLIC` `FUNCTIONS` tuple also

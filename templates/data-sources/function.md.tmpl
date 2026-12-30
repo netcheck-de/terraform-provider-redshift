@@ -27,7 +27,7 @@ SELECT ... FROM pg_proc_info WHERE proname = 'name' AND oidvectortypes(proargtyp
 
 ## Read Behavior
 
-`id` (String, computed) is the observed function's JSON identity, using the same warehouse, database, schema, name, and
-`arguments` keys as the paired resource. `body` is the catalog text.
+`id` (String, computed) is the observed function's JSON identity, using the same database, schema, name, and `arguments`
+keys as the paired resource. `body` is the catalog text.
 
 A missing function, including a missing overload of an existing name, is an error.
