@@ -128,6 +128,15 @@ open work.
 - Data sources never declare blocks. `newCatalogDataSource` / `collectionElement` expose computed nested attributes;
   lookup-only inputs use `catalogSpec.selectors`, and listing results use the data-source name. Parity registration
   covers shared fields/selectors; unpaired lookups use `standalone`, resources without lookups need exemptions.
+- `name` is an object's own name. Name a reference after what it refers to (`database`, `role`, `policy`), without a
+  `_name` suffix; use `relation` for a table or view, and `object` with `object_type` when the kind varies.
+  `TestAttributeNamesFollowReferences` enforces this.
+- The same argument has the same type everywhere: a Boolean for on/off settings, a list for argument types.
+- Validate SQL keyword attributes with `keywordOneOf`, and replace on change with `replaceKeyword`, not `RequiresReplace`.
+  `keywordResource` then accepts any case: resource code sees only the uppercase keyword, state keeps the configured one.
+  Privilege sets stay uppercase.
+- Renaming or retyping an attribute needs a new schema version and a state upgrader; see `state_upgrade.go`.
+  Every resource inherits the conversion for version 0; override `UpgradeState` only for different names or values.
 - Use `foldNames` at the end of `Schema` (`folded` for privilege contracts) for names Redshift folds to lowercase;
   `TestEveryIdentifierRejectsUppercase` lists exemptions.
 - Attribute descriptions describe values; Reconciliation tables explain replacement. Use `lookupDescriptions` when
@@ -312,20 +321,47 @@ Templates must contain:
 
 ## Versioning and releases
 
-Versions come only from `vX.Y.Z` tags. Before 1.0, minor releases may break schemas/behavior; patch releases must remain
-compatible. From 1.0, breaking changes require a major version and state upgraders or documented migration.
+Versions come only from `vX.Y.Z` tags; there are no prerelease tags. Before 1.0, minor releases may break
+schemas/behavior; patch releases must remain compatible. From 1.0, breaking changes require a major version and state
+upgraders or documented migration:
+
+- **Breaking:** changing names of resources, data sources, or arguments, value types, import IDs, ownership boundaries,
+  or the precedence of connection and authentication settings; no longer reading state of an earlier supported version.
+- **Not breaking:** changing SQL statements, message texts, or values Redshift chooses or reports; adding arguments,
+  results, or types; rejecting configurations Redshift already rejects; following a Redshift or AWS API change; fixing a
+  security problem or a risk of data loss.
 
 Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) for commits and PR titles (`!` for breaking
 changes). Subjects become release notes, so describe user-visible effects. `.goreleaser.yml` defines release assets and
 note grouping; `task snapshot` builds unsigned archives without publishing.
 
-1. Run the Redshift release sync above. Confirm `main` CI and post-merge acceptance tests are green. The release
-   workflow requires full acceptance coverage and the complete example's apply and no-change plan before publishing.
-2. For a new series, update constraints in `README.md`, `examples/provider/provider.tf`, and
-   `examples/complete/versions.tf`; regenerate docs and run project and Terraform checks.
-3. Only when authorized, create and push an annotated `vX.Y.Z` tag on the intended `main` commit.
-4. Verify the signed GitHub release, checksum signature, Registry version, and `terraform init`.
+### Prepare a release
+
+Do this on a `release/vX.Y.Z` branch and merge it before tagging:
+
+1. Run the [Redshift release sync](#redshift-release-sync) and review `TODO.md`.
+2. For every new minor or major version, set the provider version to `~> X.Y` in `README.md`,
+   `examples/provider/provider.tf`, and `examples/complete/versions.tf`. Patch releases keep it.
+3. For breaking changes, add `templates/guides/version_X_Y_upgrade.md.tmpl` and its row in `templates/index.md.tmpl`.
+   Keep migration notes out of resource pages.
+4. Verify the resource and data source counts.
+5. Run `task docs`, which updates `docs/index.md`, then `task check` and `task terraform-check`.
+
+### Publish a release
+
+1. Confirm that `main` CI and post-merge acceptance tests, including the upgrade from the last release, are green. The
+   release workflow requires them again, plus the complete example's apply and no-change plan.
+2. Only when authorized, create and push an annotated `vX.Y.Z` tag on the intended `main` commit.
+3. Verify the signed GitHub release, checksum signature, Registry version, and `terraform init`.
    Never reuse a published tag.
+
+### After publishing
+
+Move these to the new release, so the next one is tested against it:
+
+- `upgradeBaseline` in `internal/provider/upgrade_acceptance_test.go`, with its configuration;
+- the exact provider version in `tests/acceptance/infra/versions.tf`, its lock file, and `tests/acceptance/README.md`,
+  updating the fixture for breaking changes.
 
 ### Release signing key
 

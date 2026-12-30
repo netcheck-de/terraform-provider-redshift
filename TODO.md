@@ -53,6 +53,15 @@ Open work on the provider. Implemented types and their ownership boundaries are 
 
 ## Follow-ups
 
+### 1.0 preparation
+
+- **Provider index (`templates/index.md.tmpl`):** remove the preview notice and the sentence that minor releases before
+  1.0 may contain breaking changes.
+- **Former upgrade guides:** remove `version_0_5_upgrade.md.tmpl` and `version_0_8_upgrade.md.tmpl` from
+  `templates/guides/` and their rows in the index. The Registry keeps them in the documentation of the 0.x releases;
+  link to the 0.8 guide there from the 1.0 upgrade guide, for upgrades from an earlier version. State from any earlier
+  version is converted directly.
+
 ### Testing
 
 - **Terraform nested-attribute mocks:** native `mock_provider` and `override_data` cannot populate nonempty computed
